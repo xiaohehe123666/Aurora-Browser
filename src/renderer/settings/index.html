@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'" />
+<title>Aurora · 设置</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8f' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3Ccircle cx='9' cy='7' r='2.2' fill='%238a8a8f' stroke='none'/%3E%3Ccircle cx='15' cy='12' r='2.2' fill='%238a8a8f' stroke='none'/%3E%3Ccircle cx='7.5' cy='17' r='2.2' fill='%238a8a8f' stroke='none'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="shared/dawnui/dawn.css" />
+<link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none"><path d="M6 22.5c3.6-6.8 7.9-10.4 12.6-10.4 3.1 0 5.6 1.9 7.4 5.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10 25.5c2.3-3.9 5-5.9 8.2-5.9 2.1 0 4 .9 5.8 2.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg>
+    </span>
+    <h1 data-t="设置">设置</h1>
+  </div>
+  <div class="find dwn-search" role="search" id="find">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4" stroke="currentColor" stroke-width="1.3"/><path d="m10.3 10.3 3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+    <input id="q" type="text" data-tp="查找设置" placeholder="查找设置" autocomplete="off" spellcheck="false" />
+    <button id="q-clear" class="q-clear" type="button" hidden aria-label="清除">
+      <svg viewBox="0 0 16 16" fill="none"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="side" id="side" aria-label="设置分类">
+    <a class="nav-item active" href="#sec-account" data-sec="account">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5.4" r="2.7" stroke="currentColor" stroke-width="1.3"/><path d="M3 13.2c.5-2.5 2.5-4 5-4s4.5 1.5 5 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span data-t="账户与同步">账户与同步</span>
+    </a>
+    <a class="nav-item" href="#sec-general" data-sec="general">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M3 5h10M3 11h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="5" r="1.8" fill="var(--card)" stroke="currentColor" stroke-width="1.3"/><circle cx="10" cy="11" r="1.8" fill="var(--card)" stroke="currentColor" stroke-width="1.3"/></svg>
+      <span data-t="常规">常规</span>
+    </a>
+    <a class="nav-item" href="#sec-appearance" data-sec="appearance">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.4a5.6 5.6 0 1 0 0 11.2c1 0 1.6-.6 1.6-1.4 0-.5-.2-.9-.5-1.2-.3-.3-.4-.6-.4-1 0-.7.5-1.2 1.2-1.2h1.5c1.2 0 2.2-1 2.2-2.2 0-2.3-2.5-4.2-5.6-4.2Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><circle cx="5.5" cy="7.1" r=".75" fill="currentColor"/><circle cx="7.2" cy="5" r=".75" fill="currentColor"/><circle cx="9.9" cy="5.3" r=".75" fill="currentColor"/></svg>
+      <span data-t="外观">外观</span>
+    </a>
+    <a class="nav-item" href="#sec-home" data-sec="home">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M2.8 7.6 8 3l5.2 4.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.2 6.8V13h7.6V6.8" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+      <span data-t="新标签页">新标签页</span>
+    </a>
+    <a class="nav-item" href="#sec-nav" data-sec="nav">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4" stroke="currentColor" stroke-width="1.3"/><path d="m10.3 10.3 3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span data-t="搜索与导航">搜索与导航</span>
+    </a>
+    <a class="nav-item" href="#sec-weather" data-sec="weather">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.6" stroke="currentColor" stroke-width="1.3"/><path d="M8 2.4v1.4M8 12.2v1.4M2.4 8h1.4M12.2 8h1.4M4 4l1 1M11 11l1 1M12 4l-1 1M5 11l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span data-t="天气">天气</span>
+    </a>
+    <a class="nav-item" href="#sec-calendar" data-sec="calendar">
+      <svg viewBox="0 0 16 16" fill="none"><rect x="2.6" y="3.6" width="10.8" height="9.8" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M2.6 6.6h10.8M5.4 2.4v2.4M10.6 2.4v2.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span data-t="日历">日历</span>
+    </a>
+    <a class="nav-item" href="#sec-map" data-sec="map">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M8 14.2s4.2-4 4.2-7a4.2 4.2 0 1 0-8.4 0c0 3 4.2 7 4.2 7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="7" r="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+      <span data-t="地图">地图</span>
+    </a>
+    <a class="nav-item" href="#sec-privacy" data-sec="privacy">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.3 13 4v3.7c0 3-2.1 5.1-5 6-2.9-.9-5-3-5-6V4l5-1.7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="m5.8 8 1.5 1.5 2.9-2.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span data-t="隐私与安全">隐私与安全</span>
+    </a>
+    <a class="nav-item" href="#sec-shortcuts" data-sec="shortcuts">
+      <svg viewBox="0 0 16 16" fill="none"><rect x="1.8" y="3.8" width="12.4" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M4.2 6.3h1M6.6 6.3h1M9 6.3h1M11.4 6.3h.4M4.6 9.4h6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span data-t="键盘快捷键">键盘快捷键</span>
+    </a>
+    <a class="nav-item" href="#sec-backup" data-sec="backup">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.6v7.2M5.2 7.2 8 10l2.8-2.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 12.6h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span data-t="备份与重置">备份与重置</span>
+    </a>
+    <a class="nav-item" href="#sec-legal" data-sec="legal">
+      <svg viewBox="0 0 16 16" fill="none"><rect x="3.1" y="2.3" width="9.8" height="11.4" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5.6 5.4h4.8M5.6 7.9h4.8M5.6 10.4h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span data-t="协议与规范">协议与规范</span>
+    </a>
+    <a class="nav-item" href="#sec-about" data-sec="about">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="5.1" r=".75" fill="currentColor"/></svg>
+      <span data-t="关于">关于</span>
+    </a>
+    <div class="side-foot" id="side-ver">Aurora</div>
+  </nav>
+
+  <main class="main" id="main">
+    <div class="wrap">
+      <div class="search-note" id="search-note" hidden><span id="search-count"></span></div>
+
+      <!-- 账户与同步 -->
+      <section class="sec" id="sec-account" data-sec="account">
+        <h2 data-t="账户与同步">账户与同步</h2>
+        <div class="card">
+          <div class="acct" id="acct-box">
+            <button class="acct-avatar" id="acct-avatar" type="button" data-tt="更换头像" aria-label="更换头像">
+              <svg class="ms-mark" viewBox="0 0 21 21"><rect x="0" y="0" width="10" height="10" fill="#f25022"/><rect x="11" y="0" width="10" height="10" fill="#7fba00"/><rect x="0" y="11" width="10" height="10" fill="#00a4ef"/><rect x="11" y="11" width="10" height="10" fill="#ffb900"/></svg>
+              <span class="avatar-edit" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M2.4 5.4h2.4l.9-1.4h2.6l.9 1.4h2.4v6.4H2.4V5.4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><circle cx="8" cy="8.6" r="1.7" stroke="currentColor" stroke-width="1.25"/></svg></span>
+            </button>
+            <div class="acct-main">
+              <div class="acct-name" id="acct-name" data-t="绑定 Microsoft 账户">绑定 Microsoft 账户</div>
+              <div class="acct-mail" id="acct-mail" data-t="登录后可在本机同步书签、历史记录、设置与标签页">登录后可在本机同步书签、历史记录、设置与标签页</div>
+              <div class="acct-meta" id="acct-meta" hidden></div>
+            </div>
+            <div class="acct-actions">
+              <button class="btn ms" type="button" id="acct-bind">
+                <svg class="ms-mark" viewBox="0 0 21 21" aria-hidden="true"><rect x="0" y="0" width="10" height="10" fill="#f25022"/><rect x="11" y="0" width="10" height="10" fill="#7fba00"/><rect x="0" y="11" width="10" height="10" fill="#00a4ef"/><rect x="11" y="11" width="10" height="10" fill="#ffb900"/></svg>
+                <span data-t="登录并绑定">登录并绑定</span>
+              </button>
+              <button class="btn" type="button" id="acct-switch" hidden data-t="更换账户">更换账户</button>
+              <button class="btn ghost danger-text" type="button" id="acct-unbind" hidden data-t="解除绑定">解除绑定</button>
+              <button class="btn avatar-btn" type="button" id="acct-avatar-pick" data-t="更换头像">更换头像</button>
+              <button class="btn ghost avatar-btn" type="button" id="acct-avatar-clear" hidden data-t="恢复默认头像">恢复默认头像</button>
+            </div>
+          </div>
+          <div class="acct-foot" data-t="登录会在独立窗口打开 Microsoft 官方页面，密码只提交给 Microsoft">登录会在独立窗口打开 Microsoft 官方页面，密码只提交给 Microsoft</div>
+          <div class="acct-foot acct-foot-avatar" data-t="点击头像或「更换头像」可选择本地图片（PNG / JPG / WebP），也可以把图片直接拖到头像上，仅保存在本机">点击头像或「更换头像」可选择本地图片（PNG / JPG / WebP），也可以把图片直接拖到头像上，仅保存在本机</div>
+        </div>
+        <div class="card sync-card" id="sync-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="同步书签">同步书签</span>
+              <span class="row-hint" data-t="将书签列表纳入同步档案">将书签列表纳入同步档案</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-sync-bookmarks" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="同步历史记录">同步历史记录</span>
+              <span class="row-hint" data-t="将最近浏览记录纳入同步档案">将最近浏览记录纳入同步档案</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-sync-history" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="同步设置与外观">同步设置与外观</span>
+              <span class="row-hint" data-t="将主题、语言与各项开关纳入同步档案">将主题、语言与各项开关纳入同步档案</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-sync-settings" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="同步标签页">同步标签页</span>
+              <span class="row-hint" data-t="将上次会话的标签页纳入同步档案">将上次会话的标签页纳入同步档案</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-sync-tabs" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="自动同步">自动同步</span>
+              <span class="row-hint" data-t="绑定账户后，每次修改自动更新同步档案">绑定账户后，每次修改自动更新同步档案</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-sync-auto" /><span></span></label>
+            </div>
+          </div>
+          <div class="row sync-now-row">
+            <div class="row-text">
+              <span class="row-label" data-t="立即同步">立即同步</span>
+              <span class="row-hint" id="sync-status">绑定 Microsoft 账户后可同步</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn primary" type="button" id="p-sync-now" data-t="立即同步">立即同步</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 常规 -->
+      <section class="sec" id="sec-general" data-sec="general">
+        <h2 data-t="常规">常规</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="启动时">启动时</span>
+              <span class="row-hint" data-t="打开浏览器时显示的内容">打开浏览器时显示的内容</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="p-startup">
+                <option value="restore" data-t="恢复上次标签页">恢复上次标签页</option>
+                <option value="new" data-t="打开新标签页">打开新标签页</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="开机自动启动">开机自动启动</span>
+              <span class="row-hint" data-t="登录系统后自动启动 Aurora">登录系统后自动启动 Aurora</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-launch" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="侧边标签栏">侧边标签栏</span>
+              <span class="row-hint" data-t="标签页改为左侧竖排，适合同时开很多标签">标签页改为左侧竖排，适合同时开很多标签</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-sidebar" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="书签栏">书签栏</span>
+              <span class="row-hint" data-t="在工具栏下方常驻显示">在工具栏下方常驻显示</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-bookmarkbar" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="下载前询问保存位置">下载前询问保存位置</span>
+              <span class="row-hint" data-t="每次下载都弹出保存对话框">每次下载都弹出保存对话框</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-ask-download" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="语言">语言</span>
+              <span class="row-hint" data-t="选择界面显示语言">选择界面显示语言</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="p-lang"></select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 外观 -->
+      <section class="sec" id="sec-appearance" data-sec="appearance">
+        <h2 data-t="外观">外观</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="主题">主题</span>
+              <span class="row-hint" data-t="选择界面配色">选择界面配色</span>
+            </div>
+            <div class="row-ctl">
+              <div class="seg" id="p-theme">
+                <button type="button" data-value="light" data-t="浅色">浅色</button>
+                <button type="button" data-value="dark" data-t="深色">深色</button>
+                <button type="button" data-value="system" data-t="系统">系统</button>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="主题色">主题色</span>
+              <span class="row-hint" data-t="用于按钮、选中状态与窗口强调">用于按钮、选中状态与窗口强调</span>
+            </div>
+            <div class="row-ctl">
+              <div class="swatches" id="p-accent"></div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="页面默认缩放">页面默认缩放</span>
+              <span class="row-hint" data-t="未单独设置缩放比例的网站使用该比例">未单独设置缩放比例的网站使用该比例</span>
+            </div>
+            <div class="row-ctl">
+              <div class="seg" id="p-default-zoom">
+                <button type="button" data-value="0.9">90%</button>
+                <button type="button" data-value="1">100%</button>
+                <button type="button" data-value="1.1">110%</button>
+                <button type="button" data-value="1.25">125%</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 新标签页 -->
+      <section class="sec" id="sec-home" data-sec="home">
+        <h2 data-t="新标签页">新标签页</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="背景">背景</span>
+              <span class="row-hint" data-t="打开新标签页时显示的背景">打开新标签页时显示的背景</span>
+            </div>
+            <div class="row-ctl">
+              <div class="seg" id="p-nt-type">
+                <button type="button" data-value="default" data-t="默认">默认</button>
+                <button type="button" data-value="color" data-t="纯色">纯色</button>
+                <button type="button" data-value="image" data-t="图片">图片</button>
+              </div>
+            </div>
+          </div>
+          <div class="row" id="row-nt-color">
+            <div class="row-text">
+              <span class="row-label" data-t="背景色">背景色</span>
+            </div>
+            <div class="row-ctl">
+              <div class="swatches" id="p-nt-color"></div>
+            </div>
+          </div>
+          <div class="row" id="row-nt-image">
+            <div class="row-text">
+              <span class="row-label" data-t="背景图">背景图</span>
+              <span class="row-hint" data-t="支持 PNG / JPG / WebP">支持 PNG / JPG / WebP</span>
+              <span class="row-file" id="p-nt-imgname"></span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn" type="button" id="p-nt-pick" data-t="选择图片">选择图片</button>
+              <button class="btn ghost danger-text" type="button" id="p-nt-clear" data-t="移除">移除</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="显示常用网站">显示常用网站</span>
+              <span class="row-hint" data-t="显示书签中的前 8 个网站">显示书签中的前 8 个网站</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-nt-quick" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="显示最近访问">显示最近访问</span>
+              <span class="row-hint" data-t="显示最近浏览的 6 条记录">显示最近浏览的 6 条记录</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-nt-recent" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="显示问候与日期">显示问候与日期</span>
+              <span class="row-hint" data-t="品牌名下方显示问候语与日期">品牌名下方显示问候语与日期</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-nt-greet" /><span></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 搜索与导航 -->
+      <section class="sec" id="sec-nav" data-sec="nav">
+        <h2 data-t="搜索与导航">搜索与导航</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="搜索引擎">搜索引擎</span>
+              <span class="row-hint" data-t="地址栏输入非网址内容时使用">地址栏输入非网址内容时使用</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="p-search">
+                <option value="bing" data-t="必应">必应</option>
+                <option value="google">Google</option>
+                <option value="baidu" data-t="百度">百度</option>
+                <option value="duckduckgo">DuckDuckGo</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="主页">主页</span>
+              <span class="row-hint" data-t="菜单中“主页”指向的地址">菜单中“主页”指向的地址</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="p-home">
+                <option value="aurora://newtab" data-t="新标签页">新标签页</option>
+                <option value="https://cn.bing.com/" data-t="必应首页">必应首页</option>
+                <option value="https://www.baidu.com/" data-t="百度首页">百度首页</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 天气 -->
+      <section class="sec" id="sec-weather" data-sec="weather">
+        <h2 data-t="天气">天气</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="显示天气">显示天气</span>
+              <span class="row-hint" data-t="在标签栏右上角显示天气图标与温度">在标签栏右上角显示天气图标与温度</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-weather" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="温度单位">温度单位</span>
+              <span class="row-hint" data-t="摄氏度或华氏度">摄氏度或华氏度</span>
+            </div>
+            <div class="row-ctl">
+              <div class="seg" id="p-wx-unit">
+                <button type="button" data-value="c">°C</button>
+                <button type="button" data-value="f">°F</button>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="预报模型">预报模型</span>
+              <span class="row-hint" data-t="数值模型不同，预报结果会有差异">数值模型不同，预报结果会有差异</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="p-wx-model"></select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 日历 -->
+      <section class="sec" id="sec-calendar" data-sec="calendar">
+        <h2 data-t="日历">日历</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="显示日历">显示日历</span>
+              <span class="row-hint" data-t="显示在天气左侧">显示在天气左侧</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-calendar" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="每周起始">每周起始</span>
+              <span class="row-hint" data-t="一周从周几开始">一周从周几开始</span>
+            </div>
+            <div class="row-ctl">
+              <div class="seg" id="p-cal-week">
+                <button type="button" data-value="1" data-t="周一">周一</button>
+                <button type="button" data-value="0" data-t="周日">周日</button>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="默认视图">默认视图</span>
+              <span class="row-hint" data-t="打开时的默认视图">打开时的默认视图</span>
+            </div>
+            <div class="row-ctl">
+              <div class="seg" id="p-cal-view">
+                <button type="button" data-value="month" data-t="月">月</button>
+                <button type="button" data-value="week" data-t="周">周</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 地图 -->
+      <section class="sec" id="sec-map" data-sec="map">
+        <h2 data-t="地图">地图</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="地图图源">地图图源</span>
+              <span class="row-hint" data-t="已内置多套图源，无需填写 Key">已内置多套图源，无需填写 Key</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="p-map-provider">
+                <option value="amap" data-t="高德地图">高德地图</option>
+                <option value="amap-sat" data-t="高德卫星">高德卫星</option>
+                <option value="tencent" data-t="腾讯地图">腾讯地图</option>
+                <option value="google" data-t="Google 地图">Google 地图</option>
+                <option value="google-sat" data-t="Google 卫星">Google 卫星</option>
+                <option value="bing" data-t="微软 Bing 地图">微软 Bing 地图</option>
+                <option value="bing-sat" data-t="微软 Bing 卫星">微软 Bing 卫星</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="内置地图">内置地图</span>
+              <span class="row-hint" data-t="在标签页中打开地图">在标签页中打开地图</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn" type="button" id="p-map-open" data-t="打开地图">打开地图</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 隐私与安全 -->
+      <section class="sec" id="sec-privacy" data-sec="privacy">
+        <h2 data-t="隐私与安全">隐私与安全</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="发送「请勿跟踪」请求">发送「请勿跟踪」请求</span>
+              <span class="row-hint" data-t="向网站发送 DNT 信号，表达不愿被跟踪">向网站发送 DNT 信号，表达不愿被跟踪</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-dnt" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="安全 DNS">安全 DNS</span>
+              <span class="row-hint" data-t="通过加密 DNS（DoH）解析域名">通过加密 DNS（DoH）解析域名</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="p-dns">
+                <option value="off" data-t="关闭（使用系统设置）">关闭（使用系统设置）</option>
+                <option value="cloudflare">Cloudflare</option>
+                <option value="alidns" data-t="阿里 DNS">阿里 DNS</option>
+                <option value="dnspod" data-t="DNSPod">DNSPod</option>
+              </select>
+            </div>
+          </div>
+          <div class="row row-col">
+            <div class="row-text">
+              <span class="row-label" data-t="清除浏览数据">清除浏览数据</span>
+              <span class="row-hint" data-t="历史记录、Cookie 与缓存">历史记录、Cookie 与缓存</span>
+            </div>
+            <div class="row-ctl row-ctl-col">
+              <div class="checks">
+                <label class="chk"><input type="checkbox" id="p-clr-history" checked /><span data-t="历史记录">历史记录</span></label>
+                <label class="chk"><input type="checkbox" id="p-clr-cookies" checked /><span data-t="Cookie">Cookie</span></label>
+                <label class="chk"><input type="checkbox" id="p-clr-cache" checked /><span data-t="缓存">缓存</span></label>
+              </div>
+              <button class="btn danger" type="button" id="p-clear" data-t="清除浏览数据">清除浏览数据</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 键盘快捷键 -->
+      <section class="sec" id="sec-shortcuts" data-sec="shortcuts">
+        <h2 data-t="键盘快捷键">键盘快捷键</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="新建标签页">新建标签页</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">T</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="关闭标签页">关闭标签页</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">W</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="恢复关闭的标签页">恢复关闭的标签页</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift</kbd><kbd class="kbd">T</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="新建私密标签页">新建私密标签页</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift</kbd><kbd class="kbd">P</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="搜索标签页">搜索标签页</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift</kbd><kbd class="kbd">A</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="页面内查找">页面内查找</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">F</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="阅读模式">阅读模式</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Alt</kbd><kbd class="kbd">R</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="页面放大">页面放大</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">+</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="页面缩小">页面缩小</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">-</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="实际大小">实际大小</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">0</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="批画">批画</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift</kbd><kbd class="kbd">K</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="分屏">分屏</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift</kbd><kbd class="kbd">S</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="历史记录">历史记录</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">H</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="书签">书签</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift</kbd><kbd class="kbd">O</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="下载">下载</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">J</kbd></span></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="设置">设置</span>
+            </div>
+            <div class="row-ctl"><span class="kbd-group"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">,</kbd></span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 备份与重置 -->
+      <section class="sec" id="sec-backup" data-sec="backup">
+        <h2 data-t="备份与重置">备份与重置</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="导出设置">导出设置</span>
+              <span class="row-hint" data-t="将当前设置保存为 JSON 文件">将当前设置保存为 JSON 文件</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn" type="button" id="p-export" data-t="导出设置">导出设置</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="导入设置">导入设置</span>
+              <span class="row-hint" data-t="从 JSON 文件恢复设置">从 JSON 文件恢复设置</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn" type="button" id="p-import" data-t="导入设置">导入设置</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="恢复默认设置">恢复默认设置</span>
+              <span class="row-hint" data-t="将设置恢复为初始值，书签、历史与账号不受影响">将设置恢复为初始值，书签、历史与账号不受影响</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn danger" type="button" id="p-reset" data-t="恢复默认设置">恢复默认设置</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="打开数据目录">打开数据目录</span>
+              <span class="row-hint" data-t="书签、历史与配置所在的文件夹">书签、历史与配置所在的文件夹</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn" type="button" id="p-data-folder" data-t="打开数据目录">打开数据目录</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 协议与规范 -->
+      <section class="sec" id="sec-legal" data-sec="legal">
+        <h2 data-t="协议与规范">协议与规范</h2>
+        <div class="card legal-head">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="条款版本与生效日期">条款版本与生效日期</span>
+              <span class="row-hint" id="legal-updated">—</span>
+            </div>
+            <div class="row-ctl">
+              <span class="legal-badge" id="legal-badge" data-t="未确认">未确认</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="我已阅读并同意上述条款">我已阅读并同意上述条款</span>
+              <span class="row-hint" id="legal-accept-hint" data-t="确认后会在本机记录时间，可随时撤回">确认后会在本机记录时间，可随时撤回</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn primary" type="button" id="p-legal-accept" data-t="我已阅读并同意">我已阅读并同意</button>
+              <button class="btn ghost" type="button" id="p-legal-revoke" data-t="撤回确认" hidden>撤回确认</button>
+            </div>
+          </div>
+        </div>
+        <div class="legal-docs" id="legal-docs"></div>
+      </section>
+
+      <!-- 关于 -->
+      <section class="sec" id="sec-about" data-sec="about">
+        <h2 data-t="关于">关于</h2>
+        <div class="card">
+          <div class="about">
+            <div class="about-logo" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none"><path d="M6 22.5c3.6-6.8 7.9-10.4 12.6-10.4 3.1 0 5.6 1.9 7.4 5.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10 25.5c2.3-3.9 5-5.9 8.2-5.9 2.1 0 4 .9 5.8 2.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg>
+            </div>
+            <div class="about-main">
+              <div class="about-name">Aurora</div>
+              <div class="about-line" id="p-version">—</div>
+              <div class="about-line" id="p-engine">—</div>
+              <div class="about-line dim" id="p-path">—</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="新功能新手指南">新功能新手指南</span>
+              <span class="row-hint" data-t="这一版多了什么、怎么用，几分钟看完">这一版多了什么、怎么用，几分钟看完</span>
+            </div>
+            <div class="row-ctl">
+              <button class="btn primary" type="button" id="p-guide" data-t="打开使用指南">打开使用指南</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="empty" id="empty" hidden>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.4"/><path d="m15.2 15.2 4.6 4.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <h3 data-t="没有找到设置">没有找到设置</h3>
+        <p data-t="试试其他关键词">试试其他关键词</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="shared/locales.js"></script>
+<script src="shared/dawnui/dawn.js"></script>
+<script src="legal.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

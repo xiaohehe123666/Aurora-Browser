@@ -1,0 +1,1 @@
+import{a as i,b as n,c as a}from"./chunk-NBJ4MOL2.js";import"./chunk-BIU4JXNC.js";import"./chunk-KNDHACIF.js";import"./chunk-IYWUY3VA.js";export{i as INK_ERASER_RADIUS,n as OfficeUiInkCanvas,a as defineInkCanvas};

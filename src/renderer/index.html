@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; script-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https: http:;" />
+  <title>Aurora</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="../../assets/dawnui/dawn.css" />
+</head>
+<body>
+  <div class="app" id="app" data-sidebar="off">
+    <!-- ============ 标签条 ============ -->
+    <header class="titlebar" id="titlebar">
+      <div class="title-brand" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M6 22.5c3.6-6.8 7.9-10.4 12.6-10.4 3.1 0 5.6 1.9 7.4 5.4" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M10 25.5c2.3-3.9 5-5.9 8.2-5.9 2.1 0 4 .9 5.8 2.9" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" opacity=".42"/></svg>
+        <span>Aurora</span>
+      </div>
+      <div class="tabstrip">
+        <div class="tabs" id="tabs"></div>
+        <button class="tab-new" id="btn-new-tab" data-tt="新建标签页 (Ctrl+T)" title="新建标签页 (Ctrl+T)" aria-label="新建标签页">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+        <div class="tabstrip-fill" id="tabstrip-fill"></div>
+        <button class="tab-list-btn" id="btn-tab-search" data-tt="搜索标签页 (Ctrl+Shift+A)" title="搜索标签页 (Ctrl+Shift+A)" aria-label="搜索标签页">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M4.2 6.2 8 10l3.8-3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <!-- ============ 日历（天气左侧） ============ -->
+      <div class="cal" id="cal" hidden>
+        <button class="cal-pill" id="cal-pill" data-tt="日历" title="日历" aria-haspopup="dialog" aria-expanded="false">
+          <span class="cal-pill-ico" id="cal-pill-ico" aria-hidden="true">
+            <svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="3.5" width="11.2" height="10" rx="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M2.4 6.5h11.2M5.3 2.3v2.4M10.7 2.3v2.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </span>
+          <span class="cal-pill-txt" id="cal-pill-txt">--/--</span>
+        </button>
+
+        <div class="cal-pop" id="cal-pop" role="dialog" aria-label="日历" hidden>
+          <div class="cal-head">
+            <span class="cal-month" id="cal-month">—</span>
+            <div class="cal-head-actions">
+              <button class="cal-mini cal-today" id="cal-today" data-t="今天">今天</button>
+              <button class="cal-mini" id="cal-prev" data-tt="上一页" title="上一页" aria-label="上一页">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M9.6 3.8 5.4 8l4.2 4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="cal-mini" id="cal-next" data-tt="下一页" title="下一页" aria-label="下一页">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M6.4 3.8 10.6 8l-4.2 4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="cal-seg" id="cal-seg"></div>
+          <div class="cal-dow" id="cal-dow" aria-hidden="true"></div>
+          <div class="cal-grid" id="cal-grid"></div>
+          <div class="cal-week" id="cal-week" hidden></div>
+
+          <div class="cal-agenda">
+            <div class="cal-agenda-head">
+              <span class="cal-day" id="cal-day">—</span>
+              <span class="cal-badge" id="cal-badge"></span>
+              <button class="cal-cancel" id="cal-cancel" data-t="取消" hidden>取消</button>
+            </div>
+            <div class="cal-list" id="cal-list"></div>
+
+            <div class="cal-compose" id="cal-compose">
+              <input class="cal-time" id="cal-time" type="time" step="60" data-tt="留空为全天" title="留空为全天" aria-label="时间" />
+              <input class="cal-input" id="cal-input" type="text" maxlength="120" spellcheck="false"
+                     data-tp="添加日程" placeholder="添加日程" aria-label="日程内容" />
+              <span class="cal-add" id="cal-add"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 天气 ============ -->
+      <div class="weather" id="weather" hidden>
+        <button class="wx-pill" id="wx-pill" data-tt="天气" title="天气" aria-haspopup="dialog" aria-expanded="false">
+          <span class="wx-pill-ico" id="wx-pill-ico" aria-hidden="true"></span>
+          <span class="wx-pill-temp" id="wx-pill-temp">--°</span>
+        </button>
+
+        <div class="wx-pop" id="wx-pop" role="dialog" aria-label="天气" hidden>
+          <div class="wx-head">
+            <div class="wx-where">
+              <svg viewBox="0 0 16 16" fill="none" class="wx-pin"><path d="M8 13.6s3.9-3.6 3.9-6.4A3.9 3.9 0 0 0 4.1 7.2c0 2.8 3.9 6.4 3.9 6.4Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="8" cy="7" r="1.3" stroke="currentColor" stroke-width="1.2"/></svg>
+              <span id="wx-place">—</span>
+            </div>
+            <div class="wx-head-actions">
+              <button class="wx-mini" id="wx-locate" data-tt="使用我的位置" title="使用我的位置" aria-label="使用我的位置">
+                <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              </button>
+              <button class="wx-mini" id="wx-close" data-tt="关闭" title="关闭" aria-label="关闭">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="wx-hero">
+            <div class="wx-hero-ico" id="wx-hero-ico" aria-hidden="true"></div>
+            <div class="wx-hero-main">
+              <div class="wx-now"><span id="wx-temp">--</span><span class="wx-deg">°</span></div>
+              <div class="wx-desc" id="wx-desc">—</div>
+              <div class="wx-range" id="wx-range">—</div>
+            </div>
+          </div>
+
+          <div class="wx-meta">
+            <div><span data-t="体感">体感</span><b id="wx-feels">—</b></div>
+            <div><span data-t="湿度">湿度</span><b id="wx-hum">—</b></div>
+            <div><span data-t="风速">风速</span><b id="wx-wind">—</b></div>
+          </div>
+
+          <div class="wx-hours" id="wx-hours" aria-label="逐小时"></div>
+          <div class="wx-days" id="wx-days" aria-label="未来几天"></div>
+
+          <div class="wx-foot" id="wx-foot">
+            <button class="wx-link" id="wx-city" data-t="更改城市">更改城市</button>
+            <button class="wx-link" id="wx-refresh" data-t="刷新天气">刷新天气</button>
+            <button class="wx-link" id="wx-model" data-t="模型">模型</button>
+            <button class="wx-link wx-unit" id="wx-unit" data-tt="切换单位" aria-label="切换单位">°F</button>
+          </div>
+          <div class="wx-credit" id="wx-credit">—</div>
+
+          <div class="wx-find" id="wx-find" hidden>
+            <input id="wx-q" type="text" spellcheck="false" autocomplete="off" data-tp="搜索城市" placeholder="搜索城市" />
+            <div class="wx-find-list" id="wx-find-list"></div>
+          </div>
+
+          <div class="wx-models" id="wx-models" hidden>
+            <div class="wx-models-head">
+              <span data-t="预报模型">预报模型</span>
+              <button class="wx-mini" id="wx-models-back" data-tt="返回" title="返回" aria-label="返回">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M9.6 3.6 5.2 8l4.4 4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <div class="wx-model-list" id="wx-model-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="win-controls">
+        <button class="win-btn" data-win="min" data-tt="最小化" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 16 16"><path d="M3 8h10" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
+        </button>
+        <button class="win-btn" data-win="max" data-tt="最大化" title="最大化" aria-label="最大化">
+          <svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.2" fill="none" stroke="currentColor" stroke-width="1"/></svg>
+        </button>
+        <button class="win-btn danger" data-win="close" data-tt="关闭" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 16 16"><path d="M4.4 4.4l7.2 7.2M11.6 4.4l-7.2 7.2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============ 工具栏 ============ -->
+    <div class="toolbar">
+      <div class="nav-group">
+        <button class="icon-btn" id="btn-back" data-tt="后退 (Alt + ←)" title="后退 (Alt + ←)" aria-label="后退" disabled>
+          <svg viewBox="0 0 16 16" fill="none"><path d="M9.8 3.4 5.2 8l4.6 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-forward" data-tt="前进 (Alt + →)" title="前进 (Alt + →)" aria-label="前进" disabled>
+          <svg viewBox="0 0 16 16" fill="none"><path d="M6.2 3.4 10.8 8l-4.6 4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-reload" data-tt="刷新 (Ctrl + R)" title="刷新 (Ctrl + R)" aria-label="刷新">
+          <svg viewBox="0 0 16 16" fill="none" id="reload-icon"><path d="M13 8a5 5 0 1 1-1.6-3.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.2 3.1v3.2H10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="omnibox" id="omnibox">
+        <button class="omni-security" id="omni-security" data-tt="连接信息" title="连接信息" aria-label="连接信息">
+          <svg viewBox="0 0 16 16" fill="none" class="ico-lock"><rect x="3.6" y="7" width="8.8" height="6" rx="1.4" stroke="currentColor" stroke-width="1.3"/><path d="M5.6 7V5.4a2.4 2.4 0 0 1 4.8 0V7" stroke="currentColor" stroke-width="1.3"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" class="ico-info"><circle cx="8" cy="8" r="5.9" stroke="currentColor" stroke-width="1.3"/><path d="M8 7v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="4.9" r="0.85" fill="currentColor"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" class="ico-mask"><path d="M2.8 8.4c0-2.4 2.3-4.3 5.2-4.3s5.2 1.9 5.2 4.3c0 2.8-2.1 4.6-5.2 4.6s-5.2-1.8-5.2-4.6Z" stroke="currentColor" stroke-width="1.3"/><path d="M5.9 7.6c.6-.5 1.2-.5 1.8-.2M9.9 7.6c.6-.5 1.2-.5 1.8-.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+        <input id="address" type="text" spellcheck="false" autocomplete="off" data-tp="搜索或输入网址"
+               placeholder="搜索或输入网址" aria-label="地址栏" />
+        <button class="omni-star" id="btn-star" data-tt="收藏本页 (Ctrl + D)" title="收藏本页 (Ctrl + D)" aria-label="收藏">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.6l1.66 3.4 3.74.52-2.72 2.62.65 3.72L8 11.08l-3.33 1.78.65-3.72L2.6 6.52l3.74-.52L8 2.6Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="omni-zoom" id="btn-zoom" title="页面缩放，点击恢复 100%">100%</button>
+        <button class="omni-reader" id="btn-reader" data-tt="阅读模式 (Ctrl + Alt + R)" title="阅读模式 (Ctrl + Alt + R)" aria-label="阅读模式" aria-pressed="false">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M2.9 3.3h3.9c.7 0 1.2.5 1.2 1.2v8.1c0-.6-.5-1-1.1-1H2.9V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M13.1 3.3H9.2C8.5 3.3 8 3.8 8 4.5v8.1c0-.6.5-1 1.1-1h4V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="omni-pagemenu" id="btn-pagemenu" data-tt="页面操作" title="页面操作" aria-label="页面操作" aria-haspopup="menu">
+          <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.4" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.6" cy="8" r="1.15"/></svg>
+        </button>
+        <div class="omni-suggest" id="suggest" data-open="false"></div>
+      </div>
+
+      <div class="tool-group">
+        <!-- 其余功能收进主菜单；这些节点保留给脚本与快捷键触发 -->
+        <div class="tool-legacy" hidden>
+          <button class="icon-btn" id="btn-ink" data-tt="批画" title="批画" aria-label="批画" aria-pressed="false">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M2.9 13.1l.8-3.3 7-7a1.5 1.5 0 0 1 2.1 0l.9.9a1.5 1.5 0 0 1 0 2.1l-7 7-3.8.3Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M9.7 3.9l2.4 2.4" stroke="currentColor" stroke-width="1.25"/></svg>
+          </button>
+          <button class="icon-btn" id="btn-split" data-tt="分屏" title="分屏" aria-label="分屏" aria-pressed="false">
+            <svg viewBox="0 0 16 16" fill="none"><rect x="2.3" y="3.1" width="11.4" height="9.8" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M8 3.1v9.8" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 1.8"/></svg>
+          </button>
+          <button class="icon-btn" id="btn-notes" data-tt="笔记" title="笔记" aria-label="笔记">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M4.1 2.8h7.8v10.4H4.1V2.8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.2 5.6h3.6M6.2 8h3.6M6.2 10.4h2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-btn" id="btn-map" data-tt="地图" title="地图" aria-label="地图">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M8 14.4s4.5-4.3 4.5-7.4a4.5 4.5 0 1 0-9 0c0 3.1 4.5 7.4 4.5 7.4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="6.9" r="1.6" stroke="currentColor" stroke-width="1.3"/></svg>
+          </button>
+          <button class="icon-btn" id="btn-bookmarks" data-tt="书签" title="书签" aria-label="书签">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M4.4 2.8h7.2v10.4L8 10.5l-3.6 2.7V2.8Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="icon-btn" id="btn-history" data-tt="历史记录 (Ctrl + H)" title="历史记录 (Ctrl + H)" aria-label="历史记录">
+            <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.9V8l2.1 1.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </button>
+          <button class="icon-btn" id="btn-downloads" data-tt="下载 (Ctrl + J)" title="下载 (Ctrl + J)" aria-label="下载">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.9v7.3M5 7.3 8 10.3l3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.2 12.2h9.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="ext-strip" id="ext-strip" hidden></div>
+        <button class="icon-btn" id="btn-ext" data-tt="插件 (Ctrl + Shift + X)" title="插件 (Ctrl + Shift + X)" aria-label="插件">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h3a1 1 0 0 0 1-1V5a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-menu" data-tt="菜单" title="菜单" aria-label="菜单" aria-haspopup="menu">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M2.8 4.4h10.4M2.8 8h10.4M2.8 11.6h10.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ============ 书签栏 ============ -->
+    <div class="bookmarks-bar" id="bookmarks-bar">
+      <div class="bm-items" id="bm-items"></div>
+      <button class="bm-all" id="bm-all" data-tt="管理书签" title="管理书签" aria-label="管理书签">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M3.4 5.5h9.2M3.4 8h9.2M3.4 10.5h9.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <!-- ============ 侧边标签栏 ============ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="side-head">
+        <span class="side-label" data-t="标签页">标签页</span>
+        <button class="side-btn" id="side-add" data-tt="新建标签页 (Ctrl+T)" title="新建标签页 (Ctrl+T)" aria-label="新建标签页">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="side-tabs" id="side-tabs"></div>
+      <div class="side-foot">
+        <button class="side-new" id="side-new">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M8 3.4v9.2M3.4 8h9.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span data-t="新建标签页">新建标签页</span>
+        </button>
+      </div>
+    </aside>
+    <div class="side-resizer" id="side-resizer" data-tt="拖动调整宽度" title="拖动调整宽度"></div>
+
+    <!-- ============ 视口 ============ -->
+    <main class="viewport" id="viewport">
+      <!-- 新标签页 -->
+      <section class="start-view" id="start-view">
+        <div class="nt-tools">
+          <button class="nt-gear" id="nt-gear" data-tt="新标签页设置" aria-haspopup="dialog" aria-expanded="false">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M2.4 4.4h2.3M7 4.4h6.6M2.4 8h5.3M10.1 8h3.5M2.4 11.6h3.2M8.2 11.6h5.4"
+                    stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+              <circle cx="5.8" cy="4.4" r="1.35" stroke="currentColor" stroke-width="1.3"/>
+              <circle cx="8.8" cy="8" r="1.35" stroke="currentColor" stroke-width="1.3"/>
+              <circle cx="6.8" cy="11.6" r="1.35" stroke="currentColor" stroke-width="1.3"/>
+            </svg>
+          </button>
+
+          <div class="nt-pop" id="nt-pop" role="dialog" aria-label="新标签页设置" hidden>
+            <div class="ntp-head">
+              <span data-t="新标签页设置">新标签页设置</span>
+              <button class="ntp-close" id="nt-pop-close" data-tt="关闭" aria-label="关闭">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M4.8 4.8l6.4 6.4M11.2 4.8l-6.4 6.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="ntp-body">
+              <div class="ntp-row">
+                <span class="ntp-label" data-t="背景">背景</span>
+                <div class="segmented ntp-seg" id="ntp-type">
+                  <button data-value="default" data-t="默认">默认</button>
+                  <button data-value="color" data-t="纯色">纯色</button>
+                  <button data-value="image" data-t="图片">图片</button>
+                </div>
+              </div>
+              <div class="ntp-block" id="ntp-row-color" hidden>
+                <div class="swatches" id="ntp-colors"></div>
+              </div>
+              <div class="ntp-block ntp-actions" id="ntp-row-image" hidden>
+                <button class="btn ghost sm" id="ntp-pick" data-t="选择图片">选择图片</button>
+                <button class="btn ghost sm danger-text" id="ntp-clear" data-t="移除">移除</button>
+              </div>
+              <div class="ntp-row">
+                <span class="ntp-label" data-t="显示常用网站">显示常用网站</span>
+                <label class="switch"><input type="checkbox" id="ntp-quick" /><span></span></label>
+              </div>
+              <div class="ntp-row">
+                <span class="ntp-label" data-t="显示最近访问">显示最近访问</span>
+                <label class="switch"><input type="checkbox" id="ntp-recent" /><span></span></label>
+              </div>
+              <div class="ntp-row">
+                <span class="ntp-label" data-t="显示问候与日期">显示问候与日期</span>
+                <label class="switch"><input type="checkbox" id="ntp-greet" /><span></span></label>
+              </div>
+              <div class="ntp-row">
+                <span class="ntp-label" data-t="搜索引擎">搜索引擎</span>
+                <select class="select ntp-select" id="ntp-search">
+                  <option value="bing" data-t="必应">必应</option>
+                  <option value="google">Google</option>
+                  <option value="baidu" data-t="百度">百度</option>
+                  <option value="duckduckgo">DuckDuckGo</option>
+                </select>
+              </div>
+            </div>
+            <div class="ntp-foot">
+              <button class="link-btn" id="ntp-full" data-t="所有设置">所有设置</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="start-inner">
+          <header class="start-brand">
+            <div class="brand-glyph" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none"><path d="M6 22.5c3.6-6.8 7.9-10.4 12.6-10.4 3.1 0 5.6 1.9 7.4 5.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10 25.5c2.3-3.9 5-5.9 8.2-5.9 2.1 0 4 .9 5.8 2.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg>
+            </div>
+            <div class="brand-text">
+              <div class="brand-name">Aurora</div>
+              <div class="brand-sub" id="start-greet">你好</div>
+            </div>
+          </header>
+
+          <div class="start-search" id="start-search">
+            <svg viewBox="0 0 16 16" class="ss-icon" fill="none"><circle cx="7.2" cy="7.2" r="4.6" stroke="currentColor" stroke-width="1.4"/><path d="m10.7 10.7 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <input id="start-input" type="text" spellcheck="false" data-tp="搜索或输入网址" placeholder="搜索或输入网址" aria-label="搜索" />
+            <span class="search-engine" id="start-engine">必应</span>
+            <button id="start-go" class="start-go" data-tt="搜索" title="搜索" aria-label="搜索">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3.4 8h9.2M9.2 4.6 12.6 8l-3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+
+          <section class="start-section" id="quick-section">
+            <div class="section-head">
+              <h2 data-t="常用网站">常用网站</h2>
+              <button class="link-btn" id="quick-manage" data-t="管理">管理</button>
+            </div>
+            <div class="quick-grid" id="quick-grid"></div>
+          </section>
+
+          <section class="start-section" id="recent-section">
+            <div class="section-head">
+              <h2 data-t="最近访问">最近访问</h2>
+              <button class="link-btn" id="recent-more" data-t="全部历史">全部历史</button>
+            </div>
+            <div class="recent-list" id="recent-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <div class="webviews" id="webviews">
+        <!-- 批画图层：盖在所有网页视图之上，开启批画时才接收指针事件 -->
+        <canvas class="ink-layer" id="ink-layer" tabindex="-1" aria-label="批画"></canvas>
+      </div>
+
+      <!-- 批画工具条 -->
+      <div class="ink-bar" id="ink-bar" hidden>
+        <div class="ink-swatches" id="ink-swatches" aria-label="画笔颜色">
+          <button class="ink-dot active" data-color="#e5484d" style="--c:#e5484d" data-tt="红色" title="红色" aria-label="红色"></button>
+          <button class="ink-dot" data-color="#f5a524" style="--c:#f5a524" data-tt="橙色" title="橙色" aria-label="橙色"></button>
+          <button class="ink-dot" data-color="#f5d90a" style="--c:#f5d90a" data-tt="黄色" title="黄色" aria-label="黄色"></button>
+          <button class="ink-dot" data-color="#3ecf8e" style="--c:#3ecf8e" data-tt="绿色" title="绿色" aria-label="绿色"></button>
+          <button class="ink-dot" data-color="#4c8dff" style="--c:#4c8dff" data-tt="蓝色" title="蓝色" aria-label="蓝色"></button>
+          <button class="ink-dot" data-color="#a78bfa" style="--c:#a78bfa" data-tt="紫色" title="紫色" aria-label="紫色"></button>
+          <button class="ink-dot" data-color="#ffffff" style="--c:#ffffff" data-tt="白色" title="白色" aria-label="白色"></button>
+          <button class="ink-dot" data-color="#1c1c1e" style="--c:#1c1c1e" data-tt="黑色" title="黑色" aria-label="黑色"></button>
+        </div>
+        <span class="ink-sep"></span>
+        <div class="ink-sizes" id="ink-sizes" aria-label="笔触粗细">
+          <button class="ink-size" data-w="2" data-tt="细" title="细" aria-label="细"><i style="--s:4px"></i></button>
+          <button class="ink-size active" data-w="4" data-tt="中" title="中" aria-label="中"><i style="--s:7px"></i></button>
+          <button class="ink-size" data-w="9" data-tt="粗" title="粗" aria-label="粗"><i style="--s:11px"></i></button>
+        </div>
+        <span class="ink-sep"></span>
+        <button class="ink-btn" id="ink-eraser" data-tt="橡皮 (E)" title="橡皮 (E)" aria-label="橡皮" aria-pressed="false">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M6.4 13.2H3.6l-1.4-1.4a1.4 1.4 0 0 1 0-2l6-6a1.4 1.4 0 0 1 2 0l2.6 2.6a1.4 1.4 0 0 1 0 2l-4 4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M5.4 7.6l3 3" stroke="currentColor" stroke-width="1.25"/></svg>
+        </button>
+        <button class="ink-btn" id="ink-undo" data-tt="撤销 (Ctrl+Z)" title="撤销 (Ctrl+Z)" aria-label="撤销">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M6.2 4.4 3.2 7.4l3 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 7.4h5.1a3.6 3.6 0 0 1 0 7.2H6.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <button class="ink-btn" id="ink-clear" data-tt="清空本页 (Shift+E)" title="清空本页 (Shift+E)" aria-label="清空本页">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M3.4 4.6h9.2M6.2 4.6V3.2h3.6v1.4M4.6 4.6l.6 8.2h5.6l.6-8.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span class="ink-sep"></span>
+        <button class="ink-done" id="ink-done" data-t="完成">完成</button>
+      </div>
+
+      <!-- 分屏分隔条 -->
+      <div class="split-bar" id="split-bar" hidden>
+        <button class="split-exit" id="split-exit" data-tt="退出分屏" title="退出分屏" aria-label="退出分屏">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <!-- 阅读模式 -->
+      <div class="reader" id="reader" hidden>
+        <div class="reader-bar">
+          <button class="reader-btn" id="reader-close" data-tt="退出阅读模式" title="退出阅读模式" aria-label="退出阅读模式">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M9.6 3.4 5 8l4.6 4.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="reader-meta">
+            <span id="reader-title"></span>
+            <span id="reader-site"></span>
+          </div>
+          <div class="reader-tools">
+            <button class="reader-btn" id="reader-smaller" data-tt="减小字号" title="减小字号" aria-label="减小字号">A−</button>
+            <button class="reader-btn" id="reader-bigger" data-tt="增大字号" title="增大字号" aria-label="增大字号">A+</button>
+          </div>
+        </div>
+        <div class="reader-scroll" id="reader-scroll">
+          <article class="reader-article" id="reader-article"></article>
+        </div>
+      </div>
+
+      <!-- 标签页搜索（Ctrl+Shift+A） -->
+      <div class="tab-search" id="tab-search" hidden>
+        <div class="ts-card" role="dialog" aria-label="搜索标签页">
+          <div class="ts-head">
+            <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            <input id="ts-input" type="text" spellcheck="false" autocomplete="off" data-tp="搜索标签页" placeholder="搜索标签页" aria-label="搜索标签页" />
+            <button class="ts-close" id="ts-close" data-tt="关闭" title="关闭" aria-label="关闭">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="ts-list" id="ts-list"></div>
+          <div class="ts-foot">
+            <span id="ts-count"></span>
+            <span class="ts-hint" data-t="↑↓ 选择 · 回车切换 · Esc 关闭">↑↓ 选择 · 回车切换 · Esc 关闭</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分屏：选择第二个标签页 -->
+      <div class="split-picker" id="split-picker" hidden>
+        <div class="sp-card" role="dialog" aria-label="选择分屏标签页">
+          <div class="sp-head">
+            <span data-t="选择分屏标签页">选择分屏标签页</span>
+            <button class="sp-close" id="sp-close" data-tt="关闭" title="关闭" aria-label="关闭">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="sp-list" id="sp-list"></div>
+          <div class="sp-foot">
+            <button class="btn ghost sm" id="sp-new" data-t="新建标签页并分屏">新建标签页并分屏</button>
+            <span class="sp-hint" data-t="选一个标签页，与当前页面并排显示">选一个标签页，与当前页面并排显示</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 加载失败 -->
+      <section class="error-view" id="error-view">
+        <div class="err-inner">
+          <div class="err-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11" stroke="currentColor" stroke-width="1.6"/><path d="M16 10v7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="21" r="1.1" fill="currentColor"/></svg>
+          </div>
+          <h1 class="err-title" data-t="无法连接">无法连接</h1>
+          <p class="err-desc" id="err-desc">服务器没有响应。</p>
+          <p class="err-code" id="err-code"></p>
+          <div class="err-actions">
+            <button class="btn primary" id="err-retry" data-t="重试">重试</button>
+            <button class="btn" id="err-back" data-t="返回上一页">返回上一页</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 侧边面板 -->
+      <aside class="panel" id="panel">
+        <div class="panel-head">
+          <nav class="panel-tabs" id="panel-tabs">
+            <button data-panel="bookmarks" class="active" data-t="书签">书签</button>
+            <button data-panel="history" data-t="历史">历史</button>
+            <button data-panel="downloads" data-t="下载">下载</button>
+            <button data-panel="notes" data-t="笔记">笔记</button>
+            <button data-panel="extensions" data-t="插件">插件</button>
+            <button data-panel="settings" class="panel-tab-icon" data-tt="设置" title="设置" aria-label="设置">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M2.6 5.2h10.8M2.6 10.8h10.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6.2" cy="5.2" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="9.8" cy="10.8" r="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+            </button>
+          </nav>
+          <button class="panel-close" id="panel-close" data-tt="关闭" aria-label="关闭面板" title="关闭">
+            <svg viewBox="0 0 16 16" fill="none"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <div class="panel-body">
+          <div class="panel-view" data-view="bookmarks">
+            <div class="panel-search">
+              <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <input id="bm-search" type="text" data-tp="搜索书签" placeholder="搜索书签" />
+            </div>
+            <div class="list" id="bm-list"></div>
+            <div class="panel-foot">
+              <button class="btn ghost" id="bm-import" data-t="导入书签">导入书签</button>
+              <button class="btn ghost" id="bm-export" data-t="导出书签">导出书签</button>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="history" hidden>
+            <div class="panel-search">
+              <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <input id="hs-search" type="text" data-tp="搜索历史记录" placeholder="搜索历史记录" />
+            </div>
+            <div class="list" id="hs-list"></div>
+            <div class="panel-foot">
+              <button class="btn ghost danger-text" id="hs-clear" data-t="清除全部历史">清除全部历史</button>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="downloads" hidden>
+            <div class="list" id="dl-list"></div>
+            <div class="panel-foot">
+              <button class="btn ghost" id="dl-folder" data-t="打开下载文件夹">打开下载文件夹</button>
+              <button class="btn ghost danger-text" id="dl-clear" data-t="清空列表">清空列表</button>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="notes" hidden>
+            <div class="notes-bar">
+              <div class="panel-search notes-search">
+                <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                <input id="note-search" type="text" data-tp="搜索笔记" placeholder="搜索笔记" />
+              </div>
+              <button class="icon-btn notes-add" id="note-new" data-tt="新建笔记" title="新建笔记" aria-label="新建笔记">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M8 3.4v9.2M3.4 8h9.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="list notes-list" id="notes-list"></div>
+
+            <div class="note-edit" id="note-edit" hidden>
+              <div class="note-edit-head">
+                <button class="mini-btn" id="note-back" data-tt="返回笔记列表" title="返回笔记列表" aria-label="返回笔记列表">
+                  <svg viewBox="0 0 16 16" fill="none"><path d="M9.6 3.6 5.2 8l4.4 4.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <span class="note-state" id="note-state" data-t="自动保存">自动保存</span>
+                <div class="note-tools">
+                  <button class="mini-btn" id="note-copy" data-tt="复制笔记" title="复制笔记" aria-label="复制笔记">
+                    <svg viewBox="0 0 16 16" fill="none"><rect x="5.6" y="5.6" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M10.4 5.4V4.2a1.2 1.2 0 0 0-1.2-1.2H4.4a1.2 1.2 0 0 0-1.2 1.2v4.8a1.2 1.2 0 0 0 1.2 1.2h1.2" stroke="currentColor" stroke-width="1.2"/></svg>
+                  </button>
+                  <button class="mini-btn" id="note-anchor" data-tt="插入当前页面" title="插入当前页面" aria-label="插入当前页面">
+                    <svg viewBox="0 0 16 16" fill="none"><path d="M6.6 9.4a2.4 2.4 0 0 0 3.4 0l2-2a2.4 2.4 0 0 0-3.4-3.4l-1 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M9.4 6.6a2.4 2.4 0 0 0-3.4 0l-2 2a2.4 2.4 0 0 0 3.4 3.4l1-1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+                  </button>
+                  <button class="mini-btn note-del" id="note-del" data-tt="删除笔记" title="删除笔记" aria-label="删除笔记">
+                    <svg viewBox="0 0 16 16" fill="none"><path d="M3.4 4.6h9.2M6.6 4.6V3.2h2.8v1.4M4.8 4.6l.6 8.2h5.2l.6-8.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+              </div>
+              <input class="note-title" id="note-title" type="text" spellcheck="false" data-tp="标题" placeholder="标题" />
+              <textarea class="note-body" id="note-body" spellcheck="false" data-tp="随手记点什么…" placeholder="随手记点什么…"></textarea>
+              <div class="note-edit-foot">
+                <span id="note-count">0</span>
+                <span class="note-tip" data-t="Ctrl + S 立即保存">Ctrl + S 立即保存</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="extensions" hidden>
+            <div class="ext-head">
+              <div class="ext-seg" id="ext-seg"></div>
+              <button class="mini-btn" id="ext-open-dir" data-tt="打开插件目录" title="打开插件目录" aria-label="打开插件目录">
+                <svg viewBox="0 0 16 16" fill="none"><path d="M2.4 5.2h4.1l1.2 1.5h5.9v6H2.4V5.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.4 5.2V3.4h3.3l1 1.1" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+
+            <div class="panel-search ext-search dwn-search" id="ext-search-wrap">
+              <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <input id="ext-search" type="text" spellcheck="false" autocomplete="off" data-tp="搜索插件" placeholder="搜索插件" />
+            </div>
+
+            <div class="ext-scroll">
+              <div class="ext-list" id="ext-list"></div>
+              <div class="ext-store" id="ext-store" hidden>
+                <div class="ext-cats" id="ext-cats"></div>
+                <div class="ext-grid" id="ext-grid"></div>
+              </div>
+            </div>
+
+            <div class="panel-foot ext-foot">
+              <button class="btn ghost sm" id="ext-dev-folder" data-t="加载已解压的插件">加载已解压的插件</button>
+              <button class="btn ghost sm" id="ext-dev-file" data-t="安装 .crx / .zip">安装 .crx / .zip</button>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="settings" hidden>
+            <div class="prefs">
+              <div class="prefs-open">
+                <div class="setting-label">
+                  <span data-t="完整设置页">完整设置页</span>
+                  <span class="setting-hint" data-t="在新的标签页中打开更大的设置界面">在新的标签页中打开更大的设置界面</span>
+                </div>
+                <button class="btn primary" id="open-settings-page" data-t="打开设置页">打开设置页</button>
+              </div>
+              <section class="prefs-group">
+                <h3 data-t="外观">外观</h3>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="主题">主题</span><span class="setting-hint" data-t="选择界面配色">选择界面配色</span></div>
+                  <div class="segmented" id="set-theme">
+                    <button data-value="light" data-t="浅色">浅色</button>
+                    <button data-value="dark" data-t="深色">深色</button>
+                    <button data-value="system" data-t="系统">系统</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="主题色">主题色</span><span class="setting-hint" data-t="用于按钮、选中状态与窗口强调">用于按钮、选中状态与窗口强调</span></div>
+                  <div class="swatches" id="set-accent"></div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="书签栏">书签栏</span><span class="setting-hint" data-t="在工具栏下方常驻显示">在工具栏下方常驻显示</span></div>
+                  <label class="switch"><input type="checkbox" id="set-bookmarkbar" /><span></span></label>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="侧边标签栏">侧边标签栏</span><span class="setting-hint" data-t="标签页改为左侧竖排，适合同时开很多标签">标签页改为左侧竖排，适合同时开很多标签</span></div>
+                  <label class="switch"><input type="checkbox" id="set-sidebar" /><span></span></label>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="语言">语言</span><span class="setting-hint" data-t="选择界面显示语言">选择界面显示语言</span></div>
+                  <select id="set-lang" class="select"></select>
+                </div>
+              </section>
+
+              <section class="prefs-group">
+                <h3 data-t="新标签页">新标签页</h3>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="背景">背景</span><span class="setting-hint" data-t="打开新标签页时显示的背景">打开新标签页时显示的背景</span></div>
+                  <div class="segmented" id="set-nt-type">
+                    <button data-value="default" data-t="默认">默认</button>
+                    <button data-value="color" data-t="纯色">纯色</button>
+                    <button data-value="image" data-t="图片">图片</button>
+                  </div>
+                </div>
+                <div class="setting-row" id="row-nt-color" hidden>
+                  <div class="setting-label"><span data-t="背景色">背景色</span></div>
+                  <div class="swatches" id="set-nt-color"></div>
+                </div>
+                <div class="setting-row" id="row-nt-image" hidden>
+                  <div class="setting-label"><span data-t="背景图">背景图</span><span class="setting-hint" data-t="支持 PNG / JPG / WebP">支持 PNG / JPG / WebP</span></div>
+                  <div class="pref-actions">
+                    <button class="btn ghost" id="nt-pick" data-t="选择图片">选择图片</button>
+                    <button class="btn ghost danger-text" id="nt-clear" data-t="移除">移除</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="显示常用网站">显示常用网站</span><span class="setting-hint" data-t="显示书签中的前 8 个网站">显示书签中的前 8 个网站</span></div>
+                  <label class="switch"><input type="checkbox" id="set-nt-quick" /><span></span></label>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="显示最近访问">显示最近访问</span><span class="setting-hint" data-t="显示最近浏览的 6 条记录">显示最近浏览的 6 条记录</span></div>
+                  <label class="switch"><input type="checkbox" id="set-nt-recent" /><span></span></label>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="显示问候与日期">显示问候与日期</span><span class="setting-hint" data-t="品牌名下方显示问候语与日期">品牌名下方显示问候语与日期</span></div>
+                  <label class="switch"><input type="checkbox" id="set-nt-greet" /><span></span></label>
+                </div>
+              </section>
+
+              <section class="prefs-group">
+                <h3 data-t="导航">导航</h3>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="搜索引擎">搜索引擎</span><span class="setting-hint" data-t="地址栏输入非网址内容时使用">地址栏输入非网址内容时使用</span></div>
+                  <select id="set-search" class="select">
+                    <option value="bing" data-t="必应">必应</option>
+                    <option value="google">Google</option>
+                    <option value="baidu" data-t="百度">百度</option>
+                    <option value="duckduckgo">DuckDuckGo</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="主页">主页</span><span class="setting-hint" data-t="菜单中“主页”指向的地址">菜单中“主页”指向的地址</span></div>
+                  <select id="set-home" class="select">
+                    <option value="aurora://newtab" data-t="新标签页">新标签页</option>
+                    <option value="https://cn.bing.com/" data-t="必应首页">必应首页</option>
+                    <option value="https://www.baidu.com/" data-t="百度首页">百度首页</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="启动时">启动时</span><span class="setting-hint" data-t="打开浏览器时显示的内容">打开浏览器时显示的内容</span></div>
+                  <select id="set-startup" class="select">
+                    <option value="restore" data-t="恢复上次标签页">恢复上次标签页</option>
+                    <option value="new" data-t="打开新标签页">打开新标签页</option>
+                  </select>
+                </div>
+              </section>
+
+              <section class="prefs-group">
+                <h3 data-t="地图">地图</h3>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="地图图源">地图图源</span><span class="setting-hint" data-t="已内置多套图源，无需填写 Key">已内置多套图源，无需填写 Key</span></div>
+                  <select id="set-map-provider" class="select">
+                    <option value="amap" data-t="高德地图">高德地图</option>
+                    <option value="amap-sat" data-t="高德卫星">高德卫星</option>
+                    <option value="tencent" data-t="腾讯地图">腾讯地图</option>
+                    <option value="google" data-t="Google 地图">Google 地图</option>
+                    <option value="google-sat" data-t="Google 卫星">Google 卫星</option>
+                    <option value="bing" data-t="微软 Bing 地图">微软 Bing 地图</option>
+                    <option value="bing-sat" data-t="微软 Bing 卫星">微软 Bing 卫星</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="内置地图">内置地图</span><span class="setting-hint" data-t="在标签页中打开地图">在标签页中打开地图</span></div>
+                  <div class="pref-actions">
+                    <button class="btn" id="map-open" data-t="打开地图">打开地图</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="prefs-group">
+                <h3 data-t="天气">天气</h3>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="显示天气">显示天气</span><span class="setting-hint" data-t="在标签栏右上角显示天气图标与温度">在标签栏右上角显示天气图标与温度</span></div>
+                  <label class="switch"><input type="checkbox" id="set-weather" /><span></span></label>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="温度单位">温度单位</span><span class="setting-hint" data-t="摄氏度或华氏度">摄氏度或华氏度</span></div>
+                  <div class="segmented" id="set-wx-unit">
+                    <button data-value="c">°C</button>
+                    <button data-value="f">°F</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="预报模型">预报模型</span><span class="setting-hint" data-t="数值模型不同，预报结果会有差异">数值模型不同，预报结果会有差异</span></div>
+                  <select id="set-wx-model" class="select"></select>
+                </div>
+              </section>
+
+              <section class="prefs-group">
+                <h3 data-t="日历">日历</h3>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="显示日历">显示日历</span><span class="setting-hint" data-t="显示在天气左侧">显示在天气左侧</span></div>
+                  <label class="switch"><input type="checkbox" id="set-calendar" /><span></span></label>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="每周起始">每周起始</span><span class="setting-hint" data-t="一周从周几开始">一周从周几开始</span></div>
+                  <div class="segmented" id="set-cal-week">
+                    <button data-value="1" data-t="周一">周一</button>
+                    <button data-value="0" data-t="周日">周日</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="默认视图">默认视图</span><span class="setting-hint" data-t="打开时的默认视图">打开时的默认视图</span></div>
+                  <div class="segmented" id="set-cal-view">
+                    <button data-value="month" data-t="月">月</button>
+                    <button data-value="week" data-t="周">周</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="prefs-group">
+                <h3 data-t="隐私">隐私</h3>
+                <div class="setting-row">
+                  <div class="setting-label"><span data-t="清除浏览数据">清除浏览数据</span><span class="setting-hint" data-t="历史记录、Cookie 与缓存">历史记录、Cookie 与缓存</span></div>
+                  <button class="btn ghost" id="set-clear" data-t="清除">清除</button>
+                </div>
+              </section>
+
+              <section class="prefs-group">
+                <h3 data-t="关于">关于</h3>
+                <div class="setting-row">
+                  <div class="setting-label">
+                    <span data-t="新功能新手指南">新功能新手指南</span>
+                    <span class="setting-hint" data-t="这一版多了什么、怎么用，几分钟看完">这一版多了什么、怎么用，几分钟看完</span>
+                  </div>
+                  <button class="btn" id="open-guide" data-t="打开">打开</button>
+                </div>
+                <div class="about-card">
+                  <div class="about-logo" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" fill="none"><path d="M6 22.5c3.6-6.8 7.9-10.4 12.6-10.4 3.1 0 5.6 1.9 7.4 5.4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10 25.5c2.3-3.9 5-5.9 8.2-5.9 2.1 0 4 .9 5.8 2.9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg>
+                  </div>
+                  <div class="about-main">
+                    <div class="about-name">Aurora</div>
+                    <div class="about-line" id="about-version">版本 —</div>
+                    <div class="about-line" id="about-engine">内核 —</div>
+                    <div class="about-line dim" id="about-path">—</div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 提示 -->
+      <div class="toast" id="toast" hidden></div>
+    </main>
+  </div>
+
+  <script src="../../assets/dawnui/dawn.js"></script>
+  <script src="../locales.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

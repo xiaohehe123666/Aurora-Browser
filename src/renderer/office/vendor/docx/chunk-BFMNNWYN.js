@@ -1,0 +1,1 @@
+import{g as o}from"./chunk-7TPT4DO4.js";import{b as m}from"./chunk-LPZKCEYM.js";function s(l){return l.collab.yjs&&(l.model=o(l.collab.yjs.state(m).doc,l.model),l.collab.yjs.sharedComments&&(l.model={...l.model,comments:l.collab.yjs.comments.all()})),l.model}export{s as a};

@@ -1,0 +1,1 @@
+var o=t=>t.kind==="smartArt"&&!!(t.edited||t.inserted);function d(t){let e=new Set,n=new Set;for(let r of t)r.kind!=="smartArt"||!r.parts?.drawing||(r.edited?e:n).add(r.parts.drawing);for(let r of n)e.delete(r);return e}var s=t=>t.sheets.some(e=>e.drawings.some(o));export{o as a,d as b,s as c};

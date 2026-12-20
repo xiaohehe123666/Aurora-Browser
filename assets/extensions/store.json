@@ -1,0 +1,159 @@
+{
+  "version": 2,
+  "source": "edge",
+  "updated": "2026-12",
+  "items": [
+    {
+      "id": "odfafepnkmbhccpbejgmiehpchacaeak",
+      "category": "privacy",
+      "accent": "#b3281c",
+      "tags": [
+        "广告拦截"
+      ],
+      "description": "拦截广告、跟踪器与恶意域名，内存占用低。",
+      "en": {
+        "description": "Blocks ads, trackers and malicious domains with low memory use.",
+        "name": "uBlock Origin"
+      },
+      "name": "uBlock Origin",
+      "developer": "Raymond Hill",
+      "icon": "https://store-images.s-microsoft.com/image/apps.13212.a2659c2b-e8a2-4d0e-8b43-757be3f59cb5.2d0e9ee2-fee9-493a-9feb-124e50294b05.78dc92a0-64c2-47e3-a16b-6ef3f3025a18",
+      "version": "1.77.4",
+      "users": 14526103,
+      "rating": 4.5
+    },
+    {
+      "id": "pdffkfellgipmhklpdmokmckkkfcopbh",
+      "category": "privacy",
+      "accent": "#3fa45b",
+      "tags": [
+        "广告拦截"
+      ],
+      "description": "拦截网页广告、弹窗与跟踪脚本，含 YouTube 视频广告。",
+      "en": {
+        "description": "Blocks web ads, pop-ups and trackers, including video ads.",
+        "name": "AdGuard AdBlocker"
+      },
+      "name": "AdGuard 广告拦截器",
+      "developer": "AdGuard",
+      "icon": "https://store-images.s-microsoft.com/image/apps.11804.3b30d053-5482-4bdc-a863-96d90d090a66.591d6284-1cbd-4793-a22b-c2a271420bdc.09911a2d-8e91-4278-9e35-3a8d90f01918",
+      "version": "5.6.2.29",
+      "users": 11602609,
+      "rating": 4.7
+    },
+    {
+      "id": "ifoakfbpdcdoeenechcleahebpibofpc",
+      "category": "appearance",
+      "accent": "#2f6fd0",
+      "tags": [
+        "深色"
+      ],
+      "description": "给任意网页套用深色配色，可调亮度、对比度与字体。",
+      "en": {
+        "description": "Applies a dark palette to any page with adjustable contrast.",
+        "name": "Dark Reader"
+      },
+      "name": "Dark Reader",
+      "developer": "alexanderby",
+      "icon": "https://store-images.s-microsoft.com/image/apps.40118.83fc96a2-b898-46e3-a713-2f984864c25e.68a0cf81-b148-479b-a2fd-e3f40739da1f.009b03c8-8af2-4355-bb91-95095df180e9",
+      "version": "4.9.135",
+      "users": 2648552,
+      "rating": 4.6
+    },
+    {
+      "id": "iikmkjmpaadaobahmlepeloendndfphd",
+      "category": "tools",
+      "accent": "#4b5563",
+      "tags": [
+        "脚本"
+      ],
+      "description": "在网页里运行用户脚本，管理和自动更新脚本。",
+      "en": {
+        "description": "Runs userscripts on web pages and keeps them updated.",
+        "name": "Tampermonkey"
+      },
+      "name": "篡改猴",
+      "developer": "Jan Biniok",
+      "icon": "https://store-images.s-microsoft.com/image/apps.20759.f7dbc670-57ef-4f66-932b-7a8786594577.1e93160d-1a0b-42ef-92b3-7f652ab8df5d.eadba2ba-e3fe-404c-bc8b-b383ebeb0d00",
+      "version": "5.5.1",
+      "users": 13808364,
+      "rating": 4.8
+    },
+    {
+      "id": "amkbmndfnliijdhojkpoglbnaaahippg",
+      "category": "translate",
+      "accent": "#2f7cf6",
+      "tags": [
+        "翻译"
+      ],
+      "description": "双语对照翻译网页、PDF、视频字幕与图片。",
+      "en": {
+        "description": "Bilingual translation for pages, PDFs, video subtitles and images.",
+        "name": "Immersive Translate"
+      },
+      "name": "沉浸式翻译",
+      "developer": "Immersive Translate",
+      "icon": "https://store-images.s-microsoft.com/image/apps.5323.d49a3368-918f-446f-8d8b-4dadb0f08e8e.08987d2c-18b4-4c34-b127-1e983dbbfa27.a2e24de1-3805-4709-9781-1dbd4d6f3dae",
+      "version": "1.35.4",
+      "users": 4220120,
+      "rating": 3.7
+    },
+    {
+      "id": "jbkfoedolllekgbhcbcoahefnbanhhlh",
+      "category": "tools",
+      "accent": "#175ddc",
+      "tags": [
+        "密码"
+      ],
+      "description": "开源密码管理器，保存并自动填充账号密码。",
+      "en": {
+        "description": "Open-source password manager with autofill.",
+        "name": "Bitwarden"
+      },
+      "name": "Bitwarden",
+      "developer": "Bitwarden Inc",
+      "icon": "https://store-images.s-microsoft.com/image/apps.9628.15bced16-76b6-40f0-b229-b0fa0f565ba8.a4bafbe6-7354-4f8f-b022-5bd405f680f1.a63587e6-b50f-4673-8e37-16cc614b7873",
+      "version": "2026.11.1",
+      "users": 3275786,
+      "rating": 4
+    },
+    {
+      "id": "hajlmbnnniemimmaehcefkamdadpjlfa",
+      "category": "appearance",
+      "accent": "#4c6ef5",
+      "tags": [
+        "新标签页"
+      ],
+      "description": "把新标签页换成带图标、壁纸和小组件的起始页。",
+      "en": {
+        "description": "Turns the new tab page into a start page with tiles and widgets.",
+        "name": "Infinity New Tab"
+      },
+      "name": "Infinity 新标签页",
+      "developer": "重庆哨兵电子商务有限公司",
+      "icon": "https://store-images.s-microsoft.com/image/apps.62901.eb43f6b6-c1b2-49ba-8e5c-2768aafad249.57b8c041-7743-40d7-a406-2cf1c7dca775.7cedd7dd-8722-485b-be8e-1f3c5a38ec97",
+      "version": "11.0.41",
+      "users": 585153,
+      "rating": 4.7
+    },
+    {
+      "id": "inedkoakiaeepjoblbiiipedngonadhn",
+      "category": "appearance",
+      "accent": "#2563eb",
+      "tags": [
+        "新标签页"
+      ],
+      "description": "卡片式新标签页，含壁纸、天气、待办与热搜。",
+      "en": {
+        "description": "A card-based new tab page with wallpapers, weather and to-dos.",
+        "name": "iTab New Tab"
+      },
+      "name": "iTab 新标签页",
+      "developer": "iTab新标签页",
+      "icon": "https://store-images.s-microsoft.com/image/apps.56466.baf79288-4413-4c0d-92aa-616b23615538.2e39fd37-03e5-43a7-a465-5192000e8521.9e44732a-f5d6-45fe-b5fb-a3ea3c48f05f",
+      "version": "2.5.13",
+      "users": 1793639,
+      "rating": 4.6
+    }
+  ]
+}

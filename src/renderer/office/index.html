@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-office-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self' blob: data:; frame-src 'self' blob: data:;" />
+<title>Aurora 文档</title>
+<link rel="stylesheet" href="./office.css" />
+</head>
+<body>
+<div class="stage" id="stage"></div>
+
+<div class="veil" id="veil">
+  <div class="veil-card">
+    <div class="veil-ring" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="veil-title" id="veil-title">正在打开文档…</div>
+    <div class="veil-sub" id="veil-sub">首次打开同类文档需要加载编辑引擎，请稍候</div>
+  </div>
+</div>
+
+<div class="err" id="err" hidden>
+  <div class="err-card">
+    <div class="err-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.6 21 19.4H3L12 3.6Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9.6v4.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="16.7" r=".9" fill="currentColor"/></svg>
+    </div>
+    <h2 id="err-title">无法打开此文档</h2>
+    <p id="err-detail"></p>
+    <div class="err-actions">
+      <button class="btn primary" id="err-retry" type="button">重新打开</button>
+      <button class="btn" id="err-wps" type="button" hidden>用 WPS 打开</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="./office.js"></script>
+</body>
+</html>

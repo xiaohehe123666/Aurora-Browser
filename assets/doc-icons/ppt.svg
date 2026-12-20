@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PowerPoint">
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="#EA580C"/>
+  <rect x="13" y="13" width="38" height="24" rx="5.5" fill="#fff"/>
+  <rect x="21" y="27.5" width="5.4" height="6.5" rx="1.6" fill="#EA580C"/>
+  <rect x="29.3" y="23" width="5.4" height="11" rx="1.6" fill="#EA580C"/>
+  <rect x="37.6" y="18.5" width="5.4" height="15.5" rx="1.6" fill="#EA580C"/>
+  <rect x="29.5" y="37" width="5" height="9" fill="#fff"/>
+  <rect x="21" y="46" width="22" height="5" rx="2.5" fill="#fff"/>
+</svg>

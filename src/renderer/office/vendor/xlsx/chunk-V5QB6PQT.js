@@ -1,0 +1,1 @@
+import{l as i}from"./chunk-VSBFJQFG.js";function e(o){return!o.odsReports?.length&&!o.carriedPivots?.length?o.pivotTables??[]:[...o.pivotTables??[],...o.carriedPivots??[],...o.odsReports?.filter(r=>!r.editable)??[]]}function a(o,r,n){return e(o).some(t=>t!==n&&i(t.location,r))}export{e as a,a as b};

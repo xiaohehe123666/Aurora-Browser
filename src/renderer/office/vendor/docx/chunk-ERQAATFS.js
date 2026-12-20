@@ -1,0 +1,1 @@
+import{Sc as s,g as a,o as n}from"./chunk-GXX7XH7D.js";function l(t,o){o.docChanged&&(s(t.state,t.dispatch,o),t.dispatch(n(t.state.tr)))}function h(t,o,r,d){let e;return o.descendants((i,p)=>(i===d.parent&&(e??=r+p+2+d.parentOffset),e===void 0)),a.near(t.doc.resolve(e??r+2))}export{l as a,h as b};

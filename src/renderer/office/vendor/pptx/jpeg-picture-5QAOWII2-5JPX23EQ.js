@@ -1,0 +1,1 @@
+import{a as e}from"./chunk-O5Y3IAU2.js";import"./chunk-PBLY4CE4.js";import"./chunk-S3YJGJBK.js";import"./chunk-GAGBO3T2.js";import"./chunk-IYWUY3VA.js";async function p(t){try{let{rgb:i,width:d,height:r}=await e(t.data,{pixelWidth:t.width,pixelHeight:t.height});return{width:d,height:r,data:i}}catch{}}export{p as decodePdfJpeg};

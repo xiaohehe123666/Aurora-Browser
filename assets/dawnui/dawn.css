@@ -1,0 +1,221 @@
+/* =====================================================================
+   DawnUI · Aurora 适配层
+   组件取自 DawnUI（https://github.com/csuyincs-creator/dawnui）：
+     分段控制器  ← 04-26 Gooey Tab Bar
+     标签多选    ← 05-34 Chip Select
+     关注按钮    ← 08-01 Follow Button
+     翻面开关    ← 08-21 Flip Knob
+     潮汐进度    ← 04-05 Tide Progress
+     角标        ← 08-04 Badge
+     橡皮搜索    ← 04-02 Rubber Search
+   原始配色是固定的浅色/深色画布，这里改成 Aurora 的主题变量，
+   结构和动效曲线保持原样。
+   Required Notice: Copyright 2026 清晨方白晓 (Fang Baixiao in the morning)
+   协议：PolyForm Noncommercial License 1.0.0
+   ===================================================================== */
+
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------------- 分段控制器 ---------------- */
+
+.dwn-seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.dwn-seg-ind {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  right: 3px;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(21, 20, 26, 0.1), 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+
+.dwn-seg-btn {
+  position: relative;
+  z-index: 1;
+  height: 24px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+  transition: color 0.22s var(--ease);
+}
+.dwn-seg-btn:hover { color: var(--text); }
+.dwn-seg-btn.on { color: var(--text); }
+
+/* ---------------- 标签多选 ---------------- */
+
+.dwn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.dwn-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--field);
+  color: var(--text-2);
+  font-size: 11.5px;
+  white-space: nowrap;
+  transition: background 0.3s, color 0.3s;
+}
+.dwn-chip:hover { background: var(--field-hover); color: var(--text); }
+.dwn-chip b {
+  display: grid;
+  place-items: center;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: width 0.35s var(--spring), margin 0.35s var(--spring), opacity 0.2s;
+}
+.dwn-chip.on { background: var(--accent-soft); color: var(--accent); }
+.dwn-chip.on b { width: 11px; margin-right: 4px; opacity: 1; }
+
+/* ---------------- 关注按钮（添加 / 已添加） ---------------- */
+
+.dwn-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 13px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background 0.28s, color 0.28s, box-shadow 0.28s;
+}
+.dwn-btn:hover { background: var(--accent-hover); }
+.dwn-btn svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dwn-btn svg path { transition: d 0.45s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.dwn-btn .dwn-btn-b { display: none; }
+.dwn-btn.done {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.dwn-btn.done:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.dwn-btn.done .dwn-btn-a { display: none; }
+.dwn-btn.done .dwn-btn-b { display: inline; }
+.dwn-btn[disabled] { opacity: 0.75; cursor: default; }
+
+/* ---------------- 翻面开关 ---------------- */
+
+.dwn-knob {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+  perspective: 120px;
+  transition: background 0.35s 0.1s, box-shadow 0.35s;
+}
+.dwn-knob > b {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  transform-style: preserve-3d;
+  transition: transform 0.5s cubic-bezier(0.4, 1.3, 0.5, 1);
+}
+.dwn-knob i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.dwn-knob i:first-child { box-shadow: inset 0 0 0 1.6px var(--text-3); }
+.dwn-knob i:last-child { background: var(--accent); transform: rotateY(180deg); }
+.dwn-knob.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+.dwn-knob.on > b { transform: translateX(16px) rotateY(180deg); }
+.dwn-knob[disabled] { opacity: 0.5; }
+
+/* ---------------- 潮汐进度 ---------------- */
+
+.dwn-tide {
+  position: relative;
+  height: 3px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dwn-tide.on { opacity: 1; }
+.dwn-tide i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -42%;
+  width: 42%;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: dwnTide 1.15s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+@keyframes dwnTide {
+  0% { left: -42%; }
+  55% { left: 62%; }
+  100% { left: 100%; }
+}
+
+/* ---------------- 角标 ---------------- */
+
+.dwn-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  animation: dwnBadge 0.3s var(--spring) both;
+}
+.dwn-badge.warn {
+  background: color-mix(in srgb, #d98324 16%, transparent);
+  color: #b06a12;
+}
+@keyframes dwnBadge {
+  from { transform: scale(0.6); opacity: 0; }
+}
+
+/* ---------------- 橡皮搜索 ---------------- */
+
+.dwn-search {
+  transition: background 0.28s var(--ease), box-shadow 0.28s var(--ease);
+}
+.dwn-search svg { transition: transform 0.45s var(--spring); }
+.dwn-search:focus-within svg { transform: scale(1.1) rotate(-7deg); }

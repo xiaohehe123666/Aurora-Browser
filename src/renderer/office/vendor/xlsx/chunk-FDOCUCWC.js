@@ -1,0 +1,1 @@
+import{x as e}from"./chunk-SWO6SVGL.js";var r={average:101,countNums:102,count:103,max:104,min:105,stdDev:107,sum:109,var:110};function m(o,u,a){let t=Object.hasOwn(r,o)?r[o]:void 0;return t===void 0?void 0:`SUBTOTAL(${t},${u}[${e(a)}])`}export{m as a};

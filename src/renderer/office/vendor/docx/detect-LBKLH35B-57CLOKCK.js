@@ -1,0 +1,1 @@
+import{a as e,b as r,c as o,d as t,e as p,f as a,g as c}from"./chunk-VS6UHGOX.js";import"./chunk-MGHT6CM6.js";import"./chunk-IYWUY3VA.js";export{c as EncryptedFileError,a as detectFileFormat,o as isCompoundFile,p as isEncryptedOoxmlPackage,t as openEncryptedPackage,r as toArrayBuffer,e as toBytes};

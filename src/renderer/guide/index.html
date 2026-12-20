@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'" />
+<title>Aurora · 使用指南</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.6' stroke='%238a8a8f' stroke-width='1.5' fill='none'/%3E%3Cpath d='M3.6 14.2h16.8' stroke='%238a8a8f' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M8.3 14.2a3.7 3.7 0 0 1 7.4 0Z' fill='%238a8a8f'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --fg: #1d1d1f;
+    --sub: #6e6e73;
+    --faint: #a1a1a6;
+    --line: rgba(0, 0, 0, 0.085);
+    --accent: #0060df;
+    --chip: #f0f0f4;
+    --chip-line: rgba(0, 0, 0, 0.05);
+    --bar: rgba(251, 251, 253, 0.72);
+    --font: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+            "Segoe UI Variable Display", "Segoe UI", "PingFang SC",
+            "Microsoft YaHei UI", "Microsoft YaHei", "Hiragino Sans", "Apple SD Gothic Neo", sans-serif;
+    --mono: "SF Mono", "Cascadia Mono", ui-monospace, Consolas, monospace;
+    --ease: cubic-bezier(0.16, 0.84, 0.44, 1);
+    --dur: 0.62s;
+    color-scheme: light;
+  }
+
+  html[data-theme="dark"] {
+    --bg: #000;
+    --fg: #f5f5f7;
+    --sub: #8e8e93;
+    --faint: #717176;
+    --line: rgba(255, 255, 255, 0.13);
+    --accent: #0a84ff;
+    --chip: #1c1c1f;
+    --chip-line: rgba(255, 255, 255, 0.16);
+    --bar: rgba(0, 0, 0, 0.66);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+    transition: background 0.4s var(--ease), color 0.4s var(--ease);
+  }
+
+  body:not(.ready) { overflow: hidden; }
+
+  ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  /* ---------------- 开场：多种语言的问好 ---------------- */
+
+  .boot {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    transition: opacity 0.75s var(--ease), transform 0.75s var(--ease);
+  }
+  .boot.done { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+
+  .boot-inner { display: flex; flex-direction: column; align-items: center; }
+
+  .boot-word {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: clamp(60px, 12vw, 141px);
+    font-size: clamp(54px, 11vw, 128px);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+    line-height: 1.1;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+  .boot-word.run { animation: wordIn 0.24s var(--ease) both; }
+
+  /* 收束：一句诗，停留三秒 */
+  .boot-word.verse {
+    height: auto;
+    min-height: clamp(60px, 12vw, 141px);
+    font-size: clamp(20px, 4.6vw, 52px);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    line-height: 1.5;
+    white-space: normal;
+    max-width: min(92vw, 620px);
+    text-align: center;
+  }
+  .boot-word.verse.run { animation: verseIn 1.15s var(--ease) both; }
+
+  @keyframes wordIn {
+    0%   { opacity: 0.3; filter: blur(7px); transform: translateY(3px); }
+    55%  { opacity: 1; filter: blur(0); transform: none; }
+    100% { opacity: 1; filter: blur(0); }
+  }
+
+  @keyframes verseIn {
+    0%   { opacity: 0; filter: blur(10px); transform: translateY(8px); }
+    60%  { opacity: 1; filter: blur(0); transform: none; }
+    100% { opacity: 1; filter: blur(0); }
+  }
+
+  .boot-track {
+    width: 150px;
+    height: 2px;
+    margin-top: clamp(36px, 7vh, 64px);
+    border-radius: 2px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .boot-track i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s linear;
+  }
+  /* 诗句停留的三秒里，进度条缓缓走完 */
+  .boot.verse-mode .boot-track i { transition: width 3s linear; }
+
+  /* ---------------- 顶栏 ---------------- */
+
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    height: 54px;
+    padding: 0 clamp(18px, 4vw, 44px);
+    background: var(--bar);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    flex: 0 0 auto;
+  }
+  .brand svg { width: 19px; height: 19px; color: var(--fg); }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a {
+    position: relative;
+    font-size: 13px;
+    color: var(--sub);
+    padding: 4px 0;
+    white-space: nowrap;
+    transition: color 0.2s var(--ease);
+  }
+  .nav a:hover { color: var(--fg); }
+  .nav a.on { color: var(--fg); }
+  .nav a.on::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 1.5px;
+    border-radius: 2px;
+    background: var(--fg);
+  }
+
+  .top-tools { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+  .tool {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: var(--sub);
+    transition: background 0.18s var(--ease), color 0.18s var(--ease);
+  }
+  .tool:hover { background: var(--chip); color: var(--fg); }
+  .tool.icon { width: 30px; padding: 0; justify-content: center; }
+  .tool svg { width: 16px; height: 16px; }
+
+  .lang-wrap { position: static; }
+
+  .lang-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 152px;
+    padding: 5px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    animation: pop 0.16s var(--ease) both;
+  }
+  .lang-menu[hidden] { display: none; }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(-3px); }
+    to { opacity: 1; transform: none; }
+  }
+  .lang-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--fg);
+    transition: background 0.14s var(--ease);
+  }
+  .lang-menu button:hover { background: var(--chip); }
+  .lang-menu button em { font-style: normal; color: var(--fg); opacity: 0; }
+  .lang-menu button[aria-selected="true"] em { opacity: 1; }
+
+  /* ---------------- 主体 ---------------- */
+
+  .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 0 clamp(18px, 4.5vw, 44px); }
+
+  .hero {
+    padding: clamp(72px, 12vh, 132px) 0 clamp(56px, 8vh, 92px);
+    text-align: center;
+  }
+  .kicker {
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--faint);
+  }
+  .hero h1 {
+    margin-top: 14px;
+    font-size: clamp(46px, 8.6vw, 100px);
+    font-weight: 600;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    color: var(--fg);
+  }
+  .hero .lead {
+    max-width: 33em;
+    text-wrap: pretty;
+    margin: 26px auto 0;
+    font-size: clamp(15px, 1.5vw, 18px);
+    line-height: 1.7;
+    color: var(--sub);
+  }
+  .hero-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    margin-top: 34px;
+    font-size: 12.5px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--faint);
+  }
+  .chip + .chip::before { content: none; }
+  .chip:not(:last-child)::after {
+    content: "·";
+    margin: 0 10px 0 0;
+    color: var(--faint);
+  }
+  .chip b {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-weight: 500;
+    color: var(--sub);
+  }
+  .chip kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: var(--chip);
+    border: 1px solid var(--chip-line);
+    color: var(--sub);
+  }
+
+  .section {
+    display: grid;
+    grid-template-columns: 318px minmax(0, 1fr);
+    gap: clamp(24px, 5vw, 68px);
+    padding: clamp(48px, 7vw, 76px) 0;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 80px;
+  }
+  .section-head h2 {
+    font-size: clamp(23px, 2.6vw, 30px);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .section-head p {
+    margin-top: 12px;
+    max-width: 22em;
+    font-size: 14px;
+    line-height: 1.72;
+    color: var(--sub);
+    text-wrap: pretty;
+  }
+
+  .item {
+    padding: 21px 0;
+    border-top: 1px solid var(--line);
+  }
+  .item:first-child { border-top: 0; padding-top: 0; }
+  .item:last-child { padding-bottom: 0; }
+  .item h3 {
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .item p {
+    margin-top: 5px;
+    text-wrap: pretty;
+    font-size: 14px;
+    line-height: 1.72;
+    color: var(--sub);
+  }
+
+  kbd {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.3;
+    padding: 2px 5px;
+    margin: 0 1px;
+    border-radius: 5px;
+    background: var(--chip);
+    border: 1px solid var(--chip-line);
+    color: var(--fg);
+    white-space: nowrap;
+  }
+  .plus { color: var(--faint); margin: 0 1px; }
+  .slash { color: var(--faint); margin: 0 7px; font-size: 12px; }
+
+  /* ---------------- 快捷键 ---------------- */
+
+  .keys-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 clamp(24px, 4vw, 56px);
+    align-content: start;
+  }
+  .krow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+    font-size: 13.5px;
+  }
+  .krow:nth-child(-n+2) { border-top: 0; }
+  .krow span { color: var(--sub); }
+  .krow i {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-style: normal;
+    flex: 0 0 auto;
+  }
+
+  /* ---------------- 页脚 ---------------- */
+
+  .foot {
+    border-top: 1px solid var(--line);
+    padding: 34px 0 64px;
+  }
+  .foot-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 12.5px;
+    color: var(--faint);
+  }
+  .foot-links { display: flex; align-items: center; gap: 18px; }
+  .foot-links button {
+    font-size: 12.5px;
+    color: var(--faint);
+    transition: color 0.18s var(--ease);
+  }
+  .foot-links button:hover { color: var(--fg); }
+  .ver {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+    color: var(--faint);
+  }
+
+  /* ---------------- 入场 ---------------- */
+
+  .rise {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  .rise.in {
+    opacity: 1;
+    transform: none;
+    transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+    transition-delay: calc(var(--i, 0) * 55ms);
+  }
+
+  @media (max-width: 860px) {
+    .nav { display: none; }
+    .section { grid-template-columns: 1fr; gap: 22px; }
+    .section-head p { max-width: none; }
+    .keys-grid { grid-template-columns: 1fr; }
+    .krow:nth-child(2) { border-top: 1px solid var(--line); }
+  }
+
+  @media (max-width: 560px) {
+    .hero-chips { flex-direction: column; gap: 9px; }
+    .chip:not(:last-child)::after { content: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .boot-word.run { animation: none; }
+    .boot-word.verse.run { animation: none; }
+    .boot.verse-mode .boot-track i { transition: none; }
+    .rise { opacity: 1; transform: none; }
+    .rise.in { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="boot" id="boot">
+  <div class="boot-inner">
+    <div class="boot-word" id="bootWord">你好</div>
+    <div class="boot-track"><i id="bootLine"></i></div>
+  </div>
+</div>
+
+<header class="top">
+  <a class="brand" href="#top">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="7.9" stroke="currentColor" stroke-width="1.6" />
+      <path d="M4.1 13.9h15.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M8.4 13.9a3.6 3.6 0 0 1 7.2 0Z" fill="currentColor" />
+    </svg>
+    <span>Aurora</span>
+  </a>
+  <nav class="nav" id="nav" aria-label="章节"></nav>
+  <div class="top-tools">
+    <div class="lang-wrap">
+      <button class="tool" id="langBtn" aria-haspopup="listbox" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.4" stroke="currentColor" stroke-width="1.5" />
+          <path d="M3.6 12h16.8M12 3.6c2.2 2.3 3.3 5.2 3.3 8.4S14.2 18.1 12 20.4c-2.2-2.3-3.3-5.2-3.3-8.4S9.8 5.9 12 3.6Z" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        <span id="langLabel">简体中文</span>
+      </button>
+      <div class="lang-menu" id="langMenu" role="listbox" hidden></div>
+    </div>
+    <button class="tool icon" id="themeBtn" aria-label="主题">
+      <svg viewBox="0 0 24 24" fill="none" id="themeIco" aria-hidden="true">
+        <path d="M20.3 13.2A8.4 8.4 0 1 1 10.8 3.7a6.7 6.7 0 0 0 9.5 9.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <section class="hero">
+      <p class="kicker" id="kicker"></p>
+      <h1 id="heroTitle"></h1>
+      <p class="lead" id="heroLead"></p>
+      <div class="hero-chips" id="heroChips"></div>
+    </section>
+
+    <div id="sections"></div>
+
+    <section class="section" id="keys">
+      <div class="section-head">
+        <h2 id="keyTitle"></h2>
+        <p id="keyLead"></p>
+      </div>
+      <div class="keys-grid" id="keysGrid"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-row">
+      <span id="footLine"></span>
+      <div class="foot-links">
+        <span class="ver">1.19.0</span>
+        <button id="replay"></button>
+        <button id="toTop"></button>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------
+     文案：四种界面语言
+     ------------------------------------------------------------------ */
+  var I18N = {
+    "zh-CN": {
+      label: "简体中文",
+      nav: { start: "上手", tabs: "标签与分屏", read: "阅读工具", daily: "随手信息", ext: "扩展", look: "外观", keys: "快捷键" },
+      hero: {
+        kick: "Aurora 使用指南",
+        title: "你好，Aurora",
+        lead: "一个安静、干净的桌面浏览器。没有多余的按钮，也没有需要先学的概念——下面这几件事，几分钟就能上手。",
+        chips: [["地址栏", ["Ctrl", "L"]], ["分屏", ["Ctrl", "Shift", "S"]], ["下载", ["Ctrl", "J"]]]
+      },
+      sec: [
+        {
+          id: "start",
+          title: "上手",
+          lead: "地址栏就是唯一的入口：输入，回车，到达。",
+          items: [
+            { t: "地址栏即搜索", d: "输入网址直接打开，输入词句就交给默认搜索引擎。任何时候按 {{Ctrl}}+{{L}} 回到这里。" },
+            { t: "新标签页", d: "默认是一张干净的起始页，也可以换成纯色或图片背景，或者交给 iTab 这类扩展接管。" },
+            { t: "误关了就找回来", d: "按 {{Ctrl}}+{{Shift}}+{{T}}，关掉的页面会按原顺序一个个回来。" },
+            { t: "启动时接着上次", d: "重新打开浏览器时，上次的标签页、固定与静音状态都会还原；可在设置 → 导航 → 启动时改成只开新标签页。" }
+          ]
+        },
+        {
+          id: "tabs",
+          title: "标签与分屏",
+          lead: "标签多了就竖排，要对照看就分屏。",
+          items: [
+            { t: "侧边标签栏", d: "{{Ctrl}}+{{Shift}}+{{E}} 切到左侧竖排，标题完整显示，开十几个标签也不挤。" },
+            { t: "分屏对照", d: "当前页面与另一个标签左右并排，拖动中间的分隔条即可调整比例；退出后页面恢复整宽。" },
+            { t: "顺序切换", d: "{{Ctrl}}+{{1}} 到 {{Ctrl}}+{{8}} 直达第 N 个标签，{{Ctrl}}+{{Tab}} 依次轮换。" },
+            { t: "搜索标签页", d: "{{Ctrl}}+{{Shift}}+{{A}} 打开搜索框，输入几个字就能跳到任意标签；{{↑}} {{↓}} 选择，回车切换，{{Esc}} 关闭。" },
+            { t: "固定与静音", d: "右键标签可固定到最左侧只留图标，或静音正在出声的页面；播放音频时标签上会出现小喇叭，点一下即可静音。" }
+          ]
+        },
+        {
+          id: "read",
+          title: "阅读工具",
+          lead: "长文用得上的三件事：标注、摘录、定位。",
+          items: [
+            { t: "批画", d: "{{Ctrl}}+{{Shift}}+{{K}} 在页面上直接画，{{Ctrl}}+{{Z}} 撤销，{{E}} 切换橡皮；每一笔都跟着所属标签页。" },
+            { t: "笔记", d: "{{Ctrl}}+{{Shift}}+{{M}} 打开侧边笔记，{{Ctrl}}+{{S}} 保存。内容只留在本机。" },
+            { t: "页面查找", d: "{{Ctrl}}+{{F}} 搜索当前页面，回车跳到下一处，{{Esc}} 收起。" },
+            { t: "内置 PDF", d: "打开 PDF 直接读，不弹新窗口，也不上传到任何服务器。" },
+            { t: "阅读模式", d: "{{Ctrl}}+{{Alt}}+{{R}} 提取正文，只留标题与段落；工具栏的 A− / A+ 调整字号，再按一次退出。" },
+            { t: "截图", d: "主菜单或页面右键选择「截取可见区域」或「截取整页」，图片直接保存到下载文件夹。" },
+            { t: "每站点缩放", d: "{{Ctrl}}+{{=}} 放大后，同一网站的其它页面会记住这个比例；{{Ctrl}}+{{0}} 恢复 100%。" }
+          ]
+        },
+        {
+          id: "daily",
+          title: "天气 · 日历 · 下载",
+          lead: "三样都在工具栏上，看一眼就好。",
+          items: [
+            { t: "天气", d: "点右上角的天气胶囊，看逐小时与未来五天；可更换城市、切换 °C / °F、选择预报模型。" },
+            { t: "日历", d: "日期就在天气左边。点开是月视图，可切到周视图，直接添加日程，{{Esc}} 收起。" },
+            { t: "下载", d: "{{Ctrl}}+{{J}} 打开下载列表，进度也会实时显示在工具栏上。" },
+            { t: "书签导入导出", d: "书签面板底部可以导入 Chrome / Edge / Firefox 导出的 HTML 书签文件，也能把当前书签导出备份。" }
+          ]
+        },
+        {
+          id: "ext",
+          title: "扩展",
+          lead: "兼容 Chrome 扩展（MV2 / MV3），和原生功能没有差别。",
+          items: [
+            { t: "从商店安装", d: "主菜单进入插件商店，搜索并安装；装好后图标出现在标签栏右侧。" },
+            { t: "插件弹窗", d: "点图标弹出插件自己的小窗口，位置贴着图标，尺寸随内容自适应。" },
+            { t: "接管新标签页", d: "iTab、Infinity 这类扩展可以接管新标签页，此时地址栏保持空白。" }
+          ]
+        },
+        {
+          id: "look",
+          title: "外观",
+          lead: "默认已经很安静，需要时再调。",
+          items: [
+            { t: "外框布局", d: "标签铺满标签栏，激活标签与工具栏连成一体；地址栏右端内置阅读模式、收藏与页面操作；右上角菜单分组展开，书签与历史带子菜单；查找栏贴在窗口底部。" },
+            { t: "账户与同步", d: "设置页顶部的「账户与同步」可以登录并绑定 Microsoft 账户，按需同步书签、历史记录、设置与标签页；同一页还有键盘快捷键一览，以及导出、导入和恢复默认设置。" },
+            { t: "完整设置页", d: "菜单里的「设置」或 Ctrl+, 会在新标签页打开整页设置：左侧分类、右侧分组卡片，顶部可直接查找设置；改动与主窗口实时同步。" },
+            { t: "协议与规范", d: "设置页的「协议与规范」写明用户免责协议、用户权益、浏览器使用规范、地方法律遵守与基本原则，可在本机记录「我已阅读并同意」的时间，也可随时撤回。" },
+            { t: "主题与主题色", d: "浅色、深色或跟随系统；九种主题色决定按钮与选中状态的颜色。" },
+            { t: "布局", d: "书签栏与侧边标签栏各自独立开关，互不影响。" },
+            { t: "语言", d: "简体中文、繁體中文、English、日本語、한국어，切换即时生效。" }
+          ]
+        }
+      ],
+      keyTitle: "快捷键",
+      keyLead: "Windows / Linux 用 Ctrl，macOS 用 ⌘，其余按键相同。",
+      keys: [
+        ["新建标签页", [["Ctrl", "T"]]],
+        ["关闭标签页", [["Ctrl", "W"]]],
+        ["恢复关闭的标签页", [["Ctrl", "Shift", "T"]]],
+        ["聚焦地址栏", [["Ctrl", "L"]]],
+        ["页面查找", [["Ctrl", "F"]]],
+        ["分屏", [["Ctrl", "Shift", "S"]]],
+        ["批画", [["Ctrl", "Shift", "K"]]],
+        ["阅读模式", [["Ctrl", "Alt", "R"]]],
+        ["搜索标签页", [["Ctrl", "Shift", "A"]]],
+        ["笔记", [["Ctrl", "Shift", "M"]]],
+        ["下载内容", [["Ctrl", "J"]]],
+        ["历史记录", [["Ctrl", "H"]]],
+        ["收藏本页", [["Ctrl", "D"]]],
+        ["侧边标签栏", [["Ctrl", "Shift", "E"]]],
+        ["放大 / 缩小", [["Ctrl", "="], ["Ctrl", "-"]]],
+        ["设置", [["Ctrl", ","]]]
+      ],
+      foot: "Aurora · 所有数据都保存在你自己的电脑上",
+      replay: "重播开场",
+      top: "回到顶部"
+    },
+
+    "en": {
+      label: "English",
+      nav: { start: "Start", tabs: "Tabs", read: "Reading", daily: "Essentials", ext: "Extensions", look: "Appearance", keys: "Shortcuts" },
+      hero: {
+        kick: "Aurora user guide",
+        title: "Hello, Aurora",
+        lead: "A quiet, tidy desktop browser. Nothing extra to press, nothing new to learn — these few things take a couple of minutes.",
+        chips: [["Address bar", ["Ctrl", "L"]], ["Split view", ["Ctrl", "Shift", "S"]], ["Downloads", ["Ctrl", "J"]]]
+      },
+      sec: [
+        {
+          id: "start",
+          title: "Getting started",
+          lead: "The address bar is the only entrance you need: type, enter, arrive.",
+          items: [
+            { t: "Type anywhere", d: "A URL opens directly; anything else goes to your default search engine. Press {{Ctrl}}+{{L}} to come back at any time." },
+            { t: "New tab", d: "A clean start page by default. Switch it to a solid colour or a photo, or hand it over to an extension such as iTab." },
+            { t: "Bring a tab back", d: "{{Ctrl}}+{{Shift}}+{{T}} reopens what you closed, in the same order." },
+            { t: "Pick up where you left off", d: "Reopening Aurora restores your tabs, pinned and muted state included. Change it under Settings → Navigation → On startup." }
+          ]
+        },
+        {
+          id: "tabs",
+          title: "Tabs and split view",
+          lead: "Many tabs go vertical. Two pages side by side when you need to compare.",
+          items: [
+            { t: "Vertical tab strip", d: "{{Ctrl}}+{{Shift}}+{{E}} moves tabs to the left, with full titles — a dozen open tabs still fit." },
+            { t: "Split view", d: "The current page and another tab sit side by side; drag the divider to set the ratio. Leaving split restores full width." },
+            { t: "Switch in order", d: "{{Ctrl}}+{{1}} through {{Ctrl}}+{{8}} jump straight to a tab; {{Ctrl}}+{{Tab}} cycles through them." },
+            { t: "Search tabs", d: "{{Ctrl}}+{{Shift}}+{{A}} opens a search box: type a few letters to jump to any tab. {{↑}} {{↓}} to choose, Enter to switch, {{Esc}} to close." },
+            { t: "Pin and mute", d: "Right-click a tab to pin it to the left as an icon, or mute a page that is playing sound. A small speaker appears while audio plays; click it to mute." }
+          ]
+        },
+        {
+          id: "read",
+          title: "Reading tools",
+          lead: "Three things that help with long articles: mark, keep, find.",
+          items: [
+            { t: "Draw on the page", d: "{{Ctrl}}+{{Shift}}+{{K}} draws directly on the page, {{Ctrl}}+{{Z}} undoes, {{E}} switches to the eraser. Marks stay with the tab." },
+            { t: "Notes", d: "{{Ctrl}}+{{Shift}}+{{M}} opens the side panel; {{Ctrl}}+{{S}} saves. Everything stays on this machine." },
+            { t: "Find on page", d: "{{Ctrl}}+{{F}} searches the current page, Enter jumps to the next hit, {{Esc}} closes." },
+            { t: "Built-in PDF", d: "PDFs open in place — no extra window, no upload to any server." },
+            { t: "Reader view", d: "{{Ctrl}}+{{Alt}}+{{R}} keeps just the title and paragraphs; A− / A+ change the text size, press again to leave." },
+            { t: "Screenshots", d: "Pick Capture visible area or Capture full page from the main menu or the page context menu; images land in Downloads." },
+            { t: "Per-site zoom", d: "After zooming with {{Ctrl}}+{{=}}, other pages on the same site remember the ratio; {{Ctrl}}+{{0}} resets to 100%." }
+          ]
+        },
+        {
+          id: "daily",
+          title: "Weather · Calendar · Downloads",
+          lead: "All three live in the toolbar, one glance away.",
+          items: [
+            { t: "Weather", d: "Click the weather pill for hourly detail and a five-day outlook; change the city, °C / °F, or the forecast model." },
+            { t: "Calendar", d: "The date sits left of the weather. Open it for the month grid, switch to week view, and add events right there; {{Esc}} closes it." },
+            { t: "Downloads", d: "{{Ctrl}}+{{J}} opens the list; progress also shows in the toolbar while a file arrives." },
+            { t: "Bookmark import and export", d: "At the bottom of the bookmarks panel, import an HTML file exported from Chrome, Edge or Firefox, or export your bookmarks as a backup." }
+          ]
+        },
+        {
+          id: "ext",
+          title: "Extensions",
+          lead: "Chrome extensions (MV2 / MV3) work as if they were built in.",
+          items: [
+            { t: "Install from the store", d: "Open the extension store from the main menu, search, install. The icon appears to the right of the tabs." },
+            { t: "Extension popups", d: "Clicking an icon opens the extension's own small window, anchored to the icon and sized to its content." },
+            { t: "New tab overrides", d: "Extensions like iTab or Infinity can take over the new tab page; the address bar stays empty." }
+          ]
+        },
+        {
+          id: "look",
+          title: "Appearance",
+          lead: "Quiet by default — adjust only if you want to.",
+          items: [
+            { t: "Browser chrome", d: "Tabs fill the tab strip and the active tab merges into the toolbar; reader view, bookmark and page actions sit inside the address bar; the menu opens in grouped sections with submenus for bookmarks and history; the find bar docks to the bottom." },
+            { t: "Account and sync", d: "Account and sync at the top of Settings links a Microsoft account and can sync bookmarks, history, settings and tabs; the same page lists keyboard shortcuts and offers export, import and reset to defaults." },
+            { t: "Full settings page", d: "Settings in the menu or Ctrl+, opens a full-page settings tab: categories on the left, grouped cards on the right, search at the top; changes sync to the window instantly." },
+            { t: "Terms and standards", d: "Terms and standards in Settings spells out the user disclaimer, user rights, browser usage norms, compliance with local laws and core principles. You can record on this device when you read and agree, and withdraw at any time." },
+            { t: "Theme and accent", d: "Light, dark or follow the system; nine accent colours drive buttons and selection states." },
+            { t: "Layout", d: "Bookmark bar and vertical tabs toggle independently of each other." },
+            { t: "Language", d: "简体中文、繁體中文、English、日本語、한국어 — switching applies immediately." }
+          ]
+        }
+      ],
+      keyTitle: "Shortcuts",
+      keyLead: "Ctrl on Windows and Linux, ⌘ on macOS — the rest of the keys are the same.",
+      keys: [
+        ["New tab", [["Ctrl", "T"]]],
+        ["Close tab", [["Ctrl", "W"]]],
+        ["Reopen closed tab", [["Ctrl", "Shift", "T"]]],
+        ["Focus address bar", [["Ctrl", "L"]]],
+        ["Find on page", [["Ctrl", "F"]]],
+        ["Split view", [["Ctrl", "Shift", "S"]]],
+        ["Draw on page", [["Ctrl", "Shift", "K"]]],
+        ["Reader view", [["Ctrl", "Alt", "R"]]],
+        ["Search tabs", [["Ctrl", "Shift", "A"]]],
+        ["Notes", [["Ctrl", "Shift", "M"]]],
+        ["Downloads", [["Ctrl", "J"]]],
+        ["History", [["Ctrl", "H"]]],
+        ["Bookmark this page", [["Ctrl", "D"]]],
+        ["Vertical tabs", [["Ctrl", "Shift", "E"]]],
+        ["Zoom in / out", [["Ctrl", "="], ["Ctrl", "-"]]],
+        ["Settings", [["Ctrl", ","]]]
+      ],
+      foot: "Aurora · everything stays on your own computer",
+      replay: "Replay intro",
+      top: "Back to top"
+    },
+
+    "ja": {
+      label: "日本語",
+      nav: { start: "はじめに", tabs: "タブと分割", read: "読む", daily: "天気・予定", ext: "拡張機能", look: "外観", keys: "ショートカット" },
+      hero: {
+        kick: "Aurora 使い方ガイド",
+        title: "こんにちは、Aurora",
+        lead: "静かで整ったデスクトップブラウザ。余計なボタンも、先に覚えることもありません。次の数点だけで、数分で使いこなせます。",
+        chips: [["アドレスバー", ["Ctrl", "L"]], ["分割表示", ["Ctrl", "Shift", "S"]], ["ダウンロード", ["Ctrl", "J"]]]
+      },
+      sec: [
+        {
+          id: "start",
+          title: "はじめに",
+          lead: "入口はアドレスバーだけ。入力して、Enter、それだけです。",
+          items: [
+            { t: "入力するだけで検索", d: "URL はそのまま開き、それ以外は既定の検索エンジンへ。{{Ctrl}}+{{L}} でいつでも戻れます。" },
+            { t: "新しいタブ", d: "既定は静かなスタートページ。単色や画像に変えることも、iTab などの拡張機能に任せることもできます。" },
+            { t: "閉じたタブを戻す", d: "{{Ctrl}}+{{Shift}}+{{T}} で、閉じた順番のまま一つずつ戻ります。" },
+            { t: "前回のタブを復元", d: "起動すると前回のタブを固定・ミュート状態ごと復元します。設定 → ナビゲーション → 起動時 で新しいタブだけ開くように変更できます。" }
+          ]
+        },
+        {
+          id: "tabs",
+          title: "タブと分割表示",
+          lead: "タブが増えたら縦に、見比べたいときは分割で。",
+          items: [
+            { t: "サイドタブ", d: "{{Ctrl}}+{{Shift}}+{{E}} で左側の縦並びに。タイトルが省略されず、十数枚開いても窮屈になりません。" },
+            { t: "分割表示", d: "現在のページと別のタブを左右に並べ、境目をドラッグして比率を調整。解除すると全幅に戻ります。" },
+            { t: "順番に切り替え", d: "{{Ctrl}}+{{1}}〜{{Ctrl}}+{{8}} で N 番目のタブへ、{{Ctrl}}+{{Tab}} で順送り。" },
+            { t: "タブを検索", d: "{{Ctrl}}+{{Shift}}+{{A}} で検索ボックスを開き、数文字入力すれば目的のタブへ。{{↑}} {{↓}} で選択、Enter で切替、{{Esc}} で閉じます。" },
+            { t: "固定とミュート", d: "タブを右クリックすると、左端にアイコンだけの固定タブにしたり、音声をミュートしたりできます。再生中はスピーカーアイコンが表示され、押すとミュートできます。" }
+          ]
+        },
+        {
+          id: "read",
+          title: "読むための道具",
+          lead: "長い文章で使うのは三つ：書き込む、残す、探す。",
+          items: [
+            { t: "ページに書き込む", d: "{{Ctrl}}+{{Shift}}+{{K}} でページ上に直接描画、{{Ctrl}}+{{Z}} で取り消し、{{E}} で消しゴム。線はタブごとに残ります。" },
+            { t: "ノート", d: "{{Ctrl}}+{{Shift}}+{{M}} でサイドパネル、{{Ctrl}}+{{S}} で保存。内容はこの端末だけに残ります。" },
+            { t: "ページ内検索", d: "{{Ctrl}}+{{F}} で検索、Enter で次へ、{{Esc}} で閉じます。" },
+            { t: "PDF をそのまま", d: "PDF は別ウィンドウを開かずその場で表示。どこにも送信しません。" },
+            { t: "リーダーモード", d: "{{Ctrl}}+{{Alt}}+{{R}} でタイトルと段落だけを抽出。A− / A+ で文字サイズを調整し、もう一度押すと終了します。" },
+            { t: "スクリーンショット", d: "メインメニューまたは右クリックから「表示範囲をキャプチャ」「ページ全体をキャプチャ」を選ぶと、ダウンロードフォルダに保存されます。" },
+            { t: "サイトごとのズーム", d: "{{Ctrl}}+{{=}} で拡大した比率は同じサイトの他のページでも維持されます。{{Ctrl}}+{{0}} で 100% に戻ります。" }
+          ]
+        },
+        {
+          id: "daily",
+          title: "天気・カレンダー・ダウンロード",
+          lead: "どれもツールバーにあり、ちらっと見るだけで済みます。",
+          items: [
+            { t: "天気", d: "右上の天気ピルを押すと時間ごとと 5 日間の予報。都市、°C / °F、予報モデルを切り替えられます。" },
+            { t: "カレンダー", d: "日付は天気の左。月表示、週表示を切り替え、その場で予定を追加。{{Esc}} で閉じます。" },
+            { t: "ダウンロード", d: "{{Ctrl}}+{{J}} で一覧。進捗はツールバーにも表示されます。" },
+            { t: "ブックマークのインポートとエクスポート", d: "ブックマークパネルの下部から、Chrome / Edge / Firefox が書き出した HTML をインポートしたり、現在のブックマークをエクスポートしたりできます。" }
+          ]
+        },
+        {
+          id: "ext",
+          title: "拡張機能",
+          lead: "Chrome 拡張（MV2 / MV3）に対応。入れてしまえば標準機能と同じように使えます。",
+          items: [
+            { t: "ストアから追加", d: "メインメニューから拡張機能ストアを開き、検索してインストール。アイコンはタブの右側に並びます。" },
+            { t: "拡張のポップアップ", d: "アイコンを押すと拡張自身の小さなウィンドウがアイコンに沿って開き、内容に合わせて大きさが決まります。" },
+            { t: "新しいタブを置き換え", d: "iTab や Infinity などは新しいタブを引き継げます。そのときアドレスバーは空のままです。" }
+          ]
+        },
+        {
+          id: "look",
+          title: "外観",
+          lead: "既定のままでも十分静か。必要なときだけ調整を。",
+          items: [
+            { t: "外枠レイアウト", d: "タブがタブバーいっぱいに並び、選択中のタブはツールバーとつながります。アドレスバー右端にリーダーモード・ブックマーク・ページアクション、右上のメニューはグループ表示でブックマークと履歴にサブメニュー、ページ内検索はウィンドウ下部に固定。" },
+            { t: "アカウントと同期", d: "設定ページ上部の「アカウントと同期」で Microsoft アカウントを連携し、ブックマーク・履歴・設定・タブを同期できます。同じページにキーボードショートカット一覧と、設定のエクスポート・インポート・既定値へのリセットもあります。" },
+            { t: "詳細設定ページ", d: "メニューの「設定」または Ctrl+, で新しいタブに詳細設定を開きます。左に分類、右にカード、上部で検索でき、変更はウィンドウに即時反映されます。" },
+            { t: "規約と規範", d: "設定ページの「規約と規範」に、ユーザー免責事項・ユーザーの権利・ブラウザ利用規範・現地法の遵守・基本原則をまとめています。「読み、同意しました」の時刻をこの端末に記録でき、いつでも取り消せます。" },
+            { t: "テーマとアクセント", d: "ライト、ダーク、システムに従う。9 色のアクセントがボタンと選択状態の色を決めます。" },
+            { t: "レイアウト", d: "ブックマークバーとサイドタブはそれぞれ独立して切り替えられます。" },
+            { t: "言語", d: "简体中文、繁體中文、English、日本語、한국어。切り替えはすぐ反映されます。" }
+          ]
+        }
+      ],
+      keyTitle: "ショートカット",
+      keyLead: "Windows / Linux は Ctrl、macOS は ⌘。ほかのキーは同じです。",
+      keys: [
+        ["新しいタブ", [["Ctrl", "T"]]],
+        ["タブを閉じる", [["Ctrl", "W"]]],
+        ["閉じたタブを戻す", [["Ctrl", "Shift", "T"]]],
+        ["アドレスバーへ", [["Ctrl", "L"]]],
+        ["ページ内検索", [["Ctrl", "F"]]],
+        ["分割表示", [["Ctrl", "Shift", "S"]]],
+        ["ページに書き込む", [["Ctrl", "Shift", "K"]]],
+        ["リーダーモード", [["Ctrl", "Alt", "R"]]],
+        ["タブを検索", [["Ctrl", "Shift", "A"]]],
+        ["ノート", [["Ctrl", "Shift", "M"]]],
+        ["ダウンロード", [["Ctrl", "J"]]],
+        ["履歴", [["Ctrl", "H"]]],
+        ["このページを保存", [["Ctrl", "D"]]],
+        ["サイドタブ", [["Ctrl", "Shift", "E"]]],
+        ["拡大 / 縮小", [["Ctrl", "="], ["Ctrl", "-"]]],
+        ["設定", [["Ctrl", ","]]]
+      ],
+      foot: "Aurora · データはすべてこの端末の中に",
+      replay: "オープニングを再生",
+      top: "ページ上部へ"
+    },
+
+    "ko": {
+      label: "한국어",
+      nav: { start: "시작하기", tabs: "탭과 분할", read: "읽기", daily: "날씨·일정", ext: "확장", look: "모양", keys: "단축키" },
+      hero: {
+        kick: "Aurora 사용 안내",
+        title: "안녕하세요, Aurora",
+        lead: "조용하고 깔끔한 데스크톱 브라우저. 군더더기 버튼도, 먼저 배울 개념도 없습니다. 아래 몇 가지만 알면 금방 익숙해집니다.",
+        chips: [["주소창", ["Ctrl", "L"]], ["분할 보기", ["Ctrl", "Shift", "S"]], ["다운로드", ["Ctrl", "J"]]]
+      },
+      sec: [
+        {
+          id: "start",
+          title: "시작하기",
+          lead: "입구는 주소창 하나입니다. 입력하고, 엔터, 도착.",
+          items: [
+            { t: "입력이 곧 검색", d: "주소는 바로 열리고, 그 밖의 말은 기본 검색 엔진으로 넘어갑니다. 언제든 {{Ctrl}}+{{L}} 로 돌아오세요." },
+            { t: "새 탭", d: "기본은 깨끗한 시작 페이지. 단색이나 사진으로 바꾸거나 iTab 같은 확장에 맡길 수도 있습니다." },
+            { t: "닫은 탭 되살리기", d: "{{Ctrl}}+{{Shift}}+{{T}} 를 누르면 닫은 순서대로 하나씩 돌아옵니다." },
+            { t: "이전 탭 복원", d: "브라우저를 다시 열면 이전 탭과 고정·음소거 상태가 그대로 복원됩니다. 설정 → 탐색 → 시작 시에서 새 탭만 열도록 바꿀 수 있습니다." }
+          ]
+        },
+        {
+          id: "tabs",
+          title: "탭과 분할 보기",
+          lead: "탭이 많으면 세로로, 비교할 때는 나란히.",
+          items: [
+            { t: "세로 탭", d: "{{Ctrl}}+{{Shift}}+{{E}} 로 왼쪽 세로 목록. 제목이 잘리지 않아 십여 개를 열어도 답답하지 않습니다." },
+            { t: "분할 보기", d: "현재 페이지와 다른 탭을 좌우로 두고 경계를 끌어 비율을 조정합니다. 끄면 원래 너비로 돌아옵니다." },
+            { t: "순서대로 전환", d: "{{Ctrl}}+{{1}} 부터 {{Ctrl}}+{{8}} 까지 바로 이동, {{Ctrl}}+{{Tab}} 은 차례로 넘깁니다." },
+            { t: "탭 검색", d: "{{Ctrl}}+{{Shift}}+{{A}} 로 검색 상자를 열고 몇 글자만 입력하면 원하는 탭으로 이동합니다. {{↑}} {{↓}} 선택, Enter 전환, {{Esc}} 닫기." },
+            { t: "고정과 음소거", d: "탭을 오른쪽 클릭하면 왼쪽에 아이콘만 남는 고정 탭으로 만들거나 소리가 나는 페이지를 음소거할 수 있습니다. 재생 중에는 스피커 아이콘이 표시되고 누르면 음소거됩니다." }
+          ]
+        },
+        {
+          id: "read",
+          title: "읽기 도구",
+          lead: "긴 글에서 쓰는 세 가지: 표시하고, 남기고, 찾기.",
+          items: [
+            { t: "페이지에 그리기", d: "{{Ctrl}}+{{Shift}}+{{K}} 로 페이지 위에 바로 그립니다. {{Ctrl}}+{{Z}} 실행 취소, {{E}} 지우개. 획은 탭에 따라 남습니다." },
+            { t: "노트", d: "{{Ctrl}}+{{Shift}}+{{M}} 로 옆 패널, {{Ctrl}}+{{S}} 로 저장. 내용은 이 기기에만 남습니다." },
+            { t: "페이지에서 찾기", d: "{{Ctrl}}+{{F}} 로 검색, 엔터로 다음, {{Esc}} 로 닫습니다." },
+            { t: "내장 PDF", d: "PDF 는 새 창 없이 그 자리에서 열리고, 어디로도 전송되지 않습니다." },
+            { t: "읽기 모드", d: "{{Ctrl}}+{{Alt}}+{{R}} 로 제목과 문단만 추출합니다. A− / A+ 로 글자 크기를 조절하고, 다시 누르면 종료합니다." },
+            { t: "스크린샷", d: "메인 메뉴나 페이지 오른쪽 클릭에서 '보이는 영역 캡처' 또는 '전체 페이지 캡처'를 선택하면 다운로드 폴더에 저장됩니다." },
+            { t: "사이트별 확대", d: "{{Ctrl}}+{{=}} 로 확대한 비율은 같은 사이트의 다른 페이지에서도 유지됩니다. {{Ctrl}}+{{0}} 으로 100%로 되돌립니다." }
+          ]
+        },
+        {
+          id: "daily",
+          title: "날씨 · 캘린더 · 다운로드",
+          lead: "셋 다 툴바에 있어 잠깐 보기만 하면 됩니다.",
+          items: [
+            { t: "날씨", d: "오른쪽 위 날씨 알약을 누르면 시간대별과 5일 예보. 도시, °C / °F, 예보 모델을 바꿀 수 있습니다." },
+            { t: "캘린더", d: "날짜는 날씨 왼쪽에 있습니다. 월 보기에서 주 보기로 전환하고 그 자리에서 일정을 추가하세요. {{Esc}} 로 닫힙니다." },
+            { t: "다운로드", d: "{{Ctrl}}+{{J}} 로 목록을 열고, 진행률은 툴바에도 표시됩니다." },
+            { t: "북마크 가져오기·내보내기", d: "북마크 패널 하단에서 Chrome / Edge / Firefox 에서 내보낸 HTML 북마크를 가져오거나 현재 북마크를 내보낼 수 있습니다." }
+          ]
+        },
+        {
+          id: "ext",
+          title: "확장",
+          lead: "Chrome 확장(MV2 / MV3)을 기본 기능처럼 씁니다.",
+          items: [
+            { t: "스토어에서 설치", d: "메인 메뉴에서 확장 스토어를 열고 검색해 설치합니다. 아이콘은 탭 오른쪽에 나타납니다." },
+            { t: "확장 팝업", d: "아이콘을 누르면 확장 자체 창이 아이콘에 붙어 열리고, 내용에 맞춰 크기가 정해집니다." },
+            { t: "새 탭 대체", d: "iTab, Infinity 같은 확장이 새 탭을 가져갈 수 있으며, 이때 주소창은 비어 있습니다." }
+          ]
+        },
+        {
+          id: "look",
+          title: "모양",
+          lead: "기본만으로도 충분히 조용합니다. 필요할 때만 조정하세요.",
+          items: [
+            { t: "창 레이아웃", d: "탭이 탭 막대를 채우고 활성 탭은 도구 모음과 이어집니다. 주소창 오른쪽에 읽기 모드·북마크·페이지 작업이 있고, 오른쪽 위 메뉴는 그룹으로 펼쳐지며 북마크와 기록에 하위 메뉴가 있습니다. 페이지에서 찾기는 창 아래에 고정됩니다." },
+            { t: "계정 및 동기화", d: "설정 페이지 위쪽의 '계정 및 동기화'에서 Microsoft 계정을 연결하고 북마크, 기록, 설정, 탭을 동기화할 수 있습니다. 같은 페이지에 키보드 단축키 목록과 설정 내보내기·가져오기·기본값 되돌리기도 있습니다." },
+            { t: "전체 설정 페이지", d: "메뉴의 '설정' 또는 Ctrl+, 로 새 탭에서 전체 설정을 엽니다. 왼쪽에 분류, 오른쪽에 카드, 위쪽에 검색이 있으며 변경 사항은 창에 즉시 반영됩니다." },
+            { t: "약관 및 규범", d: "설정 페이지의 '약관 및 규범'에는 사용자 면책 동의서, 사용자 권리, 브라우저 사용 규범, 현지 법률 준수, 기본 원칙이 정리되어 있습니다. '읽고 동의합니다'를 누른 시간을 이 기기에 기록하고 언제든지 철회할 수 있습니다." },
+            { t: "테마와 강조색", d: "라이트, 다크, 시스템 따르기. 아홉 가지 강조색이 버튼과 선택 상태를 결정합니다." },
+            { t: "레이아웃", d: "북마크 바와 세로 탭은 서로 독립적으로 켜고 끕니다." },
+            { t: "언어", d: "简体中文、繁體中文、English、日本語、한국어 — 전환은 즉시 적용됩니다." }
+          ]
+        }
+      ],
+      keyTitle: "단축키",
+      keyLead: "Windows / Linux 는 Ctrl, macOS 는 ⌘. 나머지 키는 같습니다.",
+      keys: [
+        ["새 탭", [["Ctrl", "T"]]],
+        ["탭 닫기", [["Ctrl", "W"]]],
+        ["닫은 탭 복구", [["Ctrl", "Shift", "T"]]],
+        ["주소창으로", [["Ctrl", "L"]]],
+        ["페이지에서 찾기", [["Ctrl", "F"]]],
+        ["분할 보기", [["Ctrl", "Shift", "S"]]],
+        ["페이지에 그리기", [["Ctrl", "Shift", "K"]]],
+        ["읽기 모드", [["Ctrl", "Alt", "R"]]],
+        ["탭 검색", [["Ctrl", "Shift", "A"]]],
+        ["노트", [["Ctrl", "Shift", "M"]]],
+        ["다운로드", [["Ctrl", "J"]]],
+        ["방문 기록", [["Ctrl", "H"]]],
+        ["이 페이지 북마크", [["Ctrl", "D"]]],
+        ["세로 탭", [["Ctrl", "Shift", "E"]]],
+        ["확대 / 축소", [["Ctrl", "="], ["Ctrl", "-"]]],
+        ["설정", [["Ctrl", ","]]]
+      ],
+      foot: "Aurora · 모든 데이터는 이 컴퓨터에 남습니다",
+      replay: "인트로 다시 보기",
+      top: "맨 위로"
+    }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var pad = function (s) {
+    return String(s).replace(/\{\{([^}]+)\}\}/g, function (_, keys) {
+      return keys.split("+").map(function (k) {
+        return "<kbd>" + k.trim() + "</kbd>";
+      }).join('<span class="plus">+</span>');
+    });
+  };
+
+  var current = "zh-CN";
+
+  /* ------------------------------------------------------------------ 渲染 */
+
+  function render(code) {
+    var L = I18N[code];
+    current = code;
+    document.documentElement.lang = code;
+
+    $("kicker").textContent = L.hero.kick;
+    $("heroTitle").textContent = L.hero.title;
+    $("heroLead").textContent = L.hero.lead;
+
+    $("heroChips").innerHTML = L.hero.chips.map(function (c) {
+      return '<span class="chip">' + c[0] + "<b>" + c[1].map(function (k) {
+        return "<kbd>" + k + "</kbd>";
+      }).join("") + "</b></span>";
+    }).join("");
+
+    $("sections").innerHTML = L.sec.map(function (s, si) {
+      return '<section class="section" id="' + s.id + '">' +
+        '<div class="section-head rise" style="--i:0">' +
+          "<h2>" + s.title + "</h2><p>" + s.lead + "</p>" +
+        "</div>" +
+        '<div class="section-body">' +
+        s.items.map(function (it, ii) {
+          return '<div class="item rise" style="--i:' + (ii + 1) + '">' +
+            "<h3>" + it.t + "</h3><p>" + pad(it.d) + "</p>" +
+            "</div>";
+        }).join("") +
+        "</div></section>";
+    }).join("");
+
+    $("keyTitle").textContent = L.keyTitle;
+    $("keyLead").textContent = L.keyLead;
+    $("keysGrid").innerHTML = L.keys.map(function (row) {
+      var k = row[1].map(function (combo) {
+        return combo.map(function (x) { return "<kbd>" + x + "</kbd>"; }).join("");
+      }).join('<span class="slash">/</span>');
+      return '<div class="krow"><span>' + row[0] + "</span><i>" + k + "</i></div>";
+    }).join("");
+
+    $("footLine").textContent = L.foot;
+    $("replay").textContent = L.replay;
+    $("toTop").textContent = L.top;
+    $("langLabel").textContent = L.label;
+    document.title = L.hero.kick;
+
+    $("nav").innerHTML = L.sec.map(function (s) {
+      return '<a href="#' + s.id + '" data-id="' + s.id + '">' + L.nav[s.id] + "</a>";
+    }).join("") + '<a href="#keys" data-id="keys">' + L.nav.keys + "</a>";
+
+    $("langMenu").innerHTML = Object.keys(I18N).map(function (k) {
+      return '<button role="option" data-lang="' + k + '" aria-selected="' + (k === code) + '">' +
+        I18N[k].label + "<em>✓</em></button>";
+    }).join("");
+
+    bindNav();
+    observe();
+  }
+
+  /* ------------------------------------------------------------------ 导航高亮 */
+
+  var navIO = null;
+  function bindNav() {
+    if (navIO) navIO.disconnect();
+    var links = Array.prototype.slice.call(document.querySelectorAll(".nav a"));
+    var targets = links.map(function (a) { return document.getElementById(a.dataset.id); });
+
+    navIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        links.forEach(function (a) { a.classList.toggle("on", a.dataset.id === e.target.id); });
+      });
+    }, { rootMargin: "-45% 0px -50% 0px", threshold: 0 });
+
+    targets.forEach(function (t) { if (t) navIO.observe(t); });
+
+    links.forEach(function (a) {
+      a.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        var t = document.getElementById(a.dataset.id);
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------ 入场 */
+
+  var io = null;
+  function observe() {
+    if (io) io.disconnect();
+    var els = document.querySelectorAll(".rise");
+    if (!("IntersectionObserver" in window)) {
+      els.forEach(function (el) { el.classList.add("in"); });
+      return;
+    }
+    io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) {
+          e.target.classList.add("in");
+          io.unobserve(e.target);
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+    els.forEach(function (el) { io.observe(el); });
+  }
+
+  /* ------------------------------------------------------------------ 开场动画 */
+
+  var GREETINGS = [
+    "你好", "Hello", "Bonjour", "Hola", "こんにちは", "안녕하세요",
+    "Hallo", "Ciao", "Привет", "مرحبا", "नमस्ते", "Olá",
+    "Merhaba", "สวัสดี", "Xin chào", "Hej"
+  ];
+
+  var bootTimer = 0;
+  var bootHold = 0;
+  var VERSE = "相知无远近，万里尚为邻";
+
+  function playBoot(done) {
+    var boot = $("boot");
+    var word = $("bootWord");
+    var line = $("bootLine");
+    var motion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var step = motion ? 60 : 200;
+    var i = 0;
+
+    clearInterval(bootTimer);
+    clearTimeout(bootHold);
+    boot.style.display = "";
+    boot.classList.remove("done");
+    boot.classList.remove("verse-mode");
+    word.classList.remove("verse");
+    word.textContent = GREETINGS[0];
+    word.classList.add("run");
+    line.style.width = "6%";
+
+    if (motion) {
+      showVerse();
+      return;
+    }
+
+    bootTimer = setInterval(function () {
+      i += 1;
+      if (i < GREETINGS.length) {
+        word.classList.remove("run");
+        void word.offsetWidth;
+        word.textContent = GREETINGS[i];
+        word.classList.add("run");
+        line.style.width = Math.round(((i + 1) / GREETINGS.length) * 86) + "%";
+        return;
+      }
+      clearInterval(bootTimer);
+      showVerse();
+    }, step);
+
+    /* 十六句问好之后，落在一句诗上停三秒 */
+    function showVerse() {
+      clearInterval(bootTimer);
+      word.classList.remove("run");
+      void word.offsetWidth;
+      word.classList.add("verse");
+      word.textContent = VERSE;
+      word.classList.add("run");
+      boot.classList.add("verse-mode");
+      setTimeout(function () { line.style.width = "100%"; }, 30);
+      bootHold = setTimeout(finish, 3000);
+    }
+
+    function finish() {
+      boot.classList.add("done");
+      document.body.classList.add("ready");
+      setTimeout(function () { boot.style.display = "none"; }, 800);
+      document.querySelectorAll(".hero, .section-head, .item").forEach(function (el, k) {
+        if (!el.classList.contains("rise")) el.classList.add("rise");
+        setTimeout(function () { el.classList.add("in"); }, 40 * k);
+      });
+      if (done) done();
+    }
+  }
+
+  /* ------------------------------------------------------------------ 主题 */
+
+  var QS = {};
+  try { QS = new URLSearchParams(location.search); } catch (e) { QS = { get: function () { return null; } }; }
+
+  function applyTheme(mode, persist) {
+    document.documentElement.dataset.theme = mode;
+    var dark = mode === "dark";
+    $("themeIco").innerHTML = dark
+      ? '<circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.9 5.9l1.4 1.4M16.7 16.7l1.4 1.4M18.1 5.9l-1.4 1.4M7.3 16.7l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+      : '<path d="M20.3 13.2A8.4 8.4 0 1 1 10.8 3.7a6.7 6.7 0 0 0 9.5 9.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>';
+    if (persist) { try { localStorage.setItem("aurora-guide:theme", mode); } catch (e) {} }
+  }
+
+  /* 从浏览器带过来的主题优先，其次上次的选择，最后跟随系统 */
+  var qsTheme = QS.get("theme");
+  var saved = null;
+  try { saved = localStorage.getItem("aurora-guide:theme"); } catch (e) {}
+  var firstTheme = qsTheme === "dark" || qsTheme === "light" ? qsTheme
+    : (saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  applyTheme(firstTheme, !(qsTheme === "dark" || qsTheme === "light"));
+
+  $("themeBtn").addEventListener("click", function () {
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+  });
+
+  /* ------------------------------------------------------------------ 语言 */
+
+  function normLang(code) {
+    if (!code) return null;
+    if (I18N[code]) return code;
+    if (/^zh/i.test(code)) return "zh-CN";
+    if (/^ja/i.test(code)) return "ja";
+    if (/^ko/i.test(code)) return "ko";
+    if (/^en/i.test(code)) return "en";
+    return null;
+  }
+
+  var savedLang = null;
+  try { savedLang = localStorage.getItem("aurora-guide:lang"); } catch (e) {}
+  var initial = normLang(QS.get("lang")) || normLang(savedLang) || (function () {
+    return normLang(navigator.language) || "en";
+  })();
+
+  render(initial);
+
+  var langBtn = $("langBtn");
+  var langMenu = $("langMenu");
+
+  langBtn.addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    var open = langMenu.hasAttribute("hidden");
+    langMenu.toggleAttribute("hidden", !open);
+    langBtn.setAttribute("aria-expanded", String(open));
+  });
+
+  langMenu.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-lang]");
+    if (!b) return;
+    try { localStorage.setItem("aurora-guide:lang", b.dataset.lang); } catch (e) {}
+    render(b.dataset.lang);
+    langMenu.setAttribute("hidden", "");
+    langBtn.setAttribute("aria-expanded", "false");
+  });
+
+  document.addEventListener("click", function () {
+    langMenu.setAttribute("hidden", "");
+    langBtn.setAttribute("aria-expanded", "false");
+  });
+
+  $("replay").addEventListener("click", function () {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    playBoot();
+  });
+
+  /* 版本号由浏览器带过来，页面自己留一个兜底 */
+  (function () {
+    var v = QS.get("v");
+    if (v && /^[\w.\-]+$/.test(v)) document.querySelector(".ver").textContent = v;
+  })();
+
+  $("toTop").addEventListener("click", function () {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  /* 首屏：等字体就位再放动画，避免闪一下 */
+  document.body.classList.remove("ready");
+  requestAnimationFrame(function () { playBoot(); });
+})();
+</script>
+</body>
+</html>

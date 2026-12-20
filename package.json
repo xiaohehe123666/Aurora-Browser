@@ -1,0 +1,22 @@
+{
+  "name": "aurora-browser",
+  "productName": "Aurora Browser",
+  "version": "1.37.0",
+  "description": "Aurora — 极简、安静的桌面浏览器（Chromium 内核）",
+  "main": "src/main.js",
+  "author": "堇",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build": "node tools/build.mjs",
+    "start:dist": "\"dist/Aurora Browser-win32-x64/Aurora Browser.exe\""
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "electron": "45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+dist/
+.cache/
+electron.zip
+
+# 本地测试 / 截图 / 录制，不纳入开源仓库
+.film/
+.dev/
+.tmp*/
+*.log
+*.mp4
+probe.js
+preview-*.png
+shot*.png
+
+# 未随仓库开源的品牌插画资源
+/assets/mascot/
+
+# 系统文件
+.DS_Store
+Thumbs.db

@@ -1,0 +1,3272 @@
+'use strict';
+
+/**
+ * Aurora 极光浏览器 · 主进程
+ * Chromium 内核多标签浏览器：窗口、会话、书签/历史持久化、下载、权限、快捷键
+ */
+
+const {
+  app, BrowserWindow, ipcMain, session, shell, Menu, dialog, nativeTheme, screen,
+  protocol, net, webContents, clipboard, nativeImage
+} = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const { pathToFileURL, fileURLToPath } = require('node:url');
+const LOCALES = require('./locales');
+const extensions = require('./extensions');
+
+// 自定义协议必须在 app ready 之前注册权限：PDF 阅读器页面与其 worker 需要同源
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'aurora',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+      bypassCSP: true
+    }
+  }
+]);
+
+// 开发用：允许通过环境变量切换用户数据目录，便于用干净的配置做界面校验
+if (process.env.AURORA_USERDATA && (!app.isPackaged || process.env.AURORA_SHOT)) {
+  app.setPath('userData', path.resolve(process.env.AURORA_USERDATA));
+}
+
+const PARTITION = 'persist:aurora';
+const PRIVATE_PARTITION = 'aurora-private';
+const NEWTAB = 'aurora://newtab';
+const APP_NAME = 'Aurora';
+
+/** @type {BrowserWindow|null} */
+let win = null;
+let ses = null;
+let privateSes = null;
+let accountSes = null;
+let msLoginWin = null;
+let msLoginPending = null;
+let store = null;
+let saveTimer = null;
+
+/* ------------------------------------------------------------------ */
+/* 通用工具                                                            */
+/* ------------------------------------------------------------------ */
+
+const uid = () => crypto.randomBytes(8).toString('hex');
+
+function logPath() {
+  try {
+    return path.join(app.isPackaged ? app.getPath('userData') : path.join(__dirname, '..'), 'runtime.log');
+  } catch {
+    return null;
+  }
+}
+
+function log(...args) {
+  const line = `[${new Date().toISOString()}] ${args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')}\n`;
+  const file = logPath();
+  if (file) {
+    try { fs.appendFileSync(file, line); } catch { /* ignore */ }
+  }
+  console.log(line.trim());
+}
+
+function uniquePath(target) {
+  if (!fs.existsSync(target)) return target;
+  const dir = path.dirname(target);
+  const ext = path.extname(target);
+  const base = path.basename(target, ext);
+  let i = 2;
+  let p = path.join(dir, `${base} (${i})${ext}`);
+  while (fs.existsSync(p)) {
+    i += 1;
+    p = path.join(dir, `${base} (${i})${ext}`);
+  }
+  return p;
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/* ------------------------------------------------------------------ */
+/* 本地数据存储                                                        */
+/* ------------------------------------------------------------------ */
+
+const DEFAULT_BOOKMARKS = [
+  { title: '哔哩哔哩', url: 'https://www.bilibili.com/' },
+  { title: '知乎', url: 'https://www.zhihu.com/' },
+  { title: 'GitHub', url: 'https://github.com/' },
+  { title: '必应', url: 'https://cn.bing.com/' },
+  { title: '百度', url: 'https://www.baidu.com/' },
+  { title: '网易云音乐', url: 'https://music.163.com/' }
+];
+
+const DEFAULT_SETTINGS = {
+  theme: 'system',          // dark | light | system
+  searchEngine: 'bing',     // bing | google | baidu | duckduckgo
+  homepage: NEWTAB,
+  bookmarkBar: true,
+  sidebar: false,
+  sidebarWidth: 232,
+  language: 'zh-CN',
+  restoreSession: true,
+  zoom: 1,
+  smoothScroll: true,
+  blockAds: false,
+  accent: 'aurora',         // 主题色：预设 id 或 #rrggbb
+  newTabBgType: 'default',  // default | color | image
+  newTabBgColor: '#dfe7f7',
+  newTabBgImage: '',        // userData/wallpapers 下的绝对路径
+  avatarImage: '',          // 用户自定义头像（data:image/... 的 Data URL），空 = 默认头像
+  newTabShowQuick: true,    // 新标签页：常用网站
+  newTabShowRecent: true,   // 新标签页：最近访问
+  newTabShowGreet: true,    // 新标签页：问候与日期
+  mapProvider: 'amap',      // 内置图源：amap | amap-sat | tencent | google | google-sat | bing | bing-sat
+  mapCenter: { lat: 39.9087, lng: 116.3975 },
+  mapZoom: 12,
+  weather: true,            // 标签栏天气胶囊
+  weatherUnit: 'c',         // c | f
+  weatherModel: 'best_match', // 预报模型：best_match | ecmwf_ifs025 | cma_grapes_global | icon_seamless | jma_seamless | gfs_seamless
+  weatherPlace: null,       // 手动指定城市；null = 按网络位置自动
+  calendar: true,           // 标签栏日历胶囊（在天气左侧）
+  calendarWeekStart: 1,     // 一周从哪天开始：0 = 周日，1 = 周一
+  calendarView: 'month',    // 打开时默认视图：month | week
+  launchAtLogin: false,     // 开机自动启动
+  askDownloadPath: false,   // 下载前询问保存位置
+  defaultZoom: 1,           // 页面默认缩放（未单独设置站点比例时使用）
+  doNotTrack: false,        // 发送 DNT: 1
+  secureDns: 'off',         // 安全 DNS：off | cloudflare | alidns | dnspod
+  legalAcceptedAt: 0        // 「协议与规范」确认时间（0 = 未确认）
+};
+
+/** 安全 DNS（DoH）解析服务地址 */
+const DNS_PROVIDERS = {
+  cloudflare: 'https://cloudflare-dns.com/dns-query',
+  alidns: 'https://dns.alidns.com/dns-query',
+  dnspod: 'https://doh.pub/dns-query'
+};
+
+function dataFile() {
+  return path.join(app.getPath('userData'), 'aurora-data.json');
+}
+
+/** 首次启动跟随系统语言 */
+function detectLang() {
+  let sys = '';
+  try { sys = String(app.getLocale() || '').toLowerCase(); } catch { sys = ''; }
+  if (sys.startsWith('zh')) {
+    return /(tw|hk|mo|hant)/.test(sys) ? 'zh-TW' : 'zh-CN';
+  }
+  if (sys.startsWith('ja')) return 'ja';
+  if (sys.startsWith('ko')) return 'ko';
+  return 'en';
+}
+
+function currentLang() {
+  return (store && store.data.settings.language) || 'zh-CN';
+}
+
+/** 主进程侧翻译（应用菜单用），缺失时回退中文 */
+function tMenu(key, fallback) {
+  const table = LOCALES.menu[currentLang()];
+  return (table && table[key]) || fallback;
+}
+
+/** 主进程侧通用翻译 */
+function tMain(text) {
+  const table = LOCALES.dict[currentLang()];
+  return (table && table[text]) || text;
+}
+
+function loadStore() {
+  const file = dataFile();
+  let data = null;
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    data = null;
+  }
+
+  const fresh = !data;
+  if (fresh) {
+    data = {
+      version: 1,
+      createdAt: Date.now(),
+      settings: { ...DEFAULT_SETTINGS, language: detectLang() },
+      bookmarks: DEFAULT_BOOKMARKS.map((b) => ({ id: uid(), ...b, addedAt: Date.now() })),
+      history: [],
+      downloads: [],
+      notes: [],
+      calendar: [],
+      session: { tabs: [], active: 0 },
+      zoomBySite: {},
+      account: null,
+      sync: { bookmarks: true, history: true, settings: true, tabs: true, auto: true, lastSync: 0, counts: { bookmarks: 0, history: 0, settings: 0, tabs: 0, total: 0 }, rev: 0 }
+    };
+  }
+
+  data.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  data.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : [];
+  data.history = Array.isArray(data.history) ? data.history : [];
+  data.downloads = Array.isArray(data.downloads) ? data.downloads.slice(0, 60) : [];
+  data.notes = Array.isArray(data.notes) ? data.notes : [];
+  data.calendar = Array.isArray(data.calendar) ? data.calendar.slice(0, 2000) : [];
+  data.session = data.session && Array.isArray(data.session.tabs)
+    ? { tabs: data.session.tabs.slice(0, 40), active: Number(data.session.active) || 0 }
+    : { tabs: [], active: 0 };
+  data.zoomBySite = data.zoomBySite && typeof data.zoomBySite === 'object' && !Array.isArray(data.zoomBySite)
+    ? data.zoomBySite
+    : {};
+
+  // 设置项取值校验
+  {
+    const dz = Number(data.settings.defaultZoom);
+    if (!(dz >= 0.5 && dz <= 2.2)) data.settings.defaultZoom = 1;
+    else data.settings.defaultZoom = Math.round(dz * 100) / 100;
+    if (!['off', 'cloudflare', 'alidns', 'dnspod'].includes(data.settings.secureDns)) data.settings.secureDns = 'off';
+    data.settings.legalAcceptedAt = Math.max(0, Number(data.settings.legalAcceptedAt) || 0);
+    if (!['light', 'dark', 'system'].includes(data.settings.theme)) data.settings.theme = 'system';
+  }
+
+  // 账户绑定信息（本地标识）与同步档案状态
+  data.account = data.account && typeof data.account === 'object' && typeof data.account.email === 'string' && data.account.email
+    ? {
+        provider: 'microsoft',
+        email: String(data.account.email).slice(0, 160),
+        name: String(data.account.name || data.account.email.split('@')[0]).slice(0, 80),
+        boundAt: Number(data.account.boundAt) || Date.now()
+      }
+    : null;
+  {
+    const raw = data.sync && typeof data.sync === 'object' ? data.sync : {};
+    const c = raw.counts && typeof raw.counts === 'object' ? raw.counts : {};
+    data.sync = {
+      bookmarks: raw.bookmarks !== false,
+      history: raw.history !== false,
+      settings: raw.settings !== false,
+      tabs: raw.tabs !== false,
+      auto: raw.auto !== false,
+      lastSync: Number(raw.lastSync) || 0,
+      counts: {
+        bookmarks: Number(c.bookmarks) || 0,
+        history: Number(c.history) || 0,
+        settings: Number(c.settings) || 0,
+        tabs: Number(c.tabs) || 0,
+        total: Number(c.total) || 0
+      },
+      rev: Number(raw.rev) || 0
+    };
+  }
+
+  store = { data, file, fresh };
+  return store;
+}
+
+function saveStore() {
+  if (!store) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      const tmp = store.file + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(store.data, null, 2), 'utf8');
+      fs.renameSync(tmp, store.file);
+    } catch (err) {
+      console.error('[store] save failed:', err.message);
+    }
+  }, 400);
+}
+
+/* ------------------------------------------------------------------ */
+/* 内置 PDF 阅读器                                                     */
+/* ------------------------------------------------------------------ */
+
+const PDF_DIR = path.join(__dirname, 'renderer', 'pdf');
+const OFFICE_DIR = path.join(__dirname, 'renderer', 'office');
+const MAP_DIR = path.join(__dirname, 'renderer', 'map');
+const GUIDE_DIR = path.join(__dirname, 'renderer', 'guide');
+const SETTINGS_DIR = path.join(__dirname, 'renderer', 'settings');
+const MUSIC_DIR = path.join(__dirname, 'renderer', 'music');
+// 音乐播放器（本地库 / 歌词 / 网易云），app ready 后初始化
+let musicHost = null;
+const MAX_PDF_BYTES = 320 * 1024 * 1024;
+const MAX_OFFICE_BYTES = 240 * 1024 * 1024;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.pfb': 'application/octet-stream',
+  '.bcmap': 'application/octet-stream'
+};
+
+function contentType(file) {
+  return MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+}
+
+function toArrayBuffer(buf) {
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+}
+
+function headerVal(headers, name) {
+  if (!headers) return '';
+  const key = Object.keys(headers).find((k) => k.toLowerCase() === name);
+  if (!key) return '';
+  const v = headers[key];
+  return Array.isArray(v) ? v.join(', ') : String(v);
+}
+
+/** 从响应头或 URL 推断 PDF 文件名 */
+function pdfNameFrom(url, disposition) {
+  const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition || '');
+  if (m) {
+    const raw = m[1] || m[2] || '';
+    try { return decodeURIComponent(raw); } catch { return raw; }
+  }
+  try {
+    const u = new URL(url);
+    const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '');
+    if (last) return /\.pdf$/i.test(last) ? last : `${last}.pdf`;
+  } catch { /* ignore */ }
+  return 'document.pdf';
+}
+
+/** 给 aurora:// 提供内置页面静态资源；/shared/ 映射到 src 根目录（共用词典） */
+async function auroraProtocolHandler(request) {
+  let u;
+  try {
+    u = new URL(request.url);
+  } catch {
+    return new Response('bad request', { status: 400 });
+  }
+  const host = u.hostname;
+  // 音频流：本地文件按曲目 id，在线歌曲按临时 token
+  if (host === 'musicfile' || host === 'musicsong') {
+    return musicHost ? musicHost.handleStream(request) : new Response('not ready', { status: 503 });
+  }
+  if (host !== 'pdf' && host !== 'office' && host !== 'map' && host !== 'guide' && host !== 'settings' && host !== 'music') return new Response('not found', { status: 404 });
+
+  let pathname = decodeURIComponent(u.pathname || '/');
+  if (!pathname || pathname === '/') pathname = '/index.html';
+
+  // DawnUI 适配层（assets/dawnui）通过 aurora://settings|music/shared/dawnui/ 同源提供，便于内置页在 CSP 'self' 下加载
+  const dawnui = (host === 'settings' || host === 'music') && pathname.startsWith('/shared/dawnui/');
+  const shared = !dawnui && pathname.startsWith('/shared/');
+  const base = dawnui ? path.join(__dirname, '..', 'assets', 'dawnui')
+    : shared ? __dirname
+    : (host === 'map' ? MAP_DIR : host === 'guide' ? GUIDE_DIR : host === 'settings' ? SETTINGS_DIR : host === 'music' ? MUSIC_DIR : host === 'office' ? OFFICE_DIR : PDF_DIR);
+  const rel = dawnui ? pathname.slice('/shared/dawnui/'.length)
+    : shared ? pathname.slice('/shared/'.length)
+    : pathname.replace(/^\/+/, '');
+  const target = path.normalize(path.join(base, rel));
+
+  if (target !== base && !target.startsWith(base + path.sep)) {
+    return new Response('forbidden', { status: 403 });
+  }
+
+  try {
+    const data = await fs.promises.readFile(target);
+    return new Response(data, {
+      headers: {
+        'content-type': contentType(target),
+        'cache-control': 'no-cache'
+      }
+    });
+  } catch {
+    return new Response('not found', { status: 404 });
+  }
+}
+
+/** 每个会话都要各自注册一次自定义协议 */
+function registerPdfProtocol() {
+  const targets = [session.defaultSession, ses, privateSes].filter(Boolean);
+  targets.forEach((s) => {
+    try {
+      s.protocol.handle('aurora', auroraProtocolHandler);
+    } catch (err) {
+      log('pdf protocol register failed', err.message);
+    }
+  });
+}
+
+/** 主文档响应是 PDF 时取消渲染，交给内置阅读器接管 */
+function attachPdfSniffer(s) {
+  s.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+    try {
+      if (details.resourceType === 'mainFrame' && details.webContentsId) {
+        const ct = headerVal(details.responseHeaders, 'content-type');
+        const cd = headerVal(details.responseHeaders, 'content-disposition');
+        const url = details.url || '';
+        const looksPdf = /application\/pdf/i.test(ct) || /\.pdf($|[?#])/i.test(url);
+
+        // 明确要求下载的（attachment）不接管
+        if (looksPdf && !/^\s*attachment/i.test(cd)) {
+          const wc = webContents.fromId(details.webContentsId);
+          if (wc && wc.getType() === 'webview') {
+            send('pdf:detected', { wcId: wc.id, url });
+            callback({ cancel: true });
+            return;
+          }
+        }
+      }
+    } catch {
+      /* 出错时按普通请求放行 */
+    }
+    callback({});
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 会话配置                                                            */
+/* ------------------------------------------------------------------ */
+
+function setupSession() {
+  ses = session.fromPartition(PARTITION);
+  configureSession(ses);
+  attachDownloads(ses, true);
+  attachPdfSniffer(ses);
+
+  // 私密标签页使用内存会话：关闭后不留 Cookie、缓存与历史
+  privateSes = session.fromPartition(PRIVATE_PARTITION);
+  configureSession(privateSes);
+  attachDownloads(privateSes, false);
+  attachPdfSniffer(privateSes);
+
+  // Microsoft 账户登录使用独立持久会话：与日常浏览隔离，解绑时清除
+  accountSes = session.fromPartition('persist:aurora-account');
+  configureSession(accountSes);
+}
+
+function configureSession(s) {
+  // 拼写检查：启用内置英文词典，供输入框的红色波浪线与右键建议使用
+  try {
+    s.setSpellCheckerLanguages(['en-US']);
+  } catch { /* 词典不可用时忽略 */ }
+
+  // 去掉 Electron 标识，让网站按普通 Chrome 对待
+  try {
+    const raw = s.getUserAgent();
+    const appTag = new RegExp(`\\s${escapeRegExp(app.getName())}/[\\d.]+`, 'g');
+    const ua = raw.replace(/\sElectron\/[\d.]+/g, '').replace(appTag, '').trim();
+    s.setUserAgent(ua);
+  } catch {
+    /* ignore */
+  }
+
+  // 权限：媒体、剪贴板、通知、全屏等直接放行
+  const allowed = new Set([
+    'media', 'clipboard-read', 'clipboard-sanitized-write', 'notifications',
+    'fullscreen', 'pointerLock', 'geolocation', 'idle-detection', 'audioCapture', 'videoCapture'
+  ]);
+  s.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(allowed.has(permission));
+  });
+  s.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
+
+  // 「请勿跟踪」：开关打开时给所有请求加上 DNT: 1
+  try {
+    s.webRequest.onBeforeSendHeaders((details, callback) => {
+      const requestHeaders = { ...details.requestHeaders };
+      if (store && store.data && store.data.settings && store.data.settings.doNotTrack) {
+        requestHeaders.DNT = '1';
+      }
+      callback({ requestHeaders });
+    });
+  } catch { /* ignore */ }
+}
+
+function attachDownloads(s, remember) {
+  s.on('will-download', (_event, item) => {
+    const id = uid();
+    const filename = item.getFilename() || 'download';
+    const defaultTarget = path.join(app.getPath('downloads'), filename);
+    let target = uniquePath(defaultTarget);
+
+    // 下载前询问保存位置：弹出系统保存对话框，取消则放弃本次下载
+    if (remember && store.data.settings.askDownloadPath) {
+      try {
+        const picked = dialog.showSaveDialogSync(win, { defaultPath: defaultTarget });
+        if (!picked) {
+          try { item.cancel(); } catch { /* ignore */ }
+          return;
+        }
+        target = uniquePath(picked);
+      } catch {
+        target = uniquePath(defaultTarget);
+      }
+    }
+
+    let entry = null;
+    try {
+      item.setSavePath(target);
+      entry = {
+        id,
+        filename,
+        path: target,
+        url: item.getURL(),
+        mime: item.getMimeType(),
+        totalBytes: item.getTotalBytes(),
+        received: 0,
+        state: 'progressing',
+        startedAt: Date.now()
+      };
+    } catch {
+      return; // 交给系统默认保存流程
+    }
+
+    if (remember) {
+      store.data.downloads.unshift(entry);
+      store.data.downloads = store.data.downloads.slice(0, 60);
+      saveStore();
+    }
+    send('download:new', entry);
+
+    const tick = () => {
+      entry.received = item.getReceivedBytes();
+      entry.totalBytes = item.getTotalBytes();
+      send('download:progress', {
+        id,
+        received: entry.received,
+        totalBytes: entry.totalBytes,
+        state: entry.state
+      });
+    };
+
+    item.on('updated', (_e, state) => {
+      entry.state = state === 'interrupted' ? 'interrupted' : 'progressing';
+      tick();
+    });
+
+    item.once('done', (_e, state) => {
+      entry.state = state; // completed | cancelled | interrupted
+      entry.path = item.getSavePath() || target;
+      entry.finishedAt = Date.now();
+      if (remember) saveStore();
+      send('download:done', {
+        id,
+        state,
+        path: entry.path,
+        filename: item.getFilename()
+      });
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 向界面发消息                                                        */
+/* ------------------------------------------------------------------ */
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+    win.webContents.send(channel, payload);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 窗口                                                                */
+/* ------------------------------------------------------------------ */
+
+function createWindow() {
+  const shot = process.env.AURORA_SHOT; // 开发用：截图后自动退出
+  const work = screen.getPrimaryDisplay().workAreaSize;
+  const width = shot ? Number(process.env.AURORA_SHOT_W || 1440) : Math.min(1400, Math.round(work.width * 0.94));
+  const height = shot ? Number(process.env.AURORA_SHOT_H || 900) : Math.min(920, Math.round(work.height * 0.94));
+
+  const dark = store.data.settings.theme === 'dark'
+    || (store.data.settings.theme === 'system' && nativeTheme.shouldUseDarkColors);
+
+  win = new BrowserWindow({
+    width,
+    height,
+    minWidth: Math.min(980, width),
+    minHeight: Math.min(620, height),
+    center: true,
+    show: false,
+    frame: false,
+    backgroundColor: dark ? '#1c1b22' : '#ffffff',
+    autoHideMenuBar: true,
+    icon: path.join(__dirname, '..', 'assets', 'icon-256.png'),
+    title: 'Aurora 极光浏览器',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      webviewTag: true,
+      spellcheck: false,
+      backgroundThrottling: false
+    }
+  });
+
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html')).then(
+    () => log('loadFile ok'),
+    (err) => log('loadFile FAILED', err.message)
+  );
+
+  if (shot) {
+    win.webContents.once('did-finish-load', () => {
+      setTimeout(async () => {
+        try {
+          const theme = process.env.AURORA_SHOT_THEME;
+          const code = process.env.AURORA_SHOT_EVAL;
+          if (theme) {
+            await win.webContents.executeJavaScript(
+              `document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true;`
+            );
+          }
+          if (code) {
+            const result = await win.webContents.executeJavaScript(code);
+            log('eval', JSON.stringify(result));
+          }
+          await new Promise((r) => setTimeout(r, 700));
+          if (process.env.AURORA_SHOT_SCREEN) {
+            try {
+              const { desktopCapturer } = require('electron');
+              const sources = await desktopCapturer.getSources({
+                types: ['screen'],
+                thumbnailSize: { width: 3200, height: 2000 }
+              });
+              if (sources && sources[0]) {
+                fs.writeFileSync(process.env.AURORA_SHOT_SCREEN, sources[0].thumbnail.toPNG());
+                log('screen shot written', process.env.AURORA_SHOT_SCREEN);
+              }
+            } catch (err) {
+              log('screen shot failed', err.message);
+            }
+          }
+          const image = await win.webContents.capturePage();
+          fs.writeFileSync(shot, image.toPNG());
+          log('shot written', shot);
+        } catch (err) {
+          log('shot failed', err.message);
+        }
+        app.quit();
+      }, 1500);
+    });
+  }
+
+  win.webContents.on('console-message', (_e, level, message, line, source) => {
+    log(`renderer[${level}] ${message} (${source}:${line})`);
+  });
+  win.webContents.on('did-fail-load', (_e, code, desc, url) => {
+    log('did-fail-load', code, desc, url);
+  });
+  win.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', d.reason));
+  win.webContents.on('did-finish-load', () => log('did-finish-load'));
+
+  win.once('ready-to-show', () => {
+    log('ready-to-show');
+    win.show();
+    if (store.fresh) {
+      store.fresh = false;
+      saveStore();
+    }
+  });
+
+  // 兜底：2.5 秒后仍未显示则强制显示，避免白屏不出现
+  setTimeout(() => {
+    if (win && !win.isDestroyed() && !win.isVisible()) {
+      log('force show (ready-to-show never fired)');
+      win.show();
+    }
+  }, 2500);
+
+  const notify = () => send('win:state', { maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
+  win.on('maximize', notify);
+  win.on('unmaximize', notify);
+  win.on('enter-full-screen', notify);
+  win.on('leave-full-screen', notify);
+  win.on('resize', notify);
+
+  // 主窗口一动，贴在工具栏上的插件弹窗就得让位
+  ['move', 'resize', 'minimize', 'hide'].forEach((evt) => {
+    win.on(evt, () => closeExtPopup(evt));
+  });
+
+  // 界面自身禁止被导航走
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  win.on('closed', () => { log('window closed'); win = null; });
+  win.on('close', () => log('window close event'));
+  win.on('unresponsive', () => log('window unresponsive'));
+  process.on('uncaughtException', (err) => log('uncaughtException', err.stack || err.message));
+}
+
+/* ------------------------------------------------------------------ */
+/* 菜单（隐藏，只提供全局快捷键）                                       */
+/* ------------------------------------------------------------------ */
+
+function buildMenu() {
+  const cmd = (name, payload) => () => send('command', payload ?? name);
+  const m = (key, fallback) => tMenu(key, fallback);
+  const item = (label, accelerator, name) => ({ label, accelerator, click: cmd(name) });
+  const tabItem = (n) => item(
+    m('tabN', '标签 {n}').replace('{n}', String(n)),
+    `CommandOrControl+${n}`,
+    `tab-${n}`
+  );
+  const TABS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  const template = [
+    {
+      label: m('file', '文件'),
+      submenu: [
+        item(m('newTab', '新建标签页'), 'CommandOrControl+T', 'new-tab'),
+        item(m('newPrivate', '新建私密标签页'), 'CommandOrControl+Shift+P', 'new-private-tab'),
+        item(m('closeTab', '关闭标签页'), 'CommandOrControl+W', 'close-tab'),
+        item(m('reopenTab', '恢复关闭的标签页'), 'CommandOrControl+Shift+T', 'reopen-tab'),
+        item(m('print', '打印页面'), 'CommandOrControl+P', 'print'),
+        { role: 'quit', label: m('quit', '退出') }
+      ]
+    },
+    {
+      label: m('edit', '编辑'),
+      submenu: [
+        { role: 'undo', label: m('undo', '撤销') },
+        { role: 'redo', label: m('redo', '重做') },
+        { role: 'cut', label: m('cut', '剪切') },
+        { role: 'copy', label: m('copy', '复制') },
+        { role: 'paste', label: m('paste', '粘贴') },
+        item(m('focusAddr', '聚焦地址栏'), 'CommandOrControl+L', 'focus-address'),
+        item(m('focusAddr', '聚焦地址栏'), 'CommandOrControl+K', 'focus-address'),
+        item(m('find', '页面查找'), 'CommandOrControl+F', 'find')
+      ]
+    },
+    {
+      label: m('view', '视图'),
+      submenu: [
+        item(m('reload', '刷新'), 'CommandOrControl+R', 'reload'),
+        item(m('forceReload', '强制刷新'), 'CommandOrControl+Shift+R', 'force-reload'),
+        { label: m('back', '后退'), accelerator: 'Alt+Left', click: cmd('back') },
+        { label: m('forward', '前进'), accelerator: 'Alt+Right', click: cmd('forward') },
+        item(m('zoomIn', '放大'), 'CommandOrControl+=', 'zoom-in'),
+        item(m('zoomOut', '缩小'), 'CommandOrControl+-', 'zoom-out'),
+        item(m('zoomReset', '恢复 100%'), 'CommandOrControl+0', 'zoom-reset'),
+        item(m('split', '分屏'), 'CommandOrControl+Shift+S', 'toggle-split'),
+        item(m('ink', '批画'), 'CommandOrControl+Shift+K', 'toggle-ink'),
+        item(m('reader', '阅读模式'), 'CommandOrControl+Alt+R', 'reader'),
+        item(m('shotVisible', '截取可见区域'), null, 'screenshot'),
+        item(m('shotFull', '截取整页'), null, 'screenshot-full'),
+        item(m('fullscreen', '全屏'), 'F11', 'fullscreen'),
+        item(m('devtools', '开发者工具'), 'CommandOrControl+Shift+I', 'devtools')
+      ]
+    },
+    {
+      label: m('marks', '收藏与历史'),
+      submenu: [
+        item(m('bookmark', '收藏本页'), 'CommandOrControl+D', 'bookmark'),
+        item(m('bookmarkBar', '书签栏显示/隐藏'), 'CommandOrControl+Shift+B', 'toggle-bookmark-bar'),
+        item(m('verticalTabs', '侧边标签栏'), 'CommandOrControl+Shift+E', 'toggle-sidebar'),
+        item(m('manageBookmarks', '管理书签'), 'CommandOrControl+Shift+O', 'open-bookmarks'),
+        item(m('history', '历史记录'), 'CommandOrControl+H', 'open-history'),
+        item(m('downloads', '下载内容'), 'CommandOrControl+J', 'open-downloads'),
+        item(m('notes', '笔记'), 'CommandOrControl+Shift+M', 'open-notes'),
+        item(m('extensions', '插件'), 'CommandOrControl+Shift+X', 'open-extensions'),
+        item(m('extStore', '插件商店'), null, 'open-ext-store'),
+        item(m('music', '音乐'), 'CommandOrControl+Shift+U', 'open-music'),
+        item(m('settings', '设置'), 'CommandOrControl+,', 'open-settings')
+      ]
+    },
+    {
+      label: m('tabs', '标签'),
+      submenu: [
+        item(m('tabSearch', '搜索标签页'), 'CommandOrControl+Shift+A', 'tab-search'),
+        item(m('nextTab', '下一个标签'), 'CommandOrControl+Tab', 'next-tab'),
+        item(m('prevTab', '上一个标签'), 'CommandOrControl+Shift+Tab', 'prev-tab'),
+        ...TABS.map(tabItem)
+      ]
+    }
+  ];
+
+  return Menu.buildFromTemplate(template);
+}
+
+/* ------------------------------------------------------------------ */
+/* 页面（webview）行为                                                  */
+/* ------------------------------------------------------------------ */
+
+function normalizeShortcut(input) {
+  if (input.type !== 'keyDown') return null;
+  const key = (input.key || '').toLowerCase();
+  const ctrl = input.control || input.meta;
+  const shift = input.shift;
+  const alt = input.alt;
+
+  if (alt && !ctrl && key === 'arrowleft') return 'back';
+  if (alt && !ctrl && key === 'arrowright') return 'forward';
+  if (ctrl && alt && key === 'r') return 'reader';
+
+  if (ctrl && !alt) {
+    switch (key) {
+      case 't':
+        return shift ? 'reopen-tab' : 'new-tab';
+      case 'w':
+        return shift ? null : 'close-tab';
+      case 'l':
+      case 'k':
+        return 'focus-address';
+      case 'r':
+        return shift ? 'force-reload' : 'reload';
+      case 'd':
+        return 'bookmark';
+      case 'h':
+        return 'open-history';
+      case 'j':
+        return 'open-downloads';
+      case ',': return 'open-settings';
+      case 'f': return 'find';
+      case 'p': return shift ? 'new-private-tab' : 'print';
+      case 'o': return shift ? 'open-bookmarks' : null;
+      case 'i': return shift ? 'devtools' : null;
+      case 'b': return shift ? 'toggle-bookmark-bar' : null;
+      case 'e': return shift ? 'toggle-sidebar' : null;
+      case 'x': return shift ? 'open-extensions' : null;
+      case 'a': return shift ? 'tab-search' : null;
+      case 'tab': return shift ? 'prev-tab' : 'next-tab';
+      case '=':
+      case '+': return 'zoom-in';
+      case '-': return 'zoom-out';
+      case '0': return 'zoom-reset';
+      default:
+        if (/^[1-8]$/.test(key)) return `tab-${key}`;
+        return null;
+    }
+  }
+
+  if (key === 'f5') return shift ? 'force-reload' : 'reload';
+  if (key === 'f11') return 'fullscreen';
+  return null;
+}
+
+function setupGuest(contents) {
+  if (process.env.AURORA_SHOT) {
+    try {
+      log('guest spellcheck', contents.session.isSpellCheckerEnabled(), (contents.session.getSpellCheckerLanguages() || []).join(','));
+    } catch { /* ignore */ }
+  }
+
+  // 新窗口 / target=_blank → 交给界面新建标签
+  contents.setWindowOpenHandler(({ url, disposition }) => {
+    if (!url || url.startsWith('javascript:') || url === 'about:blank') return { action: 'deny' };
+    send('window-open', {
+      url,
+      background: disposition === 'background-tab',
+      incognito: !!privateSes && contents.session === privateSes
+    });
+    return { action: 'deny' };
+  });
+
+  // 非 http(s) 协议交给系统
+  contents.on('will-navigate', (event, url) => {
+    if (!/^(https?|about|file|data|chrome):/i.test(url)) {
+      if (/^(mailto|tel|magnet|thunder|steam|weixin|alipays?):/i.test(url)) {
+        event.preventDefault();
+        shell.openExternal(url).catch(() => {});
+      }
+    }
+  });
+
+  // 在页面内也拦快捷键，保证焦点在内容区时依然生效
+  contents.on('before-input-event', (event, input) => {
+    const command = normalizeShortcut(input);
+    if (!command) return;
+    // PDF 阅读器与内置办公编辑器自己处理查找、打印与缩放，避免被浏览器层抢走
+    const isPdf = /^aurora:\/\/(pdf|office)\//i.test(contents.getURL() || '');
+    if (isPdf && ['find', 'print', 'zoom-in', 'zoom-out', 'zoom-reset'].includes(command)) return;
+    event.preventDefault();
+    send('command', command);
+  });
+
+  // Ctrl + 滚轮 / 触控板捏合缩放：Electron 只发事件、不会自动改缩放，交给界面按站点比例处理
+  contents.on('zoom-changed', (_event, zoomDirection) => {
+    const u = contents.getURL() || '';
+    // PDF 阅读器与内置办公编辑器自带缩放，不抢
+    if (/^aurora:\/\/(pdf|office)\//i.test(u)) return;
+    send('zoom-wheel', { wcId: contents.id, direction: zoomDirection === 'out' ? -1 : 1 });
+  });
+
+  // 页面获得焦点 → 收起界面里的菜单与建议
+  contents.on('focus', () => send('popup:close'));
+
+  // 页面内视频全屏
+  contents.on('enter-html-full-screen', () => send('guest:html-fullscreen', true));
+  contents.on('leave-html-full-screen', () => send('guest:html-fullscreen', false));
+
+  contents.on('render-process-gone', (_e, details) => {
+    send('guest:crashed', { reason: details.reason });
+  });
+
+  contents.on('console-message', (_e, level, message, line, source) => {
+    const u = contents.getURL() || '';
+    const extPage = !!process.env.AURORA_SHOT && /^chrome-extension:/.test(u);
+    if (/aurora:\/\/(pdf|office)/.test(u) || /pdf/i.test(String(source || '')) || extPage) {
+      log(`guest[${level}] ${message} (${source}:${line})`);
+    }
+  });
+
+  contents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
+    if (isMainFrame) log('guest did-fail-load', code, desc, url);
+  });
+
+  contents.on('did-finish-load', () => {
+    log('guest did-finish-load', contents.getURL());
+  });
+
+  // 页面右键菜单：拦截原生菜单，由界面自绘
+  contents.on('context-menu', (event, params) => {
+    event.preventDefault?.();
+    send('context-menu', {
+      wcId: contents.id,
+      x: params.x,
+      y: params.y,
+      linkURL: params.linkURL,
+      srcURL: params.srcURL,
+      mediaType: params.mediaType,
+      selectionText: params.selectionText,
+      isEditable: params.isEditable,
+      pageURL: params.pageURL,
+      misspelledWord: params.misspelledWord || '',
+      dictionarySuggestions: Array.isArray(params.dictionarySuggestions) ? params.dictionarySuggestions.slice(0, 6) : []
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* IPC                                                                 */
+/* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* 插件商店清单                                                        */
+/* ------------------------------------------------------------------ */
+
+function readStoreCatalog() {
+  try {
+    const file = path.join(__dirname, '..', 'assets', 'extensions', 'store.json');
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(raw.items) ? raw.items : [];
+  } catch (err) {
+    log('read store catalog failed', err.message);
+    return [];
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 插件界面：弹出窗 / 设置页                                           */
+/* ------------------------------------------------------------------ */
+
+const MEASURE_JS = `(() => {
+  const b = document.body;
+  if (!b) return null;
+  const rect = b.getBoundingClientRect();
+  const de = document.documentElement;
+  const vw = window.innerWidth || de.clientWidth || 0;
+  const vh = window.innerHeight || de.clientHeight || 0;
+  const w = Math.max(Math.ceil(rect.width), Math.ceil(b.scrollWidth));
+  const h = Math.max(Math.ceil(rect.height), Math.ceil(b.scrollHeight));
+  return { w, h, vw, vh };
+})()`;
+
+/** @type {{win: BrowserWindow, id: string, zf: number, anchorRight: number, anchorTop: number, shown: boolean, hideTimer: any, host: object}|null} */
+let extPopup = null;
+let extOptionsWin = null;
+
+function closeExtPopup(reason) {
+  if (!extPopup) return;
+  const cur = extPopup;
+  extPopup = null;
+  clearTimeout(cur.hideTimer);
+  try { cur.win.destroy(); } catch { /* 已经没了 */ }
+  send('ext:popup-closed', { id: cur.id, reason: reason || 'close' });
+}
+
+/**
+ * 目标窗口尺寸：
+ *  - 内容比窗口大 → 撑到内容大小
+ *  - 内容宽度基本等于视口（差一条滚动条）→ 说明是自适应宽度，保持
+ *  - 内容明显更小 → 收窄，但允许弹窗有滚动条的内容高度
+ */
+function popupTarget(m) {
+  const vw = m.vw || 0;
+  const vh = m.vh || 0;
+  let w;
+  if (!vw) w = 388;
+  else if (m.w > vw + 2) w = m.w;
+  else if (m.w >= vw - 20) w = vw;
+  else w = m.w;
+
+  let h;
+  if (!vh) h = 420;
+  else if (m.h > vh + 2) h = m.h;
+  else if (m.h >= vh - 6) h = vh;
+  else h = m.h;
+
+  return {
+    w: Math.round(Math.max(240, Math.min(w || 388, 820))),
+    h: Math.round(Math.max(80, Math.min(h || 320, 660)))
+  };
+}
+
+/** 按内容尺寸调整弹窗，右边缘对齐工具栏图标 */
+function fitExtPopup(p, m, pass = 0) {
+  if (!p || p.isDestroyed() || !extPopup || extPopup.win !== p || !m) return;
+  const st = extPopup;
+
+  const { w, h } = popupTarget(m);
+  const [cw, ch] = p.getContentSize();
+  const resized = Math.abs(cw - w) > 2 || Math.abs(ch - h) > 2;
+  if (resized) p.setContentSize(w, h, false);
+
+  const wa = screen.getDisplayNearestPoint({ x: st.anchorRight, y: st.anchorTop }).workArea;
+  const x = Math.max(wa.x + 6, Math.min(Math.round(st.anchorRight - w), wa.x + wa.width - w - 6));
+  const y = Math.max(wa.y + 6, Math.min(Math.round(st.anchorTop), wa.y + wa.height - h - 6));
+  p.setBounds({ x, y, width: w, height: h });
+
+  // 改完尺寸内容会重排，量一两次让高度对齐（有上限，避免死循环）
+  if (pass < 4) {
+    setTimeout(async () => {
+      if (!extPopup || extPopup.win !== p || p.isDestroyed()) return;
+      let next = null;
+      try { next = await p.webContents.executeJavaScript(MEASURE_JS, true); } catch { /* ignore */ }
+      if (!next) return;
+      const t = popupTarget(next);
+      if (Math.abs(t.w - w) > 4 || Math.abs(t.h - h) > 4) fitExtPopup(p, next, pass + 1);
+    }, 140);
+  }
+
+  if (!extPopup.shown) {
+    extPopup.shown = true;
+    p.show();
+    p.focus();
+    if (process.env.AURORA_SHOT_POPUP) {
+      setTimeout(async () => {
+        try {
+          if (p.isDestroyed()) return;
+          try {
+            const probe = await p.webContents.executeJavaScript(`(async () => {
+              const out = { title: document.title, url: location.href.slice(-40) };
+              try {
+                const t = await chrome.tabs.query({ active: true, currentWindow: true });
+                out.active = (t || []).map((x) => ({ id: x.id, url: String(x.url || '').slice(0, 60) }));
+              } catch (e) { out.err = String(e && e.message || e); }
+              try { out.text = String(document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 140); } catch { /* ignore */ }
+              try { out.size = [document.body.scrollWidth, document.body.scrollHeight]; } catch { /* ignore */ }
+              return JSON.stringify(out);
+            })()`, true);
+            log('popup probe', probe);
+            try {
+              if (ses && ses.serviceWorkers) {
+                const running = await ses.serviceWorkers.getAllRunning();
+                log('sw running', Object.keys(running || {}).length, Object.values(running || {}).map((x) => x.scriptUrl).slice(0, 4).join(','));
+              }
+            } catch (err) { log('sw list failed', err.message); }
+            try {
+              if (ses && ses.serviceWorkers) {
+                const running = await ses.serviceWorkers.getAllRunning();
+                log('sw running', Object.keys(running || {}).length, Object.values(running || {}).map((x) => x.scriptUrl).slice(0, 4).join(','));
+              }
+            } catch (err) { log('sw list failed', err.message); }
+          } catch (err) {
+            log('popup probe failed', err.message);
+          }
+          let img = null;
+          for (let attempt = 0; attempt < 3 && !img; attempt += 1) {
+            try { img = await p.webContents.capturePage(); } catch (err) { log('popup capture retry', err.message); await new Promise((r) => setTimeout(r, 400)); }
+          }
+          if (img) fs.writeFileSync(process.env.AURORA_SHOT_POPUP, img.toPNG());
+          log('popup shot written', process.env.AURORA_SHOT_POPUP);
+        } catch (err) {
+          log('popup shot failed', err.message);
+        }
+      }, 2600);
+    }
+  }
+}
+
+/** 点插件图标：有 popup 就弹窗，只有设置页就开设置页 */
+function openExtPopupAt(id, payload = {}) {
+  const info = extensions.ui(id);
+  if (!info.extId) return { ok: false, reason: '插件没有加载成功' };
+
+  // 再点一次同一个 → 收起（跟浏览器一致）
+  if (extPopup && extPopup.id === id && !payload.reopen) {
+    closeExtPopup('toggle');
+    return { ok: true, type: 'closed' };
+  }
+  closeExtPopup('switch');
+
+  if (info.type === 'none') {
+    return { ok: false, reason: 'no-ui', name: info.name, hasOptions: !!info.options };
+  }
+  if (info.type === 'options') {
+    openExtOptions(id);
+    return { ok: true, type: 'options' };
+  }
+
+  const url = extensions.urlOf(id, info.popup);
+  if (!url) return { ok: false, reason: 'no-ui', name: info.name };
+
+  const hostWin = win && !win.isDestroyed() ? win : null;
+  const zf = hostWin ? hostWin.webContents.getZoomFactor() : 1;
+  const content = hostWin ? hostWin.getContentBounds() : { x: 0, y: 0, width: 1280, height: 860 };
+  const r = payload.rect || { left: content.width - 60, top: 82, width: 30, height: 30 };
+
+  const anchorRight = content.x + (r.left + r.width) * zf;
+  const anchorTop = content.y + (r.top + r.height) * zf + 8;
+
+  const dark = store.data.settings.theme === 'dark'
+    || (store.data.settings.theme === 'system' && nativeTheme.shouldUseDarkColors);
+
+  const p = new BrowserWindow({
+    width: 388,
+    height: 420,
+    x: Math.round(anchorRight - 388),
+    y: Math.round(anchorTop),
+    useContentSize: true,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    hasShadow: true,
+    roundedCorners: true,
+    parent: hostWin || undefined,
+    backgroundColor: dark ? '#232128' : '#ffffff',
+    title: info.name,
+    webPreferences: {
+      partition: PARTITION,
+      preload: path.join(__dirname, 'ext-popup.js'),
+      contextIsolation: false,
+      nodeIntegration: false,
+      sandbox: false,
+      spellcheck: false,
+      backgroundThrottling: false,
+      additionalArguments: [`--aurora-host=${Buffer.from(JSON.stringify({
+        tabs: payload.tabs || [],
+        active: payload.active || {}
+      })).toString('base64')}`]
+    }
+  });
+  p.setMenuBarVisibility(false);
+
+  extPopup = {
+    win: p,
+    id,
+    zf,
+    anchorRight,
+    anchorTop,
+    shown: false,
+    hideTimer: null,
+    host: { tabs: payload.tabs || [], active: payload.active || {} }
+  };
+  log('ext popup payload tabs', (payload.tabs || []).length, 'active wc', (payload.active || {}).wcId);
+
+  // 弹窗里的 target=_blank / 外链 → 交给宿主开标签
+  p.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (/^https?:/i.test(target)) {
+      send('window-open', { url: target, background: false });
+      closeExtPopup('open-tab');
+    } else if (target && target.startsWith('chrome-extension://')) {
+      p.loadURL(target).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+
+  p.webContents.on('will-navigate', (event, target) => {
+    if (!target || target.startsWith(url.split('/').slice(0, 3).join('/'))) return;
+    if (/^https?:/i.test(target)) {
+      event.preventDefault();
+      send('window-open', { url: target, background: false });
+      closeExtPopup('open-tab');
+    }
+  });
+
+  p.webContents.on('console-message', (_e, level, message, line, source) => {
+    if (process.env.AURORA_SHOT) log(`[ext-popup console ${level}] ${message} (${source}:${line})`);
+  });
+
+  p.webContents.on('did-fail-load', (_e, code, desc, failedUrl, isMainFrame) => {
+    if (!isMainFrame) return;
+    log('ext popup failed', code, desc, failedUrl);
+    closeExtPopup('error');
+    send('ext:popup-error', { id, message: desc || `HTTP ${code}` });
+  });
+
+  p.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape') {
+      event.preventDefault();
+      closeExtPopup('escape');
+    }
+  });
+
+  p.on('blur', () => {
+    if (!extPopup || extPopup.win !== p) return;
+    if (p.webContents.isDevToolsOpened()) return;
+    extPopup.hideTimer = setTimeout(() => {
+      if (extPopup && extPopup.win === p) closeExtPopup('blur');
+    }, 90);
+  });
+
+  p.on('focus', () => {
+    if (extPopup && extPopup.hideTimer) {
+      clearTimeout(extPopup.hideTimer);
+      extPopup.hideTimer = null;
+    }
+  });
+
+  p.on('closed', () => {
+    if (extPopup && extPopup.win === p) extPopup = null;
+  });
+
+  if (process.env.AURORA_SHOT) {
+    log('popup geometry', JSON.stringify({ rect: r, zf, content, anchorRight, anchorTop, bounds: p.getBounds() }));
+  }
+
+  p.loadURL(url).catch((err) => {
+    log('ext popup loadURL failed', err.message);
+    closeExtPopup('error');
+  });
+
+  // 兜底：没收到尺寸回报就直接量一次，避免窗口不出来
+  setTimeout(async () => {
+    if (!extPopup || extPopup.win !== p || extPopup.shown || p.isDestroyed()) return;
+    let m = null;
+    try { m = await p.webContents.executeJavaScript(MEASURE_JS, true); } catch { /* ignore */ }
+    if (m) fitExtPopup(p, m);
+    else if (!p.isDestroyed()) { p.show(); p.focus(); }
+  }, 900);
+
+  return { ok: true, type: 'popup', name: info.name };
+}
+
+/** 插件的设置页：单独一个正常窗口 */
+function openExtOptions(id) {
+  const info = extensions.ui(id);
+  const url = extensions.urlOf(id, info.options);
+  if (!url) return { ok: false, reason: 'no-options' };
+
+  if (extOptionsWin && !extOptionsWin.isDestroyed()) {
+    extOptionsWin.loadURL(url).catch(() => {});
+    if (extOptionsWin.isMinimized()) extOptionsWin.restore();
+    extOptionsWin.focus();
+    return { ok: true };
+  }
+
+  const dark = store.data.settings.theme === 'dark'
+    || (store.data.settings.theme === 'system' && nativeTheme.shouldUseDarkColors);
+
+  extOptionsWin = new BrowserWindow({
+    width: 980,
+    height: 720,
+    minWidth: 480,
+    minHeight: 380,
+    show: false,
+    title: info.name,
+    parent: win || undefined,
+    autoHideMenuBar: true,
+    backgroundColor: dark ? '#1c1b22' : '#ffffff',
+    icon: path.join(__dirname, '..', 'assets', 'icon-256.png'),
+    webPreferences: {
+      partition: PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      spellcheck: false
+    }
+  });
+
+  extOptionsWin.once('ready-to-show', () => extOptionsWin.show());
+  extOptionsWin.on('closed', () => { extOptionsWin = null; });
+  extOptionsWin.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (/^https?:/i.test(target)) {
+      send('window-open', { url: target, background: false });
+      extOptionsWin.show();
+    }
+    return { action: 'deny' };
+  });
+  extOptionsWin.loadURL(url).catch((err) => log('ext options failed', err.message));
+  return { ok: true };
+}
+
+/** 安全 DNS：按设置配置 Chromium 的 DoH 解析 */
+function applySecureDns() {
+  if (!store) return;
+  try {
+    const key = store.data.settings.secureDns || 'off';
+    const server = DNS_PROVIDERS[key];
+    if (server) app.configureHostResolver({ secureDnsMode: 'secure', secureDnsServers: [server] });
+    else app.configureHostResolver({ secureDnsMode: 'off' });
+    log('secure dns', key);
+  } catch (err) {
+    log('secure dns failed', err.message);
+  }
+}
+
+/** 开机自动启动：仅在安装版生效，自动化截图运行时不改动系统启动项 */
+function applyLoginItem() {
+  if (!store || !app.isPackaged || process.env.AURORA_SHOT) return;
+  try {
+    app.setLoginItemSettings({ openAtLogin: !!store.data.settings.launchAtLogin });
+  } catch (err) {
+    log('login item failed', err.message);
+  }
+}
+
+function publicAccount() {
+  return store.data.account ? { ...store.data.account } : null;
+}
+
+function publicSync() {
+  return { ...store.data.sync, counts: { ...store.data.sync.counts } };
+}
+
+/** 账户与同步状态变更：同时通知主界面与所有打开的设置页 */
+function broadcastAccount() {
+  const payload = { account: publicAccount(), sync: publicSync() };
+  send('account:changed', payload);
+  webContents.getAllWebContents().forEach((wc) => {
+    try {
+      if (wc.isDestroyed()) return;
+      if (wc.getType() === 'webview' && /^aurora:\/\/settings(\/|\?|#|$)/i.test(wc.getURL())) {
+        wc.send('account:changed', payload);
+      }
+    } catch { /* ignore */ }
+  });
+}
+
+function resetSyncProgress() {
+  const sy = store.data.sync;
+  sy.lastSync = 0;
+  sy.counts = { bookmarks: 0, history: 0, settings: 0, tabs: 0, total: 0 };
+}
+
+/* ------------------------------------------------------------------ */
+/* Microsoft 账户真实登录（独立窗口 + 官方登录页 + 登录 Cookie 校验）      */
+/* ------------------------------------------------------------------ */
+
+const MS_LOGIN_URL = () => process.env.AURORA_MS_LOGIN_URL || 'https://login.live.com/login.srf';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const ANY_EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+
+function cleanupMsLogin() {
+  if (msLoginPending) {
+    clearTimeout(msLoginPending.timer);
+    msLoginPending = null;
+  }
+  msLoginWin = null;
+}
+
+function startMsSignin() {
+  if (msLoginPending) {
+    try { if (msLoginWin && !msLoginWin.isDestroyed()) msLoginWin.focus(); } catch { /* ignore */ }
+    return msLoginPending.promise;
+  }
+
+  let resolveFn;
+  const promise = new Promise((resolve) => { resolveFn = resolve; });
+  const pending = {
+    promise,
+    done: false,
+    email: '',
+    bodyEmail: '',
+    name: '',
+    authedAt: 0,
+    timer: null
+  };
+  msLoginPending = pending;
+
+  const target = MS_LOGIN_URL();
+  const winMs = new BrowserWindow({
+    width: 520,
+    height: 720,
+    parent: win || undefined,
+    modal: !!win,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#ffffff',
+    title: 'Microsoft',
+    webPreferences: {
+      session: accountSes,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  });
+  msLoginWin = winMs;
+  winMs.setMenuBarVisibility(false);
+  winMs.once('ready-to-show', () => {
+    try { winMs.show(); } catch { /* ignore */ }
+  });
+
+  // 只允许微软相关域名在登录窗口内跳转，其余链接交给系统浏览器
+  winMs.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\/([a-z0-9-]+\.)*(live\.com|microsoft\.com|microsoftonline\.com|msn\.com|office\.com|sharepoint\.com)(\/|$)/i.test(url)) {
+      try { winMs.loadURL(url).catch(() => {}); } catch { /* ignore */ }
+    } else if (/^https?:\/\//i.test(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+
+  winMs.webContents.on('did-finish-load', () => {
+    if (winMs.isDestroyed()) return;
+    winMs.webContents.executeJavaScript(`JSON.stringify({
+      url: location.href,
+      title: document.title,
+      emailInput: !!document.querySelector('input[type="email"], input[name="loginfmt"], #i0116, #usernameEntry')
+    })`, true).then((info) => log('ms login page', info)).catch(() => {});
+  });
+
+  let loginRetries = 0;
+  const retryLoad = () => {
+    if (pending.done || winMs.isDestroyed() || msLoginPending !== pending) return;
+    if (loginRetries >= 4) return;
+    loginRetries += 1;
+    setTimeout(() => {
+      if (pending.done || winMs.isDestroyed()) return;
+      log('ms login retry', loginRetries);
+      winMs.loadURL(target).catch((err) => {
+        log('ms login load error', err.message);
+        retryLoad();
+      });
+    }, 600 * loginRetries);
+  };
+  winMs.webContents.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
+    if (!isMainFrame) return;
+    log('ms login load failed', code, desc, url);
+    if (code !== -3) retryLoad();
+  });
+
+  winMs.on('closed', () => {
+    if (msLoginPending === pending && !pending.done) {
+      pending.done = true;
+      clearTimeout(pending.timer);
+      msLoginPending = null;
+      msLoginWin = null;
+      resolveFn({ ok: false, canceled: true, account: publicAccount(), sync: publicSync() });
+    }
+  });
+
+  const readPage = async () => {
+    if (winMs.isDestroyed()) return null;
+    try {
+      const raw = await winMs.webContents.executeJavaScript(`(() => {
+        const pick = (sel) => { const el = document.querySelector(sel); return el && typeof el.value === 'string' ? el.value.trim() : ''; };
+        const ae = document.querySelector('[data-ms-email]');
+        const an = document.querySelector('[data-ms-name]');
+        return JSON.stringify({
+          email: pick('input[type="email"]') || pick('input[name="loginfmt"]') || pick('#i0116') || pick('#usernameEntry'),
+          attrEmail: ae ? (ae.getAttribute('data-ms-email') || '') : '',
+          name: an ? (an.getAttribute('data-ms-name') || '') : '',
+          body: document.body ? (document.body.innerText || '').slice(0, 6000) : '',
+          title: document.title || '',
+          url: location.href
+        });
+      })()`, true);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const poll = async () => {
+    if (pending.done || winMs.isDestroyed()) return;
+    try {
+      if (!winMs.webContents.isLoading()) {
+        const info = await readPage();
+        if (info) {
+          if (EMAIL_RE.test(info.email)) pending.email = info.email;
+          if (EMAIL_RE.test(info.attrEmail)) pending.email = info.attrEmail;
+          if (info.name) pending.name = String(info.name).trim().slice(0, 80);
+          if (!pending.bodyEmail) {
+            const m = String(info.body || '').match(ANY_EMAIL_RE);
+            if (m && /microsoft|live\.com|outlook|hotmail/i.test(info.url + ' ' + info.body)) pending.bodyEmail = m[0];
+          }
+        }
+      }
+
+      // 关键校验：登录成功后 Microsoft 会在账户会话里写入 MSPAuth Cookie
+      const cookies = await accountSes.cookies.get({ name: 'MSPAuth' });
+      const authed = Array.isArray(cookies) && cookies.some((c) => c && c.value);
+      if (authed) {
+        if (!pending.authedAt) pending.authedAt = Date.now();
+        const email = pending.email || pending.bodyEmail || '';
+        // 拿到邮箱，或等待账户页加载出资料后完成绑定
+        if (email || Date.now() - pending.authedAt > 6000) {
+          pending.done = true;
+          clearTimeout(pending.timer);
+          await finishMsSignin(pending, winMs, resolveFn);
+          return;
+        }
+      }
+    } catch { /* ignore */ }
+
+    if (!pending.done && msLoginPending === pending) {
+      pending.timer = setTimeout(poll, 450);
+    }
+  };
+  pending.timer = setTimeout(poll, 450);
+
+  winMs.loadURL(target).catch((err) => {
+    log('ms login load error', err.message);
+    retryLoad();
+  });
+  return promise;
+}
+
+async function finishMsSignin(pending, winMs, resolveFn) {
+  let email = pending.email || pending.bodyEmail || '';
+  let name = pending.name || '';
+  try {
+    if (!winMs.isDestroyed()) {
+      const raw = await winMs.webContents.executeJavaScript(`(() => {
+        const ae = document.querySelector('[data-ms-email]');
+        const an = document.querySelector('[data-ms-name]');
+        const el = document.querySelector('[data-testid="profile-name"], #mectrl_currentAccount_primary, [class*="displayName"]');
+        return JSON.stringify({
+          attrEmail: ae ? (ae.getAttribute('data-ms-email') || '') : '',
+          name: an ? (an.getAttribute('data-ms-name') || '') : (el ? el.textContent.trim() : ''),
+          body: document.body ? (document.body.innerText || '').slice(0, 8000) : '',
+          url: location.href
+        });
+      })()`, true);
+      const info = raw ? JSON.parse(raw) : null;
+      if (info) {
+        if (!email && EMAIL_RE.test(info.attrEmail)) email = info.attrEmail;
+        if (!email) {
+          const m = String(info.body || '').match(ANY_EMAIL_RE);
+          if (m) email = m[0];
+        }
+        if (!name && info.name) name = String(info.name).trim().slice(0, 80);
+      }
+    }
+  } catch { /* ignore */ }
+
+  if (!email) email = 'microsoft-account';
+  const prev = store.data.account;
+  store.data.account = {
+    provider: 'microsoft',
+    email: email.slice(0, 160),
+    name: (name || email.split('@')[0] || 'Microsoft').slice(0, 80),
+    boundAt: Date.now(),
+    verified: true
+  };
+  if (!prev || prev.email.toLowerCase() !== store.data.account.email.toLowerCase()) {
+    resetSyncProgress();
+    store.data.syncSnapshot = null;
+  }
+  saveStore();
+  broadcastAccount();
+  log('account signin ok', store.data.account.email);
+
+  try { if (!winMs.isDestroyed()) winMs.close(); } catch { /* ignore */ }
+  cleanupMsLogin();
+  resolveFn({ ok: true, account: publicAccount(), sync: publicSync() });
+}
+
+function registerIpc() {
+
+  // 窗口控制
+  ipcMain.on('win:minimize', () => win && win.minimize());
+  ipcMain.on('win:maximize', () => {
+    if (!win) return;
+    win.isMaximized() ? win.unmaximize() : win.maximize();
+  });
+  ipcMain.on('win:close', () => win && win.close());
+  ipcMain.on('win:fullscreen-toggle', () => {
+    if (!win) return;
+    win.setFullScreen(!win.isFullScreen());
+  });
+
+  // 数据
+  ipcMain.handle('store:load', () => ({
+    settings: store.data.settings,
+    bookmarks: store.data.bookmarks,
+    history: store.data.history.slice(0, 400),
+    downloads: store.data.downloads,
+    notes: store.data.notes,
+    calendar: store.data.calendar,
+    session: store.data.session,
+    zoomBySite: store.data.zoomBySite,
+    platform: process.platform,
+    appVersion: app.getVersion(),
+    chromeVersion: process.versions.chrome,
+    electronVersion: process.versions.electron,
+    nodeVersion: process.versions.node,
+    dataPath: store.file,
+    prefsPreload: pathToFileURL(path.join(__dirname, 'prefs-preload.js')).href
+  }));
+
+  /* 插件：列表 / 商店 / 安装 / 启停 / 卸载 / 运行动作 */
+  ipcMain.handle('ext:list', () => extensions.list());
+
+  ipcMain.handle('ext:store', () => {
+    const installed = new Map(extensions.list().map((x) => [x.id, x]));
+    return readStoreCatalog().map((item) => {
+      const hit = installed.get(item.id);
+      return {
+        ...item,
+        installed: !!hit,
+        enabled: hit ? hit.enabled : false
+      };
+    });
+  });
+
+  const afterExtChange = (payload) => {
+    send('ext:changed', payload);
+    return payload;
+  };
+
+  ipcMain.handle('ext:install', async (_e, { id } = {}) => {
+    const r = await extensions.installBuiltin(id);
+    return afterExtChange({ action: 'install', ...r });
+  });
+  ipcMain.handle('ext:install-store', async (_e, { id } = {}) => {
+    const t0 = Date.now();
+    try {
+      const r = await extensions.installFromStore(id);
+      if (process.env.AURORA_SHOT) log('install-store', id, Date.now() - t0, 'ms');
+      return afterExtChange({ action: 'install', ...r });
+    } catch (err) {
+      log('install-store failed', id, Date.now() - t0, 'ms', err.message);
+      throw err;
+    }
+  });
+  ipcMain.handle('ext:open-store', (_e, { id } = {}) => extensions.openStorePage(id));
+  ipcMain.handle('ext:install-folder', async () => {
+    const r = await extensions.pickFolder();
+    if (!r) return null;
+    return afterExtChange({ action: 'install', ...r });
+  });
+  ipcMain.handle('ext:install-file', async () => {
+    const r = await extensions.pickFile();
+    if (!r) return null;
+    return afterExtChange({ action: 'install', ...r });
+  });
+  ipcMain.handle('ext:toggle', async (_e, { id, enabled } = {}) => {
+    await extensions.setEnabled(id, enabled);
+    return afterExtChange({ action: 'toggle', id, enabled });
+  });
+  ipcMain.handle('ext:remove', (_e, { id } = {}) => {
+    extensions.remove(id);
+    return afterExtChange({ action: 'remove', id });
+  });
+  ipcMain.handle('ext:open-folder', () => extensions.openFolder());
+  ipcMain.handle('ext:run', async (_e, { id, wcId } = {}) => {
+    const wc = webContents.fromId(Number(wcId));
+    if (!wc || wc.getType() !== 'webview') throw new Error('当前标签页不能运行插件');
+    return extensions.runAction(id, wc);
+  });
+
+  /* 插件自己的界面：弹出窗 / 设置页 */
+  ipcMain.handle('ext:popup', (_e, payload = {}) => {
+    if (!payload.id) return { ok: false, reason: 'missing-id' };
+    try {
+      return openExtPopupAt(payload.id, payload);
+    } catch (err) {
+      log('ext popup error', err.message);
+      return { ok: false, reason: err.message };
+    }
+  });
+  ipcMain.handle('ext:options', (_e, { id } = {}) => openExtOptions(id));
+  ipcMain.handle('ext:newtab', () => extensions.newTabOverride());
+  ipcMain.handle('ext:close-popup', () => { closeExtPopup('api'); return true; });
+
+  // 弹窗 preload 启动时同步取宿主上下文（标签列表 / 当前页）
+  ipcMain.on('ext:popup:host', (e) => {
+    e.returnValue = extPopup ? extPopup.host : { tabs: [], active: {} };
+  });
+
+  // 弹窗 preload 启动时同步取宿主上下文（标签列表 / 当前页）
+  ipcMain.on('ext:popup:host', (e) => {
+    e.returnValue = extPopup ? extPopup.host : { tabs: [], active: {} };
+  });
+
+  // 弹窗报告内容尺寸 → 调窗口大小
+  ipcMain.on('ext:popup:size', (e, m) => {
+    if (!extPopup || e.sender !== extPopup.win.webContents) return;
+    fitExtPopup(extPopup.win, m);
+  });
+
+  ipcMain.on('ext:popup-log', (_e, msg) => log('[ext-popup]', msg));
+
+  // 插件改徽标 / 标题 → 同步到 Aurora 工具栏
+  ipcMain.on('ext:action', (e, patch) => {
+    if (!extPopup || e.sender !== extPopup.win.webContents) return;
+    send('ext:action', { id: extPopup.id, ...patch });
+  });
+
+  // 插件要开新标签 / 导航当前标签
+  ipcMain.on('ext:tab-open', (_e, { url, active } = {}) => {
+    if (!url || /^(javascript|data):/i.test(url)) return;
+    send('window-open', { url, background: active === false });
+    closeExtPopup('open-tab');
+  });
+
+  ipcMain.on('ext:tab-navigate', (_e, { wcId, url } = {}) => {
+    if (!url || /^javascript:/i.test(url)) return;
+    const wc = webContents.fromId(Number(wcId));
+    if (wc && !wc.isDestroyed()) wc.loadURL(url).catch(() => {});
+    closeExtPopup('navigate');
+  });
+
+  /* 设置变更同时通知主界面与所有打开的设置页，保证双向实时同步 */
+  function broadcastSettings() {
+    const settings = store.data.settings;
+    send('settings:changed', settings);
+    webContents.getAllWebContents().forEach((wc) => {
+      try {
+        if (wc.isDestroyed()) return;
+        if (wc.getType() === 'webview' && /^aurora:\/\/settings(\/|\?|#|$)/i.test(wc.getURL())) {
+          wc.send('settings:changed', settings);
+        }
+      } catch { /* ignore */ }
+    });
+  }
+
+  function prefsPayload() {
+    return {
+      settings: store.data.settings,
+      account: publicAccount(),
+      sync: publicSync(),
+      info: {
+        appVersion: app.getVersion(),
+        chrome: process.versions.chrome,
+        electron: process.versions.electron,
+        node: process.versions.node,
+        dataPath: store.file
+      }
+    };
+  }
+
+  // 设置页 preload 启动时同步取一次，首帧就能应用主题色，不闪白
+  ipcMain.on('prefs:initial', (e) => {
+    e.returnValue = prefsPayload();
+  });
+
+  ipcMain.handle('prefs:load', () => prefsPayload());
+
+  // 设置页发起的界面动作（打开使用指南 / 地图）
+  ipcMain.on('prefs:command', (_e, name) => {
+    if (name === 'open-guide' || name === 'open-map') send('command', name);
+    if (name === 'open-data-folder') {
+      try { shell.openPath(path.dirname(store.file)).catch(() => {}); } catch { /* ignore */ }
+    }
+  });
+
+  ipcMain.handle('settings:set', (_e, patch) => {
+    const langBefore = store.data.settings.language;
+    if (patch && typeof patch === 'object' && 'avatarImage' in patch) {
+      const av = patch.avatarImage;
+      const ok = typeof av === 'string' && av.length <= 2 * 1024 * 1024 && (av === '' || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(av));
+      if (!ok) patch = { ...patch, avatarImage: store.data.settings.avatarImage || '' };
+    }
+    store.data.settings = { ...store.data.settings, ...patch };
+    saveStore();
+    if (patch.theme) {
+      nativeTheme.themeSource = patch.theme === 'system' ? 'system' : patch.theme;
+    }
+    if (patch.language && patch.language !== langBefore) {
+      Menu.setApplicationMenu(buildMenu());
+    }
+    if (patch.secureDns !== undefined) applySecureDns();
+    if (patch.launchAtLogin !== undefined) applyLoginItem();
+    broadcastSettings();
+    return store.data.settings;
+  });
+
+  /* ---------------- 账户与同步（本地档案） ---------------- */
+
+  // 打开真正的 Microsoft 登录窗口，登录成功后由登录 Cookie 确认身份
+  ipcMain.handle('account:signin', async (_e, opts = {}) => {
+    if (opts && opts.fresh && accountSes) {
+      try { await accountSes.clearStorageData(); } catch { /* ignore */ }
+    }
+    return startMsSignin();
+  });
+
+  ipcMain.on('account:signin-cancel', () => {
+    if (msLoginWin && !msLoginWin.isDestroyed()) {
+      try { msLoginWin.close(); } catch { /* ignore */ }
+    }
+  });
+
+  ipcMain.handle('account:unbind', async () => {
+    store.data.account = null;
+    store.data.syncSnapshot = null;
+    resetSyncProgress();
+    saveStore();
+    broadcastAccount();
+    if (accountSes) {
+      try { await accountSes.clearStorageData(); } catch { /* ignore */ }
+    }
+    let left = -1;
+    try {
+      const cs = await accountSes.cookies.get({ name: 'MSPAuth' });
+      left = Array.isArray(cs) ? cs.length : 0;
+    } catch { /* ignore */ }
+    log('account unbind', 'mspauth', left);
+    return { ok: true, account: null, sync: publicSync() };
+  });
+
+  ipcMain.handle('sync:set', (_e, patch = {}) => {
+    const sy = store.data.sync;
+    ['bookmarks', 'history', 'settings', 'tabs', 'auto'].forEach((k) => {
+      if (typeof patch[k] === 'boolean') sy[k] = patch[k];
+    });
+    saveStore();
+    broadcastAccount();
+    return { ok: true, account: publicAccount(), sync: publicSync() };
+  });
+
+  ipcMain.handle('sync:now', () => {
+    const acc = store.data.account;
+    if (!acc) return { ok: false, error: 'not-bound', account: null, sync: publicSync() };
+    const sy = store.data.sync;
+    const counts = { bookmarks: 0, history: 0, settings: 0, tabs: 0, total: 0 };
+    const snapshot = { at: Date.now(), email: acc.email };
+    if (sy.bookmarks) {
+      counts.bookmarks = store.data.bookmarks.length;
+      snapshot.bookmarks = store.data.bookmarks.map((b) => ({ title: b.title, url: b.url }));
+    }
+    if (sy.history) {
+      counts.history = store.data.history.length;
+      snapshot.history = store.data.history.slice(0, 200).map((h) => ({ title: h.title, url: h.url, at: h.at || 0 }));
+    }
+    if (sy.settings) {
+      counts.settings = Object.keys(store.data.settings).length;
+      snapshot.settings = { ...store.data.settings };
+    }
+    if (sy.tabs) {
+      const tabs = (store.data.session && store.data.session.tabs) || [];
+      counts.tabs = tabs.length;
+      snapshot.tabs = tabs.map((t) => ({ url: t.url, title: t.title, pinned: !!t.pinned, muted: !!t.muted }));
+    }
+    counts.total = counts.bookmarks + counts.history + counts.settings + counts.tabs;
+    sy.counts = counts;
+    sy.lastSync = Date.now();
+    sy.rev = (Number(sy.rev) || 0) + 1;
+    store.data.syncSnapshot = snapshot;
+    saveStore();
+    broadcastAccount();
+    log('sync now', counts.total);
+    return { ok: true, account: publicAccount(), sync: publicSync() };
+  });
+
+  /* ---------------- 设置备份与重置 ---------------- */
+
+  ipcMain.handle('settings:export', async (_e, opts = {}) => {
+    let target = typeof opts.path === 'string' && opts.path ? opts.path : '';
+    if (!target) {
+      const res = await dialog.showSaveDialog(win, {
+        title: tMain('选择要导出的位置'),
+        defaultPath: path.join(app.getPath('documents'), 'aurora-settings.json'),
+        filters: [{ name: 'JSON', extensions: ['json'] }]
+      });
+      if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+      target = res.filePath;
+    }
+    try {
+      const payload = {
+        app: 'Aurora',
+        version: app.getVersion(),
+        exportedAt: new Date().toISOString(),
+        settings: store.data.settings
+      };
+      fs.writeFileSync(target, JSON.stringify(payload, null, 2), 'utf8');
+      return { ok: true, path: target, count: Object.keys(store.data.settings).length };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('settings:import', async (_e, opts = {}) => {
+    let source = typeof opts.path === 'string' && opts.path ? opts.path : '';
+    if (!source) {
+      const res = await dialog.showOpenDialog(win, {
+        title: tMain('选择要导入的设置文件'),
+        properties: ['openFile'],
+        filters: [{ name: 'JSON', extensions: ['json'] }]
+      });
+      if (res.canceled || !res.filePaths?.[0]) return { ok: false, canceled: true };
+      source = res.filePaths[0];
+    }
+    try {
+      const raw = JSON.parse(fs.readFileSync(source, 'utf8'));
+      const incoming = raw && typeof raw === 'object' && raw.settings && typeof raw.settings === 'object' ? raw.settings : raw;
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return { ok: false, error: 'invalid' };
+
+      const patch = {};
+      Object.keys(DEFAULT_SETTINGS).forEach((key) => {
+        if (Object.prototype.hasOwnProperty.call(incoming, key)) patch[key] = incoming[key];
+      });
+      // 类型与取值校验，避免坏数据写进设置
+      Object.keys(patch).forEach((key) => {
+        const dv = DEFAULT_SETTINGS[key];
+        const v = patch[key];
+        if (typeof dv === 'number') {
+          if (!Number.isFinite(Number(v))) { delete patch[key]; return; }
+          patch[key] = Number(v);
+        } else if (typeof dv === 'boolean') {
+          if (typeof v !== 'boolean') { delete patch[key]; return; }
+        } else if (typeof dv === 'string') {
+          if (typeof v !== 'string') { delete patch[key]; return; }
+        } else if (dv === null) {
+          if (v !== null && typeof v !== 'string') { delete patch[key]; return; }
+        }
+      });
+      if ('defaultZoom' in patch && !(patch.defaultZoom >= 0.5 && patch.defaultZoom <= 2.2)) delete patch.defaultZoom;
+      if ('secureDns' in patch && !['off', 'cloudflare', 'alidns', 'dnspod'].includes(patch.secureDns)) delete patch.secureDns;
+      if ('theme' in patch && !['light', 'dark', 'system'].includes(patch.theme)) delete patch.theme;
+      if ('language' in patch && !['zh-CN', 'zh-TW', 'en', 'ja', 'ko'].includes(patch.language)) delete patch.language;
+
+      const langBefore = store.data.settings.language;
+      store.data.settings = { ...store.data.settings, ...patch };
+      saveStore();
+      if (patch.theme) nativeTheme.themeSource = patch.theme === 'system' ? 'system' : patch.theme;
+      if (patch.language && patch.language !== langBefore) Menu.setApplicationMenu(buildMenu());
+      if (patch.secureDns !== undefined) applySecureDns();
+      if (patch.launchAtLogin !== undefined) applyLoginItem();
+      broadcastSettings();
+      return { ok: true, count: Object.keys(patch).length, settings: store.data.settings };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('settings:reset', () => {
+    // 恢复默认设置时保留语言与用户自己换的头像，避免“重置外观把头像也清掉”
+    const keepLang = store.data.settings.language;
+    const keepAvatar = store.data.settings.avatarImage || '';
+    store.data.settings = { ...DEFAULT_SETTINGS, language: keepLang, avatarImage: keepAvatar };
+    saveStore();
+    nativeTheme.themeSource = store.data.settings.theme === 'system' ? 'system' : store.data.settings.theme;
+    applySecureDns();
+    applyLoginItem();
+    broadcastSettings();
+    return { ok: true, settings: store.data.settings };
+  });
+
+  // 用户头像：选一张本地图片 → 居中裁成正方形 → 缩到 256×256 → 转成 PNG Data URL（设置页 CSP 只允许 img-src data:）
+  ipcMain.handle('avatar:pick', async (_e, opts = {}) => {
+    let src = typeof opts.path === 'string' && opts.path ? opts.path : '';
+    if (!src) {
+      const res = await dialog.showOpenDialog(win, {
+        title: tMain('选择头像图片'),
+        properties: ['openFile'],
+        filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'ico'] }]
+      });
+      if (res.canceled || !res.filePaths?.[0]) return { ok: false, canceled: true };
+      src = res.filePaths[0];
+    }
+    try {
+      const img = nativeImage.createFromPath(src);
+      if (!img || img.isEmpty()) return { ok: false, error: 'invalid-image' };
+      const size = img.getSize();
+      const side = Math.max(1, Math.min(size.width, size.height));
+      const square = size.width === size.height ? img : img.crop({
+        x: Math.round((size.width - side) / 2),
+        y: Math.round((size.height - side) / 2),
+        width: side,
+        height: side
+      });
+      const out = square.resize({ width: 256, height: 256, quality: 'best' });
+      const dataUrl = out.toDataURL(); // data:image/png;base64,...
+      if (!dataUrl || dataUrl.length > 2 * 1024 * 1024) return { ok: false, error: 'too-large' };
+      return { ok: true, dataUrl, width: 256, height: 256 };
+    } catch (err) {
+      log('avatar pick failed', err.message);
+      return { ok: false, error: err.message };
+    }
+  });
+
+  // 新标签页背景图：复制到用户数据目录，避免依赖用户原文件位置
+  ipcMain.handle('theme:pick-image', async () => {
+    const res = await dialog.showOpenDialog(win, {
+      title: tMain('选择背景图片'),
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }]
+    });
+    if (res.canceled || !res.filePaths?.[0]) return null;
+
+    const src = res.filePaths[0];
+    const dir = path.join(app.getPath('userData'), 'wallpapers');
+    fs.mkdirSync(dir, { recursive: true });
+    const ext = (path.extname(src) || '.jpg').toLowerCase();
+    const name = `${crypto.createHash('sha1').update(`${src}:${Date.now()}`).digest('hex').slice(0, 12)}${ext}`;
+    const dest = path.join(dir, name);
+    fs.copyFileSync(src, dest);
+
+    // 只保留最近 8 张，避免无限堆积
+    try {
+      const files = fs.readdirSync(dir)
+        .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+        .sort((a, b) => b.t - a.t);
+      files.slice(8).forEach(({ f }) => {
+        if (path.join(dir, f) !== dest) fs.unlinkSync(path.join(dir, f));
+      });
+    } catch { /* 清理失败不影响主流程 */ }
+
+    return dest;
+  });
+
+  /* ---------------- 内置地图（多图源，免 Key） ---------------- */
+
+  ipcMain.handle('map:config', () => {
+    const s = store.data.settings;
+    const theme = s.theme === 'system'
+      ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+      : (s.theme === 'dark' ? 'dark' : 'light');
+    return {
+      viewer: 'aurora://map/index.html',
+      preload: pathToFileURL(path.join(MAP_DIR, 'map-preload.js')).href,
+      provider: s.mapProvider || 'amap',
+      theme,
+      accent: s.accent || 'aurora',
+      lang: s.language || 'zh-CN',
+      center: s.mapCenter || { lat: 39.9087, lng: 116.3975 },
+      zoom: s.mapZoom || 12
+    };
+  });
+
+  ipcMain.handle('map:set-provider', (_e, id) => {
+    const allowed = ['amap', 'amap-sat', 'tencent', 'google', 'google-sat', 'bing', 'bing-sat'];
+    const next = allowed.includes(id) ? id : 'amap';
+    store.data.settings.mapProvider = next;
+    saveStore();
+    return { ok: true, provider: next };
+  });
+
+  ipcMain.handle('map:set-view', (_e, { center, zoom } = {}) => {
+    const s = store.data.settings;
+    if (center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
+      s.mapCenter = { lat: +center.lat.toFixed(6), lng: +center.lng.toFixed(6) };
+    }
+    if (Number.isFinite(zoom)) s.mapZoom = Math.min(18, Math.max(3, Math.round(zoom)));
+    saveStore();
+    return { ok: true };
+  });
+
+  ipcMain.handle('map:copy', (_e, text) => {
+    try {
+      clipboard.writeText(String(text || ''));
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  });
+
+  /** 地图检索走主进程：不受页面跨域限制，也能统一超时 */
+  async function mapFetchJson(url, timeout = 9000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const res = await net.fetch(url, {
+        signal: ctrl.signal,
+        headers: {
+          'user-agent': `AuroraBrowser/${app.getVersion()} (Electron)`,
+          accept: 'application/json'
+        }
+      });
+      if (!res.ok) return { ok: false, status: res.status };
+      return { ok: true, data: await res.json() };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'network' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  ipcMain.handle('map:search', async (_e, { q, lat, lon } = {}) => {
+    const kw = String(q || '').trim().slice(0, 120);
+    if (!kw) return { ok: false, error: 'empty' };
+    const params = new URLSearchParams({ q: kw, limit: '10' });
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      params.set('lat', lat.toFixed(4));
+      params.set('lon', lon.toFixed(4));
+    }
+    return mapFetchJson(`https://photon.komoot.io/api/?${params.toString()}`);
+  });
+
+  ipcMain.handle('map:reverse', async (_e, { lat, lon } = {}) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { ok: false, error: 'bad-point' };
+    const params = new URLSearchParams({
+      lat: lat.toFixed(6),
+      lon: lon.toFixed(6),
+      limit: '1',
+      radius: '0.2'
+    });
+    return mapFetchJson(`https://photon.komoot.io/reverse?${params.toString()}`, 7000);
+  });
+
+  /* ---------------- 天气（标签栏天气胶囊） ---------------- */
+
+  let wxCache = { key: '', at: 0, data: null };
+  const WX_TTL = 20 * 60 * 1000;
+
+  /* 可选的预报模型（全部走 Open-Meteo，无需 Key） */
+  const WX_MODELS = new Set([
+    'best_match',
+    'ecmwf_ifs025',
+    'cma_grapes_global',
+    'icon_seamless',
+    'jma_seamless',
+    'gfs_seamless'
+  ]);
+  const wxModel = (v) => (WX_MODELS.has(v) ? v : 'best_match');
+
+  const coordOk = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon)
+    && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+
+  /**
+   * 台湾/香港/澳门统一按中国行政区划称呼。
+   * 定位服务与 OSM 数据里会出现「臺灣 / Taiwan / 香港 Hong Kong / Macau」等写法，
+   * 这里一律收敛为「中国台湾省 / 中国香港 / 中国澳门」，避免出现主权表述错误。
+   */
+  const CN_REGION_RULES = [
+    {
+      re: /^(?:(?:中国|china)\s*)?(?:臺灣|台灣|台湾|taiwan)(?:省|province)?$|^(?:臺灣|台灣|台湾|taiwan)(?:省|province)?[,，]\s*(?:china|中国)$/i,
+      zh: '中国台湾省', en: 'Taiwan, China'
+    },
+    {
+      re: /^(?:(?:中国|china)\s*)?(?:香港|hong\s*kong)(?:\s*hong\s*kong)?$|^(?:香港|hong\s*kong)\s*[,，]\s*(?:china|中国)$/i,
+      zh: '中国香港', en: 'Hong Kong, China'
+    },
+    {
+      re: /^(?:(?:中国|china)\s*)?(?:澳門|澳门|macau|macao)$|^(?:澳門|澳门|macau|macao)\s*[,，]\s*(?:china|中国)$/i,
+      zh: '中国澳门', en: 'Macao, China'
+    }
+  ];
+
+  function cnLabel(v) {
+    const s = String(v || '').trim();
+    if (!s) return '';
+    const hit = CN_REGION_RULES.find((r) => r.re.test(s));
+    if (!hit) return s;
+    return String(currentLang()).startsWith('en') ? hit.en : hit.zh;
+  }
+
+  /** 城市/区域名整理：统一地区称呼、去掉重复层级，保持简短 */
+  function tidyPlace(name, region) {
+    const n = cnLabel(name);
+    const r = cnLabel(region);
+    if (!n) return r || '';
+    if (!r || r === n) return n;
+    return `${n} · ${r}`;
+  }
+
+  /** IP 定位：三家依次兜底，失败也给一个能用的默认点 */
+  async function ipLocate() {
+    const zh = String(currentLang()).startsWith('zh');
+    const probes = [
+      {
+        url: `https://ipwho.is/?lang=${zh ? 'zh' : 'en'}`,
+        read: (d) => (d && d.success !== false && coordOk(d.latitude, d.longitude))
+          ? { name: d.city || d.region, region: d.country, lat: d.latitude, lon: d.longitude }
+          : null
+      },
+      {
+        url: 'https://ipinfo.io/json',
+        read: (d) => {
+          if (!d || !d.loc) return null;
+          const [la, lo] = String(d.loc).split(',').map(Number);
+          if (!coordOk(la, lo)) return null;
+          return { name: d.city || d.region, region: d.country, lat: la, lon: lo };
+        }
+      },
+      {
+        url: 'https://api.ip.sb/geoip',
+        read: (d) => (d && coordOk(d.latitude, d.longitude))
+          ? { name: d.city || d.region, region: d.country, lat: d.latitude, lon: d.longitude }
+          : null
+      }
+    ];
+
+    for (const p of probes) {
+      const r = await mapFetchJson(p.url, 6000);
+      if (!r.ok) continue;
+      try {
+        const hit = p.read(r.data);
+        if (hit) return { ...hit, name: cnLabel(hit.name), region: cnLabel(hit.region), auto: true };
+      } catch { /* 换下一家 */ }
+    }
+    return { name: '', region: '', lat: 39.9087, lon: 116.3975, auto: true, fallback: true };
+  }
+
+  /** 用 Photon 反查一次中文地名，失败不影响主流程 */
+  async function refineName(place) {
+    if (!place.auto) return place;
+    try {
+      const params = new URLSearchParams({
+        lat: Number(place.lat).toFixed(4),
+        lon: Number(place.lon).toFixed(4),
+        limit: '1',
+        radius: '0.3'
+      });
+      const r = await mapFetchJson(`https://photon.komoot.io/reverse?${params.toString()}`, 4500);
+      const f = r.ok && r.data && Array.isArray(r.data.features) ? r.data.features[0] : null;
+      if (!f) return place;
+      const pr = f.properties || {};
+      const city = cnLabel(pr.city || pr.district || pr.county || pr.state || pr.name || '');
+      if (!city) return place;
+      const rawCountry = pr.country && pr.country !== city ? pr.country : '';
+      return { ...place, name: city, region: cnLabel(rawCountry) };
+    } catch {
+      return place;
+    }
+  }
+
+  async function readWeather(place, unit, force, model) {
+    const key = `${Number(place.lat).toFixed(3)},${Number(place.lon).toFixed(3)},${unit},${model}`;
+    const now = Date.now();
+    if (!force && wxCache.data && wxCache.key === key && now - wxCache.at < WX_TTL) {
+      return { ...wxCache.data, cached: true };
+    }
+
+    const params = new URLSearchParams({
+      latitude: String(Number(place.lat).toFixed(4)),
+      longitude: String(Number(place.lon).toFixed(4)),
+      current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,precipitation',
+      hourly: 'temperature_2m,weather_code,is_day',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+      timezone: 'auto',
+      forecast_days: '6',
+      models: model
+    });
+    if (unit === 'f') {
+      params.set('temperature_unit', 'fahrenheit');
+      params.set('wind_speed_unit', 'mph');
+    }
+
+    const r = await mapFetchJson(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, 12000);
+    if (!r.ok || !r.data) return { ok: false, error: r.error || 'network', place };
+
+    const d = r.data;
+    const cur = d.current || {};
+    const hourly = d.hourly || {};
+    const daily = d.daily || {};
+
+    // 小时预报：从当前整点往后取 12 条
+    const hTimes = Array.isArray(hourly.time) ? hourly.time : [];
+    const curHour = String(cur.time || '').slice(0, 13);
+    let start = hTimes.findIndex((x) => String(x).slice(0, 13) >= curHour);
+    if (start < 0) start = 0;
+    const hours = hTimes.slice(start, start + 12).map((time, i) => ({
+      time,
+      temp: hourly.temperature_2m ? hourly.temperature_2m[start + i] : null,
+      code: hourly.weather_code ? hourly.weather_code[start + i] : null,
+      day: hourly.is_day ? hourly.is_day[start + i] : 1
+    }));
+
+    const dTimes = Array.isArray(daily.time) ? daily.time : [];
+    const days = dTimes.slice(0, 6).map((date, i) => ({
+      date,
+      code: daily.weather_code ? daily.weather_code[i] : null,
+      max: daily.temperature_2m_max ? daily.temperature_2m_max[i] : null,
+      min: daily.temperature_2m_min ? daily.temperature_2m_min[i] : null
+    }));
+
+    const payload = {
+      ok: true,
+      unit,
+      model,
+      place: {
+        name: tidyPlace(place.name, place.region),
+        lat: place.lat,
+        lon: place.lon,
+        auto: !!place.auto
+      },
+      updatedAt: Date.now(),
+      current: {
+        temp: cur.temperature_2m,
+        feels: cur.apparent_temperature,
+        code: cur.weather_code,
+        day: cur.is_day,
+        humidity: cur.relative_humidity_2m,
+        wind: cur.wind_speed_10m,
+        precip: cur.precipitation
+      },
+      hourly: hours,
+      daily: days,
+      cached: false
+    };
+
+    wxCache = { key, at: now, data: payload };
+    return payload;
+  }
+
+  ipcMain.handle('weather:load', async (_e, { force } = {}) => {
+    const s = store.data.settings;
+    const unit = s.weatherUnit === 'f' ? 'f' : 'c';
+    const model = wxModel(s.weatherModel);
+    const manual = s.weatherPlace && coordOk(s.weatherPlace.lat, s.weatherPlace.lon) ? s.weatherPlace : null;
+
+    let place = manual
+      ? { name: manual.name || '', region: '', lat: manual.lat, lon: manual.lon, auto: false }
+      : await ipLocate();
+
+    // 旧存档里可能仍写着「臺灣 / Taiwan」，读取时顺手纠正并落盘
+    if (manual && cnLabel(manual.name) !== manual.name) {
+      manual.name = cnLabel(manual.name);
+      s.weatherPlace.name = manual.name;
+      place.name = manual.name;
+      saveStore();
+    }
+
+    if (!manual && place.fallback) {
+      return { ok: false, error: 'locate', place: { name: '', lat: place.lat, lon: place.lon } };
+    }
+
+    const res = await readWeather(place, unit, !!force, model);
+    if (!res.ok) return res;
+
+    // 中文界面下把地名补成当地写法；其他语言保留定位服务给的城市名
+    if (!manual && !wxCache.named && String(currentLang()).startsWith('zh')) {
+      const better = await refineName(place);
+      if (better.name && better.name !== place.name) {
+        res.place.name = tidyPlace(better.name, better.region);
+      }
+      wxCache.data = res;
+      wxCache.named = true;
+    } else if (!manual) {
+      wxCache.named = true;
+    }
+    return res;
+  });
+
+  ipcMain.handle('weather:place', (_e, place) => {
+    const s = store.data.settings;
+    if (!place) {
+      s.weatherPlace = null;
+    } else {
+      if (!coordOk(Number(place.lat), Number(place.lon))) return { ok: false, error: 'bad-point' };
+      s.weatherPlace = {
+        name: cnLabel(String(place.name || '').trim()).slice(0, 60),
+        lat: +Number(place.lat).toFixed(4),
+        lon: +Number(place.lon).toFixed(4)
+      };
+    }
+    saveStore();
+    wxCache = { key: '', at: 0, data: null };
+    return { ok: true, place: s.weatherPlace };
+  });
+
+  /* ---------------- PDF 阅读器 ---------------- */
+
+  ipcMain.handle('pdf:config', () => ({
+    viewer: 'aurora://pdf/index.html',
+    preload: pathToFileURL(path.join(PDF_DIR, 'pdf-preload.js')).href
+  }));
+
+  // 取回 PDF 字节流：走页面所属会话，带上 Cookie，绕开跨域限制
+  ipcMain.handle('pdf:fetch', async (event, { url } = {}) => {
+    try {
+      if (!url) return { ok: false, error: 'empty' };
+
+      if (/^file:/i.test(url)) {
+        const p = fileURLToPath(url);
+        const stat = await fs.promises.stat(p);
+        if (stat.size > MAX_PDF_BYTES) return { ok: false, error: 'too-large' };
+        const buf = await fs.promises.readFile(p);
+        return { ok: true, data: toArrayBuffer(buf), size: buf.length, name: path.basename(p) };
+      }
+
+      if (!/^https?:/i.test(url)) return { ok: false, error: 'unsupported' };
+
+      const s = event.sender.session;
+      const request = s && typeof s.fetch === 'function'
+        ? s.fetch(url, { headers: { Accept: 'application/pdf,*/*' } })
+        : net.fetch(url);
+
+      const res = await request;
+      if (!res.ok) return { ok: false, error: `http-${res.status}` };
+
+      const ab = await res.arrayBuffer();
+      if (ab.byteLength > MAX_PDF_BYTES) return { ok: false, error: 'too-large' };
+
+      const cd = res.headers.get('content-disposition') || '';
+      return {
+        ok: true,
+        data: ab,
+        size: ab.byteLength,
+        name: pdfNameFrom(url, cd),
+        contentType: res.headers.get('content-type') || ''
+      };
+    } catch (err) {
+      return { ok: false, error: err.message || 'fetch-failed' };
+    }
+  });
+
+  ipcMain.handle('pdf:save', async (event, { url, name } = {}) => {
+    try {
+      if (!url) return { ok: false };
+      if (/^file:/i.test(url)) {
+        const res = await dialog.showSaveDialog(win, {
+          defaultPath: path.join(app.getPath('downloads'), name || path.basename(fileURLToPath(url)))
+        });
+        if (res.canceled || !res.filePath) return { ok: false };
+        fs.copyFileSync(fileURLToPath(url), res.filePath);
+        return { ok: true, path: res.filePath };
+      }
+      event.sender.session.downloadURL(url);
+      return { ok: true, download: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  /* ---------------- 内置办公文档（Word / Excel / PowerPoint） ---------------- */
+
+  ipcMain.handle('office:config', () => ({
+    viewer: 'aurora://office/index.html',
+    preload: pathToFileURL(path.join(OFFICE_DIR, 'office-preload.js')).href
+  }));
+
+  function localPathFromUrl(u) {
+    let s = String(u || '');
+    if (/^file:\/\/[A-Za-z]:/i.test(s)) s = `file:///${s.slice('file://'.length)}`;
+    return fileURLToPath(s);
+  }
+
+  function officeNameFrom(url, disposition) {
+    const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition || '');
+    if (m) {
+      const raw = m[1] || m[2] || '';
+      try { return decodeURIComponent(raw); } catch { return raw; }
+    }
+    try {
+      const last = decodeURIComponent(new URL(url).pathname.split('/').filter(Boolean).pop() || '');
+      if (last) return last;
+    } catch { /* ignore */ }
+    return 'document';
+  }
+
+  function officeFilters(ext) {
+    const groups = {
+      docx: ['docx', 'doc', 'dotx', 'docm', 'dotm'],
+      xlsx: ['xlsx', 'xls', 'xlsm', 'xltx', 'csv', 'ods'],
+      pptx: ['pptx', 'ppt', 'pptm', 'ppsx', 'potx'],
+      pdf: ['pdf']
+    };
+    const out = [];
+    Object.keys(groups).forEach((k) => {
+      if (groups[k].includes(ext)) out.push({ name: ext.toUpperCase(), extensions: groups[k] });
+    });
+    out.push({ name: '所有文件', extensions: ['*'] });
+    return out;
+  }
+
+  // 取回文档字节流：本地文件直接读盘；网络地址走页面所属会话（带 Cookie）
+  ipcMain.handle('office:fetch', async (event, { src } = {}) => {
+    try {
+      if (!src) return { ok: false, error: 'empty' };
+      if (/^file:/i.test(src)) {
+        const p2 = localPathFromUrl(src);
+        const stat = await fs.promises.stat(p2);
+        if (stat.size > MAX_OFFICE_BYTES) return { ok: false, error: 'too-large' };
+        const buf = await fs.promises.readFile(p2);
+        return { ok: true, data: toArrayBuffer(buf), size: buf.length, name: path.basename(p2) };
+      }
+      if (!/^https?:/i.test(src)) return { ok: false, error: 'unsupported' };
+      const s = event.sender.session;
+      const req = s && typeof s.fetch === 'function'
+        ? s.fetch(src, { headers: { Accept: '*/*' } })
+        : net.fetch(src);
+      const res = await req;
+      if (!res.ok) return { ok: false, error: `http-${res.status}` };
+      const ab = await res.arrayBuffer();
+      if (ab.byteLength > MAX_OFFICE_BYTES) return { ok: false, error: 'too-large' };
+      const cd = res.headers.get('content-disposition') || '';
+      return {
+        ok: true,
+        data: ab,
+        size: ab.byteLength,
+        name: officeNameFrom(src, cd),
+        contentType: res.headers.get('content-type') || ''
+      };
+    } catch (err) {
+      return { ok: false, error: err.message || 'fetch-failed' };
+    }
+  });
+
+  // 保存：本地文件默认原地写回（先写临时文件再替换）；另存为或网络来源走“另存为”对话框
+  ipcMain.handle('office:save', async (event, { src, name, data, saveAs } = {}) => {
+    try {
+      if (!data) return { ok: false, error: 'empty' };
+      const buf = Buffer.isBuffer(data) ? data : Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : data);
+      if (buf.length > MAX_OFFICE_BYTES) return { ok: false, error: 'too-large' };
+      const safe = String(name || 'document').replace(/[\\/:*?"<>|]/g, '_').trim() || 'document';
+      const wantExt = path.extname(safe).toLowerCase();
+      let target = null;
+
+      if (!saveAs && /^file:/i.test(src || '')) {
+        const local = localPathFromUrl(src);
+        const curExt = path.extname(local).toLowerCase();
+        target = (!wantExt || wantExt === curExt) ? local : path.join(path.dirname(local), safe);
+        // 旧格式转换后扩展名变了，且新文件名已被别的文件占用 → 让用户选位置
+        if (target !== local && fs.existsSync(target)) target = null;
+      }
+
+      if (!target) {
+        const r = await dialog.showSaveDialog(win, {
+          defaultPath: path.join(app.getPath('downloads'), safe),
+          filters: officeFilters(wantExt.slice(1).toLowerCase())
+        });
+        if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+        target = r.filePath;
+      }
+
+      const tmp = `${target}.aurora-${process.pid}-${Date.now()}.tmp`;
+      try {
+        await fs.promises.writeFile(tmp, buf);
+        await fs.promises.rename(tmp, target);
+      } catch (err) {
+        try { await fs.promises.unlink(tmp); } catch { /* ignore */ }
+        await fs.promises.writeFile(target, buf);
+      }
+      return { ok: true, path: target, src: pathToFileURL(target).href, name: path.basename(target), size: buf.length };
+    } catch (err) {
+      return { ok: false, error: err.message || 'save-failed' };
+    }
+  });
+
+  // 用系统默认程序（WPS / Office）打开当前本地文件
+  ipcMain.handle('office:open-external', async (_e, { src } = {}) => {
+    try {
+      if (!/^file:/i.test(src || '')) return { ok: false, error: 'unsupported' };
+      const p2 = localPathFromUrl(src);
+      const err = await shell.openPath(p2);
+      return err ? { ok: false, error: String(err) } : { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'open-failed' };
+    }
+  });
+
+  ipcMain.handle('app:set-language', (_e, code) => {
+    if (code && store.data.settings.language !== code) {
+      store.data.settings.language = code;
+      saveStore();
+    }
+    Menu.setApplicationMenu(buildMenu());
+    broadcastSettings();
+    return true;
+  });
+
+  ipcMain.handle('bookmarks:add', (_e, { url, title }) => {
+    if (!url) return { ok: false };
+    const exists = store.data.bookmarks.find((b) => b.url === url);
+    if (exists) return { ok: false, reason: 'exists', bookmark: exists };
+    const bm = {
+      id: uid(),
+      url,
+      title: title || url,
+      addedAt: Date.now()
+    };
+    store.data.bookmarks.unshift(bm);
+    saveStore();
+    return { ok: true, bookmark: bm };
+  });
+
+  ipcMain.handle('bookmarks:remove', (_e, { id, url }) => {
+    const before = store.data.bookmarks.length;
+    store.data.bookmarks = store.data.bookmarks.filter((b) => (id ? b.id !== id : b.url !== url));
+    saveStore();
+    return { ok: before !== store.data.bookmarks.length };
+  });
+
+  ipcMain.handle('bookmarks:rename', (_e, { id, title }) => {
+    const bm = store.data.bookmarks.find((b) => b.id === id);
+    if (!bm) return { ok: false };
+    bm.title = title;
+    saveStore();
+    return { ok: true };
+  });
+
+  /* 拖动排序：按传入 id 顺序重排，未出现在列表里的书签保持在末尾 */
+  ipcMain.handle('bookmarks:reorder', (_e, ids) => {
+    if (!Array.isArray(ids) || !ids.length) return { ok: false };
+    const byId = new Map(store.data.bookmarks.map((b) => [b.id, b]));
+    const next = [];
+    ids.forEach((id) => {
+      const bm = byId.get(id);
+      if (bm) {
+        next.push(bm);
+        byId.delete(id);
+      }
+    });
+    byId.forEach((bm) => next.push(bm));
+    if (!next.length) return { ok: false };
+    store.data.bookmarks = next;
+    saveStore();
+    return { ok: true };
+  });
+
+  /* 会话恢复：只保存普通标签页的地址、标题、固定与静音状态 */
+  ipcMain.on('session:save', (_e, payload = {}) => {
+    const tabs = Array.isArray(payload.tabs) ? payload.tabs.slice(0, 40) : [];
+    store.data.session = {
+      tabs: tabs
+        .filter((t) => t && typeof t.url === 'string' && t.url && !/^javascript:/i.test(t.url))
+        .map((t) => ({
+          url: String(t.url).slice(0, 2048),
+          title: String(t.title || '').slice(0, 300),
+          pinned: !!t.pinned,
+          muted: !!t.muted
+        })),
+      active: Math.max(0, Number(payload.active) || 0)
+    };
+    saveStore();
+  });
+
+  /* 每站点缩放比例 */
+  ipcMain.handle('zoom:set', (_e, { host, factor } = {}) => {
+    const key = String(host || '').trim().toLowerCase();
+    const n = Number(factor);
+    if (!key || !Number.isFinite(n)) return { ok: false };
+    if (n <= 1.001 && n >= 0.999) delete store.data.zoomBySite[key];
+    else store.data.zoomBySite[key] = Math.min(2.2, Math.max(0.5, Math.round(n * 100) / 100));
+    saveStore();
+    return { ok: true, zoomBySite: store.data.zoomBySite };
+  });
+
+  /* 截图：可见区域 / 整页，保存到下载文件夹 */
+  ipcMain.handle('tab:capture', async (_e, { wcId, full } = {}) => {
+    const wc = webContents.fromId(Number(wcId));
+    if (!wc || wc.isDestroyed()) return { ok: false, error: 'no-view' };
+    const d = new Date();
+    const p2 = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+
+    let png = null;
+    let fullDone = false;
+    if (full) {
+      let attached = false;
+      try {
+        wc.debugger.attach('1.3');
+        attached = true;
+        await wc.debugger.sendCommand('Page.enable');
+        const m = await wc.debugger.sendCommand('Page.getLayoutMetrics');
+        const size = m.cssContentSize || m.contentSize || {};
+        const width = Math.max(1, Math.ceil(size.width || 0));
+        const height = Math.max(1, Math.min(15000, Math.ceil(size.height || 0)));
+        const res = await wc.debugger.sendCommand('Page.captureScreenshot', {
+          format: 'png',
+          captureBeyondViewport: true,
+          clip: { x: 0, y: 0, width, height, scale: 1 }
+        });
+        png = Buffer.from(res.data, 'base64');
+        fullDone = true;
+      } catch (err) {
+        log('capture full failed, fallback to visible:', err.message);
+        png = null;
+      } finally {
+        if (attached) { try { wc.debugger.detach(); } catch { /* ignore */ } }
+      }
+    }
+
+    if (!png) {
+      try {
+        const img = await wc.capturePage();
+        png = img.toPNG();
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    }
+
+    try {
+      const dir = process.env.AURORA_DOWNLOADS || app.getPath('downloads');
+      const file = uniquePath(path.join(dir, `aurora-${stamp}.png`));
+      fs.writeFileSync(file, png);
+      return { ok: true, path: file, name: path.basename(file), full: fullDone, bytes: png.length };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  /* 右键拼写建议：替换错词 */
+  ipcMain.on('tab:replace-misspelling', (_e, { wcId, word } = {}) => {
+    const wc = webContents.fromId(Number(wcId));
+    if (wc && !wc.isDestroyed() && word) {
+      try { wc.replaceMisspelling(String(word)); } catch { /* ignore */ }
+    }
+  });
+
+  function decodeEntities(s) {
+    return String(s || '')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_m, n) => String.fromCodePoint(Number(n)))
+      .replace(/&#x([0-9a-f]+);/gi, (_m, n) => String.fromCodePoint(parseInt(n, 16)));
+  }
+
+  function parseBookmarksHtml(html) {
+    const out = [];
+    const re = /<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = re.exec(html))) {
+      const url = decodeEntities(m[1]).trim();
+      if (!/^https?:\/\//i.test(url)) continue;
+      const title = decodeEntities(String(m[2]).replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim() || url;
+      out.push({ title, url });
+    }
+    return out;
+  }
+
+  ipcMain.handle('bookmarks:import', async (_e, opts = {}) => {
+    let srcPath = opts && typeof opts.path === 'string' ? opts.path : '';
+    if (!srcPath) {
+      const res = await dialog.showOpenDialog(win, {
+        title: tMain('选择要导入的书签文件'),
+        properties: ['openFile'],
+        filters: [{ name: 'Bookmarks', extensions: ['html', 'htm'] }]
+      });
+      if (res.canceled || !res.filePaths?.[0]) return { ok: false, canceled: true };
+      srcPath = res.filePaths[0];
+    }
+    try {
+      const html = fs.readFileSync(srcPath, 'utf8');
+      const parsed = parseBookmarksHtml(html);
+      const seen = new Set(store.data.bookmarks.map((b) => b.url));
+      const fresh = [];
+      parsed.forEach((b) => {
+        if (seen.has(b.url)) return;
+        seen.add(b.url);
+        fresh.push({ id: uid(), url: b.url, title: b.title, addedAt: Date.now() });
+      });
+      if (fresh.length) {
+        store.data.bookmarks.push(...fresh);
+        saveStore();
+      }
+      return { ok: true, added: fresh.length, total: parsed.length, bookmarks: store.data.bookmarks };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('bookmarks:export', async (_e, opts = {}) => {
+    let destPath = opts && typeof opts.path === 'string' ? opts.path : '';
+    if (!destPath) {
+      const res = await dialog.showSaveDialog(win, {
+        title: tMain('导出书签'),
+        defaultPath: path.join(app.getPath('downloads'), 'aurora-bookmarks.html'),
+        filters: [{ name: 'Bookmarks', extensions: ['html', 'htm'] }]
+      });
+      if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+      destPath = res.filePath;
+    }
+    try {
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const lines = store.data.bookmarks.map((b) => `    <DT><A HREF="${esc(b.url)}" ADD_DATE="${Math.floor((b.addedAt || Date.now()) / 1000)}">${esc(b.title || b.url)}</A>`);
+      const html = [
+        '<!DOCTYPE NETSCAPE-Bookmark-file-1>',
+        '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',
+        '<TITLE>Bookmarks</TITLE>',
+        '<H1>Bookmarks</H1>',
+        '<DL><p>',
+        '  <DT><H3>Aurora</H3>',
+        '  <DL><p>',
+        ...lines,
+        '  </DL><p>',
+        '</DL><p>',
+        ''
+      ].join('\n');
+      fs.writeFileSync(destPath, html, 'utf8');
+      return { ok: true, path: destPath, count: store.data.bookmarks.length };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('history:add', (_e, { url, title }) => {
+    if (!url || !/^https?:/i.test(url)) return { ok: false };
+    const list = store.data.history;
+    const top = list[0];
+    if (top && top.url === url) {
+      top.time = Date.now();
+      top.title = title || top.title;
+      top.count = (top.count || 1) + 1;
+    } else {
+      list.unshift({ id: uid(), url, title: title || url, time: Date.now(), count: 1 });
+    }
+    store.data.history = list.slice(0, 3000);
+    saveStore();
+    return { ok: true };
+  });
+
+  ipcMain.handle('history:list', (_e, { query = '', limit = 260 } = {}) => {
+    const q = query.trim().toLowerCase();
+    const list = store.data.history;
+    if (!q) return list.slice(0, limit);
+    return list
+      .filter((h) => h.url.toLowerCase().includes(q) || (h.title || '').toLowerCase().includes(q))
+      .slice(0, limit);
+  });
+
+  ipcMain.handle('history:remove', (_e, { id }) => {
+    store.data.history = store.data.history.filter((h) => h.id !== id);
+    saveStore();
+    return { ok: true };
+  });
+
+  ipcMain.handle('history:clear', () => {
+    store.data.history = [];
+    saveStore();
+    return { ok: true };
+  });
+
+  ipcMain.handle('downloads:list', () => store.data.downloads);
+
+  ipcMain.handle('downloads:clear', (_e, { id } = {}) => {
+    if (id) {
+      store.data.downloads = store.data.downloads.filter((d) => d.id !== id);
+    } else {
+      store.data.downloads = store.data.downloads.filter((d) => d.state === 'progressing');
+    }
+    saveStore();
+    return store.data.downloads;
+  });
+
+  ipcMain.handle('downloads:open', (_e, { path: filePath }) => {
+    if (!filePath || !fs.existsSync(filePath)) return { ok: false };
+    shell.openPath(filePath);
+    return { ok: true };
+  });
+
+  ipcMain.handle('downloads:show', (_e, { path: filePath } = {}) => {
+    shell.showItemInFolder(filePath || app.getPath('downloads'));
+    return { ok: true };
+  });
+
+  ipcMain.handle('data:clear', (_e, { history, cookies, cache }) => {
+    if (history) store.data.history = [];
+    if (cookies) ses.clearStorageData();
+    if (cache) {
+      ses.clearCache().catch(() => {});
+      // 清缓存时顺带清掉站点图标缓存
+      favCache = {};
+      clearTimeout(favSaveTimer);
+      try { fs.rmSync(favCacheFile(), { force: true }); } catch { /* ignore */ }
+    }
+    saveStore();
+    send('data:cleared', { history: !!history, cookies: !!cookies, cache: !!cache });
+    return { ok: true };
+  });
+
+  /* ---------- 笔记 ---------- */
+
+  const NOTE_MAX = 400;
+  const NOTE_BODY_MAX = 60000;
+
+  ipcMain.handle('notes:list', () => store.data.notes);
+
+  ipcMain.handle('notes:save', (_e, payload = {}) => {
+    const now = Date.now();
+    const title = String(payload.title || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 180);
+    const body = String(payload.body || '').slice(0, NOTE_BODY_MAX);
+
+    let note = payload.id ? store.data.notes.find((n) => n.id === payload.id) : null;
+    if (!note) {
+      note = { id: uid(), createdAt: now };
+      store.data.notes.unshift(note);
+    }
+    note.title = title;
+    note.body = body;
+    note.url = String(payload.url || '').slice(0, 900);
+    note.site = String(payload.site || '').slice(0, 200);
+    note.updatedAt = now;
+
+    store.data.notes = store.data.notes.slice(0, NOTE_MAX);
+    saveStore();
+    return { ...note };
+  });
+
+  ipcMain.handle('notes:remove', (_e, { id } = {}) => {
+    if (!id) return { ok: false };
+    store.data.notes = store.data.notes.filter((n) => n.id !== id);
+    saveStore();
+    return { ok: true };
+  });
+
+  /* ---------------- 日历（本地日程，无需账号） ---------------- */
+
+  const CAL_CATS = ['work', 'life', 'birthday', 'other'];
+  const calDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '');
+
+  ipcMain.handle('calendar:list', () => store.data.calendar);
+
+  ipcMain.handle('calendar:save', (_e, payload = {}) => {
+    const date = calDate(payload.date);
+    if (!date) throw new Error('invalid date');
+    const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(payload.time || '')) ? String(payload.time) : '';
+    const title = String(payload.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!title) throw new Error('empty title');
+    const cat = CAL_CATS.includes(payload.cat) ? payload.cat : 'work';
+    const list = store.data.calendar;
+    const hit = payload.id ? list.find((x) => x.id === payload.id) : null;
+    if (hit) {
+      Object.assign(hit, { date, time, title, cat });
+      saveStore();
+      return { ...hit };
+    }
+    const item = { id: uid(), date, time, title, cat, createdAt: Date.now() };
+    list.push(item);
+    if (list.length > 2000) list.splice(0, list.length - 2000);
+    saveStore();
+    return { ...item };
+  });
+
+  ipcMain.handle('calendar:remove', (_e, { id } = {}) => {
+    if (!id) return store.data.calendar;
+    store.data.calendar = store.data.calendar.filter((x) => x.id !== id);
+    saveStore();
+    return store.data.calendar;
+  });
+
+  ipcMain.handle('shell:openExternal', (_e, { url }) => {
+    if (!url) return { ok: false };
+    shell.openExternal(url).catch(() => {});
+    return { ok: true };
+  });
+
+  ipcMain.handle('shell:showDownloads', () => {
+    shell.openPath(app.getPath('downloads'));
+    return { ok: true };
+  });
+
+  /* ---------------- 站点图标（favicon）：主进程抓取，标签页 / 新标签页 / 书签 / 历史共用 ---------------- */
+
+  const FAV_OK_TTL = 7 * 24 * 3600 * 1000;   // 成功图标落盘缓存 7 天
+  const FAV_FAIL_TTL = 30 * 60 * 1000;       // 失败 30 分钟后再试
+  const FAV_MAX_ENTRIES = 300;               // 落盘最多保留的站点数
+  const FAV_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+  let favCache = null;            // host -> { icon: dataUrl|null, at, tried[] }
+  let favSaveTimer = 0;
+  const favInflight = new Map();  // host -> Promise<string|null>
+
+  const favCacheFile = () => path.join(app.getPath('userData'), 'favicons.json');
+
+  function loadFavCache() {
+    if (favCache) return favCache;
+    favCache = {};
+    try {
+      const raw = JSON.parse(fs.readFileSync(favCacheFile(), 'utf8'));
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) favCache = raw;
+    } catch { /* 还没有缓存文件 */ }
+    return favCache;
+  }
+
+  function saveFavCacheSoon() {
+    clearTimeout(favSaveTimer);
+    favSaveTimer = setTimeout(() => {
+      try {
+        const rows = Object.entries(loadFavCache()).filter(([, v]) => v && typeof v.icon === 'string' && v.icon);
+        rows.sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+        const keep = Object.fromEntries(rows.slice(0, FAV_MAX_ENTRIES));
+        favCache = keep;
+        fs.writeFileSync(favCacheFile(), JSON.stringify(keep), 'utf8');
+      } catch { /* 写缓存失败不影响使用 */ }
+    }, 1200);
+  }
+
+  /** 按文件头判断是不是可用图标（挡掉 404 页、HTML 错误页与 1×1 追踪像素）；不像图标返回空串 */
+  function favSniff(buf) {
+    if (!buf || buf.length < 70) return '';
+    if (buf[0] === 0 && buf[1] === 0 && buf[2] === 1 && buf[3] === 0 && buf.length >= 22) {
+      const n = buf.readUInt16LE(4);
+      let size = 0;
+      for (let i = 0; i < n && 6 + i * 16 + 15 < buf.length; i++) {
+        size = Math.max(size, buf[6 + i * 16] || 256, buf[7 + i * 16] || 256);
+      }
+      return size >= 16 ? 'image/x-icon' : '';
+    }
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 && buf.length >= 24) {
+      return buf.readUInt32BE(16) >= 16 && buf.readUInt32BE(20) >= 16 ? 'image/png' : '';
+    }
+    if (buf.length >= 10 && buf.toString('ascii', 0, 3) === 'GIF') {
+      return buf.readUInt16LE(6) >= 16 && buf.readUInt16LE(8) >= 16 ? 'image/gif' : '';
+    }
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff && buf.length >= 300) return 'image/jpeg';
+    if (buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+    if (buf[0] === 0x42 && buf[1] === 0x4d && buf.length >= 26) return 'image/bmp';
+    const head = buf.subarray(0, Math.min(buf.length, 600)).toString('utf8').trim().toLowerCase();
+    if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'image/svg+xml';
+    return '';
+  }
+
+  /** 限时 + 限大小的 GET；成功返回 { buf, href }，失败返回 null */
+  async function favGet(url, signal, { timeout = 6000, maxBytes = 512 * 1024, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8' } = {}) {
+    if (signal && signal.aborted) return null;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    if (signal) signal.addEventListener('abort', () => ctrl.abort(), { once: true });
+    try {
+      const res = await net.fetch(url, {
+        signal: ctrl.signal,
+        redirect: 'follow',
+        headers: { 'user-agent': FAV_UA, accept }
+      });
+      if (!res.ok) return null;
+      const size = Number(res.headers.get('content-length') || 0);
+      if (size > maxBytes) return null;
+      const reader = res.body && res.body.getReader ? res.body.getReader() : null;
+      if (!reader) return null;
+      const chunks = [];
+      let total = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(Buffer.from(value));
+        total += value.length;
+        if (total > maxBytes) {
+          try { await reader.cancel(); } catch { /* ignore */ }
+          return null;
+        }
+      }
+      return { buf: Buffer.concat(chunks), href: res.url || url };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** 探测一个候选地址：拿到合法图标就转成 data URL */
+  async function favProbe(url, signal) {
+    if (/^data:image\//i.test(url)) return url;
+    if (!/^https?:\/\//i.test(url)) return null;
+    const got = await favGet(url, signal);
+    if (!got) return null;
+    const mime = favSniff(got.buf);
+    return mime ? `data:${mime};base64,${got.buf.toString('base64')}` : null;
+  }
+
+  function favStandard(u) {
+    const o = u.origin;
+    return [
+      `${o}/favicon.ico`,
+      `${o}/apple-touch-icon.png`,
+      `${o}/favicon.png`,
+      `${o}/apple-touch-icon-precomposed.png`,
+      `${o}/favicon.svg`
+    ];
+  }
+
+  /** 从首页 HTML 里找 <link rel="...icon..."> 声明的图标地址，icon 优先、尺寸大的靠前 */
+  function favLinksFromHtml(html, base) {
+    const out = [];
+    const tags = String(html).match(/<link\b[^>]*>/gi) || [];
+    for (const tag of tags) {
+      const attrs = {};
+      const re = /([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+      let m;
+      while ((m = re.exec(tag))) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
+      const rel = (attrs.rel || '').toLowerCase();
+      if (!/(^|\s)(shortcut\s+)?icon(\s|$)|apple-touch-icon/.test(rel)) continue;
+      if (!attrs.href) continue;
+      try {
+        const abs = new URL(attrs.href, base).href;
+        if (!/^https?:\/\//i.test(abs) && !/^data:image\//i.test(abs)) continue;
+        const size = /(\d+)\s*x\s*(\d+)/.exec(attrs.sizes || '');
+        out.push({ url: abs, rank: (/apple-touch-icon/.test(rel) ? 10 : 50) + (size ? Math.min(48, Number(size[1])) : 0) });
+      } catch { /* 坏地址跳过 */ }
+    }
+    out.sort((a, b) => b.rank - a.rank);
+    return [...new Set(out.map((x) => x.url))];
+  }
+
+  /** 并发试一组候选地址，先拿到合法图标的胜出并中止其它请求；全失败返回 null */
+  function favRace(urls, tried) {
+    const list = [];
+    for (const raw of urls) {
+      const url = typeof raw === 'string' ? raw.trim() : '';
+      if (!url || tried.has(url)) continue;
+      tried.add(url);
+      list.push(url);
+    }
+    if (!list.length) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const ctrls = list.map(() => new AbortController());
+      let settled = false;
+      let left = list.length;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        ctrls.forEach((c) => { try { c.abort(); } catch { /* ignore */ } });
+        resolve(val);
+      };
+      list.forEach((url, i) => {
+        favProbe(url, ctrls[i].signal).then((data) => {
+          if (data) finish(data);
+          else if (--left === 0) finish(null);
+        }, () => { if (--left === 0) finish(null); });
+      });
+    });
+  }
+
+  /** 本机 / 内网地址不外发给第三方图标服务 */
+  function favIsPrivate(hostname) {
+    return !hostname || !hostname.includes('.')
+      || /^(localhost|.*\.local|.*\.lan|.*\.internal)$/i.test(hostname)
+      || /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(hostname)
+      || hostname === '[::1]' || hostname === '::1';
+  }
+
+  async function resolveFavicon(u, declared) {
+    const tried = new Set();
+    const declaredList = Array.isArray(declared) ? declared : [];
+
+    // 首页 HTML 在后台取，同时先把页面声明的图标和常见路径并发试起来
+    const homeP = favGet(`${u.origin}/`, null, {
+      timeout: 6000,
+      maxBytes: 160 * 1024,
+      accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+    });
+
+    const first = await favRace([...declaredList, ...favStandard(u)], tried);
+    if (first) return { icon: first, tried: [...tried] };
+
+    const home = await homeP;
+    if (home && home.buf) {
+      const second = await favRace(favLinksFromHtml(home.buf.toString('utf8'), home.href), tried);
+      if (second) return { icon: second, tried: [...tried] };
+    }
+
+    if (!favIsPrivate(u.hostname)) {
+      const host = encodeURIComponent(u.hostname);
+      const third = await favRace([
+        `https://favicon.yandex.net/favicon/v2/${host}?sizes=64`,
+        `https://icon.horse/icon/${host}`,
+        `https://www.faviconextractor.com/favicon/${host}?larger=true`
+      ], tried);
+      if (third) return { icon: third, tried: [...tried] };
+    }
+    return { icon: null, tried: [...tried] };
+  }
+
+  async function faviconFor(url, declared) {
+    let u;
+    try { u = new URL(String(url || '')); } catch { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    const host = u.host;
+    const cache = loadFavCache();
+    const now = Date.now();
+    const rec = cache[host];
+    let declaredList = Array.isArray(declared) ? declared.filter((x) => typeof x === 'string' && x) : [];
+    if (rec) {
+      if (rec.icon && now - rec.at < FAV_OK_TTL) return rec.icon;
+      if (!rec.icon && now - rec.at < FAV_FAIL_TTL) {
+        // 只补试页面新声明、之前没试过的图标地址
+        declaredList = declaredList.filter((x) => !(rec.tried || []).includes(x));
+        if (!declaredList.length) return null;
+      }
+    }
+    if (favInflight.has(host)) return favInflight.get(host);
+    const job = resolveFavicon(u, declaredList)
+      .catch(() => ({ icon: null, tried: [] }))
+      .then((r) => {
+        cache[host] = { icon: r.icon, at: Date.now(), tried: r.tried };
+        saveFavCacheSoon();
+        return r.icon;
+      })
+      .finally(() => favInflight.delete(host));
+    favInflight.set(host, job);
+    return job;
+  }
+
+  ipcMain.handle('site:icon', async (_e, { url, declared } = {}) => {
+    try {
+      return { ok: true, icon: await faviconFor(url, declared) };
+    } catch (err) {
+      return { ok: false, icon: null, error: err && err.message ? err.message : 'fail' };
+    }
+  });
+
+  ipcMain.handle('app:about', () => ({
+    appVersion: app.getVersion(),
+    chrome: process.versions.chrome,
+    electron: process.versions.electron,
+    node: process.versions.node,
+    dataPath: store.file,
+    downloadsPath: app.getPath('downloads')
+  }));
+
+  ipcMain.handle('app:zoom-window', (_e, { delta }) => {
+    if (!win) return { ok: false };
+    const current = win.webContents.getZoomFactor();
+    const next = Math.min(2.2, Math.max(0.5, Number((current + delta).toFixed(2))));
+    win.webContents.setZoomFactor(next);
+    return { ok: true, factor: next };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 启动                                                                */
+/* ------------------------------------------------------------------ */
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_e, argv) => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+      const url = argv.find((a) => /^https?:\/\//i.test(a));
+      if (url) send('window-open', { url, background: false });
+    }
+  });
+
+  app.whenReady().then(async () => {
+    app.setAppUserModelId('com.aurora.browser');
+    loadStore();
+    applySecureDns();
+    applyLoginItem();
+    setupSession();
+    registerPdfProtocol();
+    await extensions.init(ses);
+    nativeTheme.themeSource =
+      store.data.settings.theme === 'system' ? 'system' : store.data.settings.theme;
+
+    app.on('web-contents-created', (_event, contents) => {
+      if (contents.getType() === 'webview') setupGuest(contents);
+    });
+
+    Menu.setApplicationMenu(buildMenu());
+    registerIpc();
+    musicHost = require('./music-main').register({ store, saveStore, log });
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    log('window-all-closed');
+    if (process.platform !== 'darwin') app.quit();
+  });
+  app.on('before-quit', () => log('before-quit'));
+  app.on('will-quit', () => log('will-quit'));
+}

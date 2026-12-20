@@ -1,0 +1,50 @@
+appId: com.qwuu.aurora.browser
+productName: Aurora Browser
+copyright: Copyright © 2026 堇
+
+directories:
+  output: dist/installer
+  buildResources: assets
+
+# 只打包运行所需文件，避免把 .dev 下的测试配置、.cache 里的 electron 包打进 asar
+files:
+  - package.json
+  - src/**/*
+  - assets/**/*
+  - "!assets/mascot/**"
+  - "!**/*.map"
+
+win:
+  icon: assets/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  requestedExecutionLevel: asInvoker
+  legalTrademarks: Aurora
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Aurora Browser
+  uninstallDisplayName: Aurora Browser
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeaderIcon: assets/icon.ico
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  artifactName: Aurora-Browser-Setup-${version}.exe
+  # 只要简体中文界面：multiLanguageInstaller 必须为 true，
+  # 否则 electron-builder 会忽略 installerLanguages 直接回退 en_US。
+  # 只有一种语言时不会弹出语言选择框。
+  installerLanguages:
+    - zh_CN
+  multiLanguageInstaller: true
+  displayLanguageSelector: false
+  # 安装向导自定义头图（150x57）与侧边图（164x314）
+  installerHeader: assets/installer-header.bmp
+  installerSidebar: assets/installer-sidebar.bmp

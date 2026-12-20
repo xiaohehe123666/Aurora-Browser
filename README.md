@@ -1,0 +1,96 @@
+# Aurora Browser
+
+> 把浏览，还给浏览本身。
+
+**Aurora** 是一款为桌面而生的浏览器：Electron / Chromium 内核，界面纯色、安静、没有任何多余的东西，但真正每天会用的功能一个不少——标签随手拖着排、 Word / Excel / PPT / PDF 拖进来就能改、音乐就在旁边放。
+
+[![Version](https://img.shields.io/badge/version-1.37.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#下载安装)
+[![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
+
+![Aurora 新标签页](docs/screenshots/newtab.png)
+
+## 特性
+
+- **标签页拖动重排**：按住标签拖动，悬浮标签带着阴影跟手，相邻标签平滑让位；松手后以 FLIP 动画滑入新位置，顺序自动记住。横向标签栏和侧边竖排标签栏都支持，固定标签会待在固定区。
+- **真实网站图标**：自动抓取网站真实图标并缓存，标签页、历史记录、书签、快捷入口统一显示。
+- **文档拖进来就改**：Word（.docx）、Excel（.xlsx）、PPT（.pptx）、PDF 双击或拖进窗口直接以标签页打开，像内置了一套 WPS。改字、改表格、改幻灯片、做标注，改完直接保存原文件，全程不用跳出浏览器。
+- **原生音乐播放器**：本地曲库、在线搜索、滚动歌词、播放队列；支持**网易云音乐**与**QQ 音乐**，手机扫码登录，顶栏直接显示头像和昵称，两个账号互不影响，凭证只存在本机。
+- **顺手的页面缩放**：火狐式步进缩放（− / 百分比 / ＋）收进三条横杠主菜单，支持 `Ctrl + 滚轮`，50% – 220%，可按网站记住比例。
+- **DawnUI 设置中心**：发丝线分隔、纯色色块、头像可以自己换、浅色 / 深色一键切换。
+- **更多**：多引擎搜索、常用网站、历史记录、书签、扩展管理与扩展弹窗、多语言、隐私与安全、键盘快捷键、备份与重置。
+
+| 音乐播放器 | 内置文档编辑 | 设置（DawnUI） |
+| --- | --- | --- |
+| ![音乐](docs/screenshots/music.png) | ![文档](docs/screenshots/office.png) | ![设置](docs/screenshots/settings.png) |
+
+## 下载安装
+
+前往 [Releases](https://github.com/xiaohehe123666/Aurora-Browser/releases/latest) 下载：
+
+| 平台 | 文件 | 说明 |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.37.0.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
+| Android | `Aurora-Browser-1.13.0-android.apk` | Android 版安装包（独立版本号） |
+
+官网：<https://aurorab.cc.cd>
+
+## 快速开始
+
+需要 Node.js 18+ 与 npm。
+
+```bash
+git clone https://github.com/xiaohehe123666/Aurora-Browser.git
+cd Aurora-Browser
+npm install
+npm start            # 开发模式运行
+npm run build        # 生成免安装版：dist/Aurora Browser-win32-x64/Aurora Browser.exe
+npx electron-builder --win nsis   # 生成安装包：dist/installer/Aurora-Browser-Setup-<version>.exe
+```
+
+## 项目结构
+
+```
+src/
+  main.js            主进程：窗口、标签页、协议、IPC
+  preload.js         网页预加载脚本
+  prefs-preload.js   设置页预加载脚本
+  music-main.js      音乐模块主进程（本地曲库 / 网易云 / QQ 音乐）
+  extensions.js      扩展管理
+  ext-popup.js       扩展弹窗
+  locales.js         多语言文案
+  renderer/          界面层（原生 HTML / CSS / JS，无框架）
+    index.html  app.js  styles.css
+    music/             音乐播放页
+    office/            内置 Word / Excel / PPT 渲染与编辑
+    pdf/               内置 PDF 阅读与标注
+    settings/          DawnUI 设置中心
+    guide/             新手指南
+    map/               地图页
+assets/              应用图标、文件类型图标、DawnUI 资源等
+tools/               构建与界面自测脚本
+electron-builder.yml NSIS 安装包配置
+docs/screenshots/    界面截图
+```
+
+## 技术栈
+
+- [Electron](https://www.electronjs.org/) 45（Chromium）· 原生 JavaScript / HTML / CSS，不使用前端框架与构建工具
+- 文档编辑：内置 office / pdf 渲染器（纯前端）
+- 打包：[electron-builder](https://www.electron.build/)（NSIS）与 @electron/packager
+
+## 更新日志
+
+| 版本 | 内容 |
+| --- | --- |
+| **1.37.0** | 音乐登录支持 QQ 音乐扫码，网易云与 QQ 音乐双账号各自显示头像与昵称 |
+| 1.36.0 | 标签页拖动重排：跟手悬浮 + 相邻让位 + FLIP 落位动画，横向 / 侧边竖排均支持 |
+| 1.35.0 | 页面缩放收进三条横杠：火狐式步进缩放、Ctrl + 滚轮、按站点记忆 |
+| 1.34.0 | 原生音乐播放器：本地曲库、歌词、播放队列，网易云与 QQ 音乐在线搜索播放 |
+| 1.33.0 | 音乐播放器重构为 Aurora 原生风格，纯色界面，浅色 / 深色适配 |
+| 1.30.0 | DawnUI 设置中心、自定义头像、Word / Excel / PPT / PDF 内置编辑与极简风文件图标 |
+
+## 许可证
+
+本项目基于 [MIT License](LICENSE) 开源，Copyright © 2026 堇。

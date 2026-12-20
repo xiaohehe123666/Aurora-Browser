@@ -1,0 +1,1 @@
+function r(t,e){return/^[A-Za-z_\\][A-Za-z0-9_.\\]*$/.test(t)&&!/^[A-Za-z]{1,3}\d+$/.test(t)&&!/^[RrCc]$/.test(t)&&!/^[Rr]\d*[Cc]\d*$/.test(t)&&t.length<=255?t:`Table_${t.replace(/[^A-Za-z0-9_.]/g,"_")||e}`}export{r as a};
