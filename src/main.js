@@ -7,7 +7,7 @@
 
 const {
   app, BrowserWindow, ipcMain, session, shell, Menu, dialog, nativeTheme, screen,
-  protocol, net, webContents, clipboard, nativeImage
+  protocol, net, webContents, clipboard, ClipboardItem, nativeImage, safeStorage
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -140,6 +140,8 @@ const DEFAULT_SETTINGS = {
   defaultZoom: 1,           // 页面默认缩放（未单独设置站点比例时使用）
   doNotTrack: false,        // 发送 DNT: 1
   secureDns: 'off',         // 安全 DNS：off | cloudflare | alidns | dnspod
+  savePasswords: true,      // 自动填充并提示保存密码（本机加密保存）
+  translateTarget: 'zh-CN', // 网页翻译目标语言
   legalAcceptedAt: 0        // 「协议与规范」确认时间（0 = 未确认）
 };
 
@@ -204,6 +206,8 @@ function loadStore() {
       calendar: [],
       session: { tabs: [], active: 0 },
       zoomBySite: {},
+      passwords: [],
+      passwordNever: [],
       account: null,
       sync: { bookmarks: true, history: true, settings: true, tabs: true, auto: true, lastSync: 0, counts: { bookmarks: 0, history: 0, settings: 0, tabs: 0, total: 0 }, rev: 0 }
     };
@@ -221,6 +225,12 @@ function loadStore() {
   data.zoomBySite = data.zoomBySite && typeof data.zoomBySite === 'object' && !Array.isArray(data.zoomBySite)
     ? data.zoomBySite
     : {};
+  data.passwords = Array.isArray(data.passwords)
+    ? data.passwords.filter((p) => p && typeof p === 'object' && typeof p.origin === 'string' && typeof p.secret === 'string').slice(0, 3000)
+    : [];
+  data.passwordNever = Array.isArray(data.passwordNever)
+    ? [...new Set(data.passwordNever.filter((h) => typeof h === 'string' && h).map((h) => h.toLowerCase()))].slice(0, 3000)
+    : [];
 
   // 设置项取值校验
   {
@@ -766,6 +776,9 @@ function buildMenu() {
         item(m('reader', '阅读模式'), 'CommandOrControl+Alt+R', 'reader'),
         item(m('shotVisible', '截取可见区域'), null, 'screenshot'),
         item(m('shotFull', '截取整页'), null, 'screenshot-full'),
+        item(m('shotRegion', '截取区域…'), 'CommandOrControl+Alt+S', 'screenshot-region'),
+        item(m('translate', '翻译网页'), 'CommandOrControl+Alt+T', 'translate'),
+        item(m('checkUpdate', '检查更新'), null, 'check-update'),
         item(m('fullscreen', '全屏'), 'F11', 'fullscreen'),
         item(m('devtools', '开发者工具'), 'CommandOrControl+Shift+I', 'devtools')
       ]
@@ -814,6 +827,8 @@ function normalizeShortcut(input) {
   if (alt && !ctrl && key === 'arrowleft') return 'back';
   if (alt && !ctrl && key === 'arrowright') return 'forward';
   if (ctrl && alt && key === 'r') return 'reader';
+  if (ctrl && alt && key === 't') return 'translate';
+  if (ctrl && alt && key === 's') return 'screenshot-region';
 
   if (ctrl && !alt) {
     switch (key) {
@@ -916,6 +931,14 @@ function setupGuest(contents) {
   });
 
   contents.on('console-message', (_e, level, message, line, source) => {
+    /* 页面注入脚本 → 宿主界面的轻量桥：页面脚本用 console.log('__AURORA_BRIDGE__' + JSON) 发消息 */
+    if (typeof message === 'string' && message.startsWith('__AURORA_BRIDGE__')) {
+      try {
+        const m = JSON.parse(message.slice('__AURORA_BRIDGE__'.length));
+        if (m && typeof m === 'object' && typeof m.ch === 'string') send('guest:msg', { wcId: contents.id, ...m });
+      } catch { /* ignore malformed */ }
+      return;
+    }
     const u = contents.getURL() || '';
     const extPage = !!process.env.AURORA_SHOT && /^chrome-extension:/.test(u);
     if (/aurora:\/\/(pdf|office)/.test(u) || /pdf/i.test(String(source || '')) || extPage) {
@@ -1584,6 +1607,211 @@ async function finishMsSignin(pending, winMs, resolveFn) {
   try { if (!winMs.isDestroyed()) winMs.close(); } catch { /* ignore */ }
   cleanupMsLogin();
   resolveFn({ ok: true, account: publicAccount(), sync: publicSync() });
+}
+
+/* ------------------------------------------------------------------ */
+/* 密码库 / 网页翻译 / 自动更新（主进程）                               */
+/* ------------------------------------------------------------------ */
+
+/** 主机名标准化：去掉协议、路径、端口与首尾空白 */
+function normHost(origin) {
+  return String(origin || '').trim().toLowerCase()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+    .split(/[/?#]/)[0]
+    .replace(/:\d+$/, '')
+    .replace(/\.$/, '')
+    .slice(0, 180);
+}
+
+/** 同一站点或子域名视为匹配（www.example.com ↔ example.com） */
+function hostMatches(a, b) {
+  if (!a || !b) return false;
+  return a === b || a.endsWith('.' + b) || b.endsWith('.' + a);
+}
+
+function encryptSecret(password) {
+  const plain = String(password || '');
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      return { enc: 'safe', secret: safeStorage.encryptString(plain).toString('base64') };
+    }
+  } catch { /* fall through */ }
+  return { enc: 'plain', secret: Buffer.from(plain, 'utf8').toString('base64') };
+}
+
+function decryptSecret(item) {
+  try {
+    if (!item || typeof item.secret !== 'string') return '';
+    if (item.enc === 'safe') return safeStorage.decryptString(Buffer.from(item.secret, 'base64'));
+    return Buffer.from(item.secret, 'base64').toString('utf8');
+  } catch {
+    return '';
+  }
+}
+
+function passwordMeta(p) {
+  return { id: p.id, origin: p.origin, username: p.username || '', createdAt: p.createdAt || 0, updatedAt: p.updatedAt || 0 };
+}
+
+/* ---- 网页翻译：Google 免费接口优先，MyMemory 兜底，带内存缓存 ---- */
+const translateCache = new Map();
+const TRANSLATE_GOOGLE = 'https://clients5.google.com/translate_a/t?client=dict-chrome-ex';
+const TRANSLATE_MYMEMORY = 'https://api.mymemory.translated.net/get';
+
+async function fetchTimed(url, opts = {}, timeoutMs = 10000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await net.fetch(url, { ...opts, signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function guessLang(texts) {
+  const sample = texts.join(' ').slice(0, 800);
+  const cjk = (sample.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+  const latin = (sample.match(/[A-Za-z]/g) || []).length;
+  if (cjk > 0 && cjk * 2 >= latin) return 'zh-CN';
+  return 'en';
+}
+
+async function googleTranslate(texts, target) {
+  const url = `${TRANSLATE_GOOGLE}&sl=auto&tl=${encodeURIComponent(target)}${texts.map((x) => '&q=' + encodeURIComponent(x)).join('')}`;
+  const data = await fetchTimed(url, {}, 9000);
+  let rows = data;
+  if (!Array.isArray(rows)) throw new Error('bad-shape');
+  if (rows.length && !Array.isArray(rows[0])) rows = [rows];
+  const out = rows.map((r) => {
+    if (Array.isArray(r)) return { text: String(r[0] == null ? '' : r[0]), lang: String(r[1] || '') };
+    if (r && typeof r === 'object') return { text: String(r.trans || r.text || ''), lang: String(r.src || '') };
+    return { text: String(r == null ? '' : r), lang: '' };
+  });
+  if (out.length !== texts.length) throw new Error('count-mismatch');
+  return out;
+}
+
+async function myMemoryTranslate(text, source, target) {
+  const langpair = `${encodeURIComponent(source || 'en')}|${encodeURIComponent(target)}`;
+  const data = await fetchTimed(`${TRANSLATE_MYMEMORY}?q=${encodeURIComponent(text.slice(0, 480))}&langpair=${langpair}`, {}, 8000);
+  const t = data && data.responseData && data.responseData.translatedText;
+  if (typeof t !== 'string' || !t) throw new Error('empty');
+  return t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}
+
+async function translateTexts(texts, target, sourceHint) {
+  const clean = (Array.isArray(texts) ? texts : []).slice(0, 400).map((x) => String(x == null ? '' : x).slice(0, 2000));
+  const src = sourceHint || guessLang(clean);
+  const results = new Array(clean.length).fill(null);
+  const pending = [];
+  clean.forEach((text, i) => {
+    const key = `${target}|${text}`;
+    if (translateCache.has(key)) results[i] = translateCache.get(key);
+    else pending.push({ text, i });
+  });
+
+  let provider = '';
+  const need = pending.filter((p) => p.text.trim());
+  /* 按文本条数与总字符数分批，避免 URL 过长 */
+  const batches = [];
+  let cur = [];
+  let curLen = 0;
+  need.forEach((p) => {
+    const len = encodeURIComponent(p.text).length + 3;
+    if (cur.length && (cur.length >= 20 || curLen + len > 5200)) {
+      batches.push(cur);
+      cur = [];
+      curLen = 0;
+    }
+    cur.push(p);
+    curLen += len;
+  });
+  if (cur.length) batches.push(cur);
+
+  let googleOk = true;
+  for (const batch of batches) {
+    let rows = null;
+    if (googleOk) {
+      try {
+        rows = await googleTranslate(batch.map((p) => p.text), target);
+        provider = provider || 'google';
+      } catch {
+        googleOk = false;
+        rows = null;
+      }
+    }
+    if (rows) {
+      batch.forEach((p, k) => {
+        const t = rows[k] ? rows[k].text : '';
+        if (t) {
+          results[p.i] = t;
+          translateCache.set(`${target}|${p.text}`, t);
+        }
+      });
+      continue;
+    }
+    /* 兜底：MyMemory 逐条翻译 */
+    for (const p of batch) {
+      try {
+        const t = await myMemoryTranslate(p.text, src, target);
+        results[p.i] = t;
+        provider = provider || 'mymemory';
+        translateCache.set(`${target}|${p.text}`, t);
+      } catch {
+        results[p.i] = null;
+      }
+    }
+  }
+
+  if (translateCache.size > 4000) {
+    for (const k of [...translateCache.keys()].slice(0, 1500)) translateCache.delete(k);
+  }
+  const translated = results.filter((x) => typeof x === 'string').length;
+  if (need.length && !translated) return { ok: false, error: 'translate-failed', detected: src };
+  return {
+    ok: true,
+    texts: results.map((x, i) => (typeof x === 'string' ? x : clean[i])),
+    provider: provider || 'cache',
+    detected: src
+  };
+}
+
+/* ---- 自动更新：查询 GitHub Release → 下载安装包 → 静默安装 ---- */
+const UPDATE_REPO = 'xiaohehe123666/Aurora-Browser';
+const UPDATE_API = process.env.AURORA_UPDATE_API || `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
+let updateInfo = null;
+let updateJob = null;
+let pendingUpdate = null;
+
+function parseVersion(v) {
+  return String(v || '').replace(/^v/i, '').split(/[^0-9]+/).filter(Boolean).slice(0, 4).map((n) => Number(n) || 0);
+}
+function compareVersion(a, b) {
+  const x = parseVersion(a);
+  const y = parseVersion(b);
+  const len = Math.max(x.length, y.length);
+  for (let i = 0; i < len; i++) {
+    const d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+function updateUrlAllowed(u) {
+  try {
+    const x = new URL(u);
+    if (!/^https?:$/.test(x.protocol)) return false;
+    if (process.env.AURORA_UPDATE_API) return true; // 测试环境允许本地模拟更新源
+    return x.protocol === 'https:' && /(^|\.)(github\.com|githubusercontent\.com)$/i.test(x.hostname);
+  } catch {
+    return false;
+  }
+}
+function pickUpdateAsset(assets) {
+  const list = Array.isArray(assets) ? assets : [];
+  const exe = list.filter((a) => a && typeof a.browser_download_url === 'string' && /\.exe$/i.test(a.name || ''));
+  return exe.find((a) => /setup/i.test(a.name)) || exe.find((a) => /installer/i.test(a.name)) || exe[0] || null;
 }
 
 function registerIpc() {
@@ -2651,8 +2879,8 @@ function registerIpc() {
     return { ok: true, zoomBySite: store.data.zoomBySite };
   });
 
-  /* 截图：可见区域 / 整页，保存到下载文件夹 */
-  ipcMain.handle('tab:capture', async (_e, { wcId, full } = {}) => {
+  /* 截图：可见区域 / 整页 / 框选区域，保存到下载文件夹并复制到剪贴板 */
+  ipcMain.handle('tab:capture', async (_e, { wcId, full, rect, copy } = {}) => {
     const wc = webContents.fromId(Number(wcId));
     if (!wc || wc.isDestroyed()) return { ok: false, error: 'no-view' };
     const d = new Date();
@@ -2661,29 +2889,43 @@ function registerIpc() {
 
     let png = null;
     let fullDone = false;
-    if (full) {
+    let rectDone = false;
+    const wantsRect = !!(rect && typeof rect === 'object');
+    if (full || wantsRect) {
       let attached = false;
       try {
         wc.debugger.attach('1.3');
         attached = true;
         await wc.debugger.sendCommand('Page.enable');
-        const m = await wc.debugger.sendCommand('Page.getLayoutMetrics');
-        const size = m.cssContentSize || m.contentSize || {};
-        const width = Math.max(1, Math.ceil(size.width || 0));
-        const height = Math.max(1, Math.min(15000, Math.ceil(size.height || 0)));
+        let clip = null;
+        if (wantsRect) {
+          const x = Math.max(0, Number(rect.x) || 0);
+          const y = Math.max(0, Number(rect.y) || 0);
+          const width = Math.max(1, Number(rect.width) || 1);
+          const height = Math.max(1, Number(rect.height) || 1);
+          clip = { x, y, width, height, scale: 1 };
+        } else {
+          const m = await wc.debugger.sendCommand('Page.getLayoutMetrics');
+          const size = m.cssContentSize || m.contentSize || {};
+          const width = Math.max(1, Math.ceil(size.width || 0));
+          const height = Math.max(1, Math.min(15000, Math.ceil(size.height || 0)));
+          clip = { x: 0, y: 0, width, height, scale: 1 };
+        }
         const res = await wc.debugger.sendCommand('Page.captureScreenshot', {
           format: 'png',
           captureBeyondViewport: true,
-          clip: { x: 0, y: 0, width, height, scale: 1 }
+          clip
         });
         png = Buffer.from(res.data, 'base64');
-        fullDone = true;
+        if (wantsRect) rectDone = true;
+        else fullDone = true;
       } catch (err) {
-        log('capture full failed, fallback to visible:', err.message);
+        log('capture clipped failed:', err.message);
         png = null;
       } finally {
         if (attached) { try { wc.debugger.detach(); } catch { /* ignore */ } }
       }
+      if (!png && wantsRect) return { ok: false, error: 'capture-failed' };
     }
 
     if (!png) {
@@ -2695,15 +2937,232 @@ function registerIpc() {
       }
     }
 
+    let copied = false;
+    if (copy !== false) {
+      try {
+        // Electron 45+：clipboard 改为异步 W3C 风格 API，图片以 Blob 形式写入
+        const blob = new Blob([png], { type: 'image/png' });
+        await clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        copied = true;
+      } catch (err) {
+        log('clipboard write failed:', err.message);
+      }
+    }
+
     try {
       const dir = process.env.AURORA_DOWNLOADS || app.getPath('downloads');
+      fs.mkdirSync(dir, { recursive: true });
       const file = uniquePath(path.join(dir, `aurora-${stamp}.png`));
       fs.writeFileSync(file, png);
-      return { ok: true, path: file, name: path.basename(file), full: fullDone, bytes: png.length };
+      return { ok: true, path: file, name: path.basename(file), full: fullDone, rect: rectDone, copied, bytes: png.length };
     } catch (err) {
       return { ok: false, error: err.message };
     }
   });
+
+  /* ---- 密码库 ---- */
+  ipcMain.handle('passwords:list', () => ({
+    items: (store.data.passwords || []).map(passwordMeta).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+    never: store.data.passwordNever || [],
+    secure: (() => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } })()
+  }));
+
+  ipcMain.handle('passwords:save', (_e, { origin, username, password } = {}) => {
+    const host = normHost(origin);
+    const pw = String(password || '');
+    const user = String(username || '').trim().slice(0, 200);
+    if (!host || !pw || pw.length > 300) return { ok: false, error: 'invalid' };
+    const now = Date.now();
+    const list = store.data.passwords;
+    const hit = list.find((p) => p.origin === host && (p.username || '') === user);
+    const enc = encryptSecret(pw);
+    if (hit) {
+      hit.secret = enc.secret;
+      hit.enc = enc.enc;
+      hit.updatedAt = now;
+      saveStore();
+      return { ok: true, id: hit.id, updated: true };
+    }
+    const item = { id: uid(), origin: host, username: user, secret: enc.secret, enc: enc.enc, createdAt: now, updatedAt: now };
+    list.push(item);
+    if (list.length > 3000) list.splice(0, list.length - 3000);
+    saveStore();
+    return { ok: true, id: item.id, updated: false };
+  });
+
+  ipcMain.handle('passwords:get', (_e, { id } = {}) => {
+    const hit = store.data.passwords.find((p) => p.id === id);
+    return hit ? { ok: true, password: decryptSecret(hit), username: hit.username || '', origin: hit.origin } : { ok: false };
+  });
+
+  ipcMain.handle('passwords:delete', (_e, { id } = {}) => {
+    const list = store.data.passwords;
+    const idx = list.findIndex((p) => p.id === id);
+    if (idx < 0) return { ok: false };
+    list.splice(idx, 1);
+    saveStore();
+    return { ok: true };
+  });
+
+  ipcMain.handle('passwords:clear', () => {
+    store.data.passwords = [];
+    saveStore();
+    return { ok: true };
+  });
+
+  ipcMain.handle('passwords:never', (_e, { origin, add } = {}) => {
+    const host = normHost(origin);
+    if (!host) return { ok: false };
+    const set = new Set(store.data.passwordNever || []);
+    if (add) set.add(host);
+    else set.delete(host);
+    store.data.passwordNever = [...set].slice(0, 3000);
+    saveStore();
+    return { ok: true, never: store.data.passwordNever };
+  });
+
+  ipcMain.handle('passwords:reset-never', () => {
+    store.data.passwordNever = [];
+    saveStore();
+    return { ok: true };
+  });
+
+  /* 给当前站点匹配可自动填充的账号（按最近更新倒序） */
+  ipcMain.handle('passwords:match', (_e, { origin } = {}) => {
+    const host = normHost(origin);
+    if (!host) return [];
+    return store.data.passwords
+      .filter((p) => hostMatches(host, p.origin))
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .map((p) => ({ id: p.id, origin: p.origin, username: p.username || '', password: decryptSecret(p), updatedAt: p.updatedAt || 0 }))
+      .filter((p) => p.password);
+  });
+
+  /* ---- 网页翻译 ---- */
+  ipcMain.handle('translate:texts', async (_e, { texts, target, source } = {}) => {
+    try {
+      return await translateTexts(texts, String(target || 'zh-CN'), String(source || ''));
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
+
+  /* ---- 自动更新 ---- */
+  ipcMain.handle('update:check', async () => {
+    const current = app.getVersion();
+    try {
+      const data = await fetchTimed(UPDATE_API, {
+        headers: { 'User-Agent': 'Aurora-Browser', Accept: 'application/vnd.github+json' }
+      }, 12000);
+      if (!data || typeof data !== 'object') return { ok: false, error: 'bad-release' };
+      const latest = String(data.tag_name || data.name || '').replace(/^v/i, '').trim();
+      if (!/^\d+(\.\d+)*/.test(latest)) return { ok: false, error: 'bad-version' };
+      const asset = pickUpdateAsset(data.assets);
+      const info = {
+        ok: true,
+        current,
+        latest,
+        hasUpdate: compareVersion(latest, current) > 0,
+        notes: String(data.body || '').slice(0, 4000),
+        page: typeof data.html_url === 'string' ? data.html_url : `https://github.com/${UPDATE_REPO}/releases`,
+        publishedAt: data.published_at || '',
+        asset: asset ? { name: asset.name, size: Number(asset.size) || 0, url: asset.browser_download_url } : null
+      };
+      updateInfo = info;
+      if (process.env.AURORA_SHOT) log('update check', current, '->', latest, 'asset', asset ? asset.name : 'none');
+      return info;
+    } catch (err) {
+      return { ok: false, error: 'network', detail: String((err && err.message) || err) };
+    }
+  });
+
+  ipcMain.handle('update:download', async (_e, { url, name, size } = {}) => {
+    if (!updateInfo || !updateInfo.asset || url !== updateInfo.asset.url) return { ok: false, error: 'stale' };
+    if (!updateUrlAllowed(url)) return { ok: false, error: 'blocked' };
+    if (updateJob) { try { updateJob.ctrl.abort(); } catch { /* ignore */ } }
+    const safeName = String(name || updateInfo.asset.name || 'Aurora-Update.exe').replace(/[\\/:*?"<>|]/g, '_').slice(0, 120);
+    const dir = path.join(app.getPath('temp'), 'aurora-update');
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const dest = path.join(dir, /\.exe$/i.test(safeName) ? safeName : safeName + '.exe');
+      const tmp = dest + '.part';
+      try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+      const ctrl = new AbortController();
+      updateJob = { ctrl, received: 0, dest };
+      const res = await net.fetch(url, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': 'Aurora-Browser' },
+        redirect: 'follow'
+      });
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const total = Number(res.headers.get('content-length')) || Number(size) || Number(updateInfo.asset.size) || 0;
+      const fd = fs.openSync(tmp, 'w');
+      let received = 0;
+      let last = 0;
+      try {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          fs.writeSync(fd, Buffer.from(value));
+          received += value.length;
+          updateJob.received = received;
+          const now = Date.now();
+          if (now - last > 90) {
+            last = now;
+            send('update:progress', { received, total, percent: total ? Math.min(99, Math.round((received / total) * 100)) : 0 });
+          }
+        }
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.renameSync(tmp, dest);
+      pendingUpdate = { path: dest, name: path.basename(dest) };
+      send('update:progress', { received, total: total || received, percent: 100, done: true });
+      if (process.env.AURORA_SHOT) log('update downloaded', dest, received);
+      return { ok: true, path: dest, name: path.basename(dest), bytes: received };
+    } catch (err) {
+      const cancelled = !!(err && (err.name === 'AbortError' || /abort/i.test(String(err.message || ''))));
+      return { ok: false, error: cancelled ? 'cancelled' : String((err && err.message) || err) };
+    } finally {
+      updateJob = null;
+    }
+  });
+
+  ipcMain.handle('update:cancel', () => {
+    if (updateJob) {
+      try { updateJob.ctrl.abort(); } catch { /* ignore */ }
+      return { ok: true };
+    }
+    return { ok: false };
+  });
+
+  ipcMain.handle('update:install', async () => {
+    if (!pendingUpdate || !pendingUpdate.path || !fs.existsSync(pendingUpdate.path)) return { ok: false, error: 'not-downloaded' };
+    if (!/\.exe$/i.test(pendingUpdate.path)) return { ok: false, error: 'bad-file' };
+    if (process.env.AURORA_UPDATE_NO_INSTALL) return { ok: true, simulated: true };
+    if (!app.isPackaged) return { ok: false, error: 'dev-mode' };
+    try {
+      const { spawn } = require('node:child_process');
+      const child = spawn(pendingUpdate.path, ['/S'], { detached: true, stdio: 'ignore' });
+      child.unref();
+      setTimeout(() => { try { app.quit(); } catch { /* ignore */ } }, 900);
+      return { ok: true, launching: true };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
+
+  ipcMain.handle('update:open', (_e, { url } = {}) => {
+    const target = typeof url === 'string' && /^https:\/\/(github\.com|www\.github\.com)\//i.test(url)
+      ? url
+      : (updateInfo && updateInfo.page) || `https://github.com/${UPDATE_REPO}/releases`;
+    shell.openExternal(target).catch(() => {});
+    return { ok: true };
+  });
+
+  ipcMain.handle('update:status', () => ({ info: updateInfo, pending: pendingUpdate ? { name: pendingUpdate.name } : null }));
 
   /* 右键拼写建议：替换错词 */
   ipcMain.on('tab:replace-misspelling', (_e, { wcId, word } = {}) => {

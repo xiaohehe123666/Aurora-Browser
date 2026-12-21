@@ -66,6 +66,14 @@
     audio: '<svg viewBox="0 0 16 16" fill="none"><path d="M3 6.2h2.3L8.4 3.6v8.8L5.3 9.8H3V6.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.4 6a2.8 2.8 0 0 1 0 4M12 4.4a5 5 0 0 1 0 7.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     muted: '<svg viewBox="0 0 16 16" fill="none"><path d="M3 6.2h2.3L8.4 3.6v8.8L5.3 9.8H3V6.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.6 6.2 13.8 9.8M13.8 6.2l-3.2 3.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     reader: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.9 3.3h3.9c.7 0 1.2.5 1.2 1.2v8.1c0-.6-.5-1-1.1-1H2.9V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M13.1 3.3H9.2C8.5 3.3 8 3.8 8 4.5v8.1c0-.6.5-1 1.1-1h4V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    adclean: '<svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="4.2" width="11.2" height="7.6" rx="1.8" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 9.6 6.5 6.4l1.7 3.2M5.3 8.7h2.4M9.5 9.6V6.4h1a1.05 1.05 0 0 1 0 2.1h-1" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.7 13.3 13.3 2.7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
+    translate: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.6 4.1h5.1M5.15 4.1v1c0 2.2-1.25 3.95-3 4.9M3.9 6.3c.75 1.45 1.95 2.55 3.55 3.3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 12.6 10.95 6l2.45 6.6M9.35 10.65h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    key: '<svg viewBox="0 0 16 16" fill="none"><circle cx="5.2" cy="8" r="2.6" stroke="currentColor" stroke-width="1.3"/><path d="M7.8 8h5.6M11.2 8v2M13.4 8v1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    eye: '<svg viewBox="0 0 16 16" fill="none"><path d="M1.9 8s2.3-3.9 6.1-3.9S14.1 8 14.1 8s-2.3 3.9-6.1 3.9S1.9 8 1.9 8Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.65" stroke="currentColor" stroke-width="1.2"/></svg>',
+    eyeOff: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.4 2.6l11.2 10.8M6.6 4.4c.5-.1.9-.2 1.4-.2 3.8 0 6.1 3.8 6.1 3.8a10 10 0 0 1-1.8 2.2M9.8 11.5c-.6.2-1.2.4-1.8.4C4.2 11.9 1.9 8 1.9 8a10 10 0 0 1 2.3-2.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    trash: '<svg viewBox="0 0 16 16" fill="none"><path d="M3.4 4.6h9.2M6.6 4.6V3.2h2.8v1.4M4.8 4.6l.6 8.2h5.2l.6-8.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    update: '<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.25"/><path d="M8 11.1V5.4M5.6 7.7 8 5.3l2.4 2.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    shotRegion: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.8 5.6V3h2.6M10.6 3h2.6v2.6M13.2 10.4V13h-2.6M5.4 13H2.8v-2.6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><rect x="5.8" y="5.8" width="4.4" height="4.4" rx="0.8" stroke="currentColor" stroke-width="1.1"/></svg>',
     puzzle: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 7h3a1 1 0 0 0 1-1V5a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0-1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1a2 2 0 0 0-4 0v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a2 2 0 0 0 0-4H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     power: '<svg viewBox="0 0 16 16" fill="none"><path d="M8 2.4v5.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M4.9 4.2a5 5 0 1 0 6.2 0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
     chevRight: '<svg viewBox="0 0 16 16" fill="none"><path d="M6.2 3.6 10.6 8l-4.4 4.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -885,6 +893,7 @@
     }
 
     state.activeId = id;
+    if (shotPick && shotPick.tab && shotPick.tab.id !== id) cancelRegionShot();
     if (reader.open && reader.tabId !== id) closeReader();
     const isStart = !tab.url || tab.url === NEWTAB;
     tab.showStart = isStart;
@@ -903,6 +912,9 @@
     if (index < 0) return;
     const tab = state.tabs[index];
     if (reader.open && reader.tabId === id) closeReader();
+    if (adclean.tabId === id) { adclean.picking = false; adclean.tabId = null; }
+    if (pwd.prompt && pwd.prompt.tabId === id) closePasswordPrompt();
+    if (shotPick && shotPick.tab && shotPick.tab.id === id) cancelRegionShot();
 
     /* 关掉分屏中的任意一半，分屏自动解除，另一半接管整屏 */
     let pairId = null;
@@ -1909,6 +1921,14 @@
       if (/^about:blank$/i.test(e.url)) return;
       tab.url = e.url;
       tab.error = null;
+      tab.adcleanOn = false;
+      tab.translated = false;
+      tab.pwdOn = false;
+      tab.pwdAutoTried = false;
+      if (adclean.tabId === tab.id) { adclean.picking = false; adclean.tabId = null; }
+      if (pwd.prompt && pwd.prompt.tabId === tab.id) closePasswordPrompt();
+      if (shotPick) cancelRegionShot();
+      if (tab.id === state.activeId) updateChrome();
       resetTabIcon(tab);
       tab.favicon = null;
       tab.favicons = [];
@@ -1931,6 +1951,13 @@
       if (tab.id === state.activeId) updateChrome();
       syncNav(tab);
       scheduleSessionSave();
+      autoAdClean(tab);
+      pwdAttach(tab);
+    });
+
+    view.addEventListener('did-finish-load', () => {
+      autoAdClean(tab);
+      pwdAttach(tab);
     });
 
     view.addEventListener('page-title-updated', (e) => {
@@ -2528,6 +2555,28 @@
       rb.hidden = !canRead;
       rb.classList.toggle('on', reading);
       rb.setAttribute('aria-pressed', reading ? 'true' : 'false');
+    }
+
+    /* 广告净化：普通网页可用；正在手动选择元素或本页清理过广告时高亮 */
+    const ab = $('btn-adclean');
+    if (ab) {
+      const canClean = !isStart && adCleanable(tab);
+      const picking = adclean.picking && adclean.tabId === tab.id;
+      ab.hidden = !canClean;
+      ab.classList.toggle('on', picking || !!tab.adcleanOn);
+      ab.setAttribute('aria-pressed', picking ? 'true' : 'false');
+      ab.title = picking ? '正在选择要移除的元素（Esc 取消）' : '净化页面 · 识别并移除广告';
+    }
+    /* 网页翻译：普通网页可用，翻译中脉动，已翻译高亮 */
+    const tb = $('btn-translate');
+    if (tb) {
+      const canTrans = !isStart && adCleanable(tab);
+      const busy = translate.busy && translate.tabId === tab.id;
+      tb.hidden = !canTrans;
+      tb.classList.toggle('on', !!tab.translated);
+      tb.classList.toggle('busy', busy);
+      tb.setAttribute('aria-pressed', tab.translated ? 'true' : 'false');
+      tb.title = busy ? '正在翻译…' : (tab.translated ? '显示原文 (Ctrl + Alt + T)' : '翻译网页 (Ctrl + Alt + T)');
     }
     paintReload(tab);
     syncNav(tab);
@@ -3507,6 +3556,7 @@
     if (name === 'history') renderHistoryList($('hs-search').value);
     if (name === 'downloads') renderDownloadList();
     if (name === 'notes') renderNotes();
+    if (name === 'passwords') { refreshPasswordData().then(() => renderPasswordList()); }
     if (name === 'extensions') refreshExtensions();
     if (name === 'settings') syncSettingsUI();
   }
@@ -5249,6 +5299,7 @@
         ]
       },
       { id: 'downloads', label: '下载', acc: 'Ctrl+J', icon: SVG.down, action: () => openPanel('downloads') },
+      { id: 'passwords', label: '密码库', icon: SVG.key, action: () => openPanel('passwords') },
       { id: 'notes', label: '笔记', icon: SVG.note, action: () => openNotesPanel() },
       { id: 'calendar', label: '日历', icon: SVG.cal, action: () => openCalendar() },
       { id: 'map', label: '地图', icon: SVG.map, action: () => openMapTab() },
@@ -5258,6 +5309,8 @@
       { id: 'ink', label: ink.on ? '退出批画' : '批画', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on) },
       { id: 'split', label: state.split ? '退出分屏' : '分屏', acc: 'Ctrl+Shift+S', icon: SVG.split, action: toggleSplit },
       { id: 'reader', label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab) },
+      { id: 'translate', label: tab && tab.translated ? '显示原文' : '翻译网页', acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) },
+      { id: 'shot-region', label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) },
       { node: () => buildZoomRow(tab) },
       { sep: true },
       { id: 'sidebar', label: '侧边标签栏', acc: state.settings.sidebar ? '已开启' : '已关闭', icon: SVG.sidebar, action: () => saveSettings({ sidebar: !state.settings.sidebar }) },
@@ -5266,6 +5319,7 @@
       { sep: true },
       { id: 'guide', label: '使用指南', icon: SVG.help, action: () => openGuideTab() },
       { id: 'about', label: '关于 Aurora', acc: state.info.appVersion ? `v${state.info.appVersion}` : '', icon: SVG.info, action: () => openSettingsTab('about') },
+      { id: 'update', label: '检查更新', acc: updateState.info && updateState.info.hasUpdate ? `v${updateState.info.latest}` : '', icon: SVG.update, action: () => checkUpdateApp(true) },
       { sep: true },
       { id: 'quit', label: '退出', acc: 'Ctrl+Q', icon: SVG.power, action: () => api.win.close() }
     ];
@@ -5292,11 +5346,16 @@
     showMenu([
       { label: '截取可见区域', acc: '', action: () => captureTab(tab, false), disabled: isStart },
       { label: '截取整页', action: () => captureTab(tab, true), disabled: isStart },
+      { label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab), disabled: isStart },
       { label: '复制页面地址', action: () => copyText(tab.url), disabled: isStart },
       ...zoomMenuSection(tab, isStart),
       { sep: true },
+      { label: tab.translated ? '显示原文' : `翻译为${langLabel(translateTargetLang())}`, acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab), disabled: isStart },
       { label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab), disabled: isStart },
       { label: ink.on ? '退出批画' : '批画本页', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on), disabled: isStart },
+      { label: adclean.picking ? '取消选择元素' : '净化页面（移除广告）', icon: SVG.adclean, action: () => runAdClean(tab), disabled: isStart },
+      { label: '点击选择要移除的元素', action: () => startAdPick(tab), disabled: isStart },
+      { label: '恢复本页已隐藏的内容', action: () => revertAdClean(tab), disabled: isStart },
       { label: '记到笔记', icon: SVG.note, action: () => noteFromTab(tab), disabled: isStart },
       { sep: true },
       { label: '打印…', acc: 'Ctrl+P', icon: SVG.print, action: () => viewCall(tab, 'print'), disabled: isStart },
@@ -5378,20 +5437,33 @@
     items.push({ label: '复制页面地址', action: () => copyText(tab.url) });
     items.push({ label: '截取可见区域', action: () => captureTab(tab, false) });
     items.push({ label: '截取整页', action: () => captureTab(tab, true) });
+    items.push({ label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) });
+    items.push({ label: tab.translated ? '显示原文' : '翻译网页', acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) });
     items.push({ label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', action: () => toggleReader(tab) });
     items.push({ label: ink.on ? '退出批画' : '批画本页', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on) });
+    items.push({ label: '净化页面（移除广告）', icon: SVG.adclean, action: () => runAdClean(tab) });
+    items.push({ label: '点击选择要移除的元素', action: () => startAdPick(tab) });
     items.push({ sep: true });
     items.push({ label: '检查元素', acc: 'Ctrl+Shift+I', action: () => tab.view.openDevTools({ mode: 'detach' }) });
 
     showMenu(items, x, y);
   }
 
-  async function captureTab(tab, full) {
-    if (!tab || !tab.wcId) { showToast('当前页面无法截图'); return; }
-    showToast(full ? '正在截取整页…' : '正在截图…', 1400);
-    const res = await api.tab.capture({ wcId: tab.wcId, full: !!full }).catch(() => null);
-    if (res && res.ok) showToast('截图已保存到下载文件夹', 2400);
-    else showToast('截图失败');
+  async function captureTab(tab, full, rect) {
+    if (!tab || !tab.wcId) { showToast('当前页面无法截图'); return null; }
+    if (!rect) showToast(full ? '正在截取整页…' : '正在截图…', 1400);
+    const payload = { wcId: tab.wcId, full: !!full };
+    if (rect) payload.rect = rect;
+    const res = await api.tab.capture(payload).catch(() => null);
+    lastCapture = res;
+    if (res && res.ok) {
+      showToast(rect ? '区域截图已保存到下载文件夹' : (res.copied ? '截图已保存并复制到剪贴板' : '截图已保存到下载文件夹'), 2400);
+    } else if (rect) {
+      showToast('截图失败');
+    } else {
+      showToast('截图失败');
+    }
+    return res;
   }
 
   async function copyText(text) {
@@ -5727,6 +5799,1123 @@
     if ($('reader-bigger')) $('reader-bigger').addEventListener('click', () => adjustReaderSize(1));
   }
 
+  /* ------------------------------ 广告净化 ------------------------------ */
+
+  /** 在页面内执行的广告识别 / 手动圈选脚本（自动装好 window.__auroraAdClean） */
+  const ADCLEAN_CODE = `(() => {
+    const KEY = 'aurora-adclean-v1';
+    const HIDE = '__aurora_ad_hidden';
+    const host = location.hostname || 'file';
+    const read = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); return d && typeof d === 'object' ? d : {}; } catch { return {}; } };
+    const write = (d) => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {} };
+    const cssEsc = (s) => (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/[^a-zA-Z0-9_-]/g, '\\\\$&');
+    const ensureStyle = () => {
+      let st = document.getElementById('__aurora_adclean_style');
+      if (!st) { st = document.createElement('style'); st.id = '__aurora_adclean_style'; (document.head || document.documentElement).appendChild(st); }
+      const all = read()[host];
+      const list = Array.isArray(all) ? all.filter((s) => typeof s === 'string' && s.length > 0 && s.length < 300 && !/[{};<>]/.test(s)) : [];
+      st.textContent = '.' + HIDE + '{display:none!important}' + list.map((s) => s + '{display:none!important}').join('\\n');
+      return list;
+    };
+    const hideEl = (el) => {
+      if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) return false;
+      if (el.classList.contains(HIDE)) return false;
+      el.classList.add(HIDE);
+      try { el.style.setProperty('display', 'none', 'important'); } catch {}
+      return true;
+    };
+    const EXPR = [
+      'ins.adsbygoogle', '[class*="adsbygoogle"]', '[id^="google_ads"]', '[id*="google_ads_iframe"]', '[id*="ad_iframe"]', '[id*="adframe"]',
+      '[data-ad]', '[data-ad-slot]', '[data-ad-client]', '[data-ad-format]', '[data-ads]', '[data-adunit]', '[data-ad-unit]', '[data-google-query-id]',
+      '[data-testid="ad"]', '[data-testid*="ad-slot"]', '[data-testid*="advert"]', '[aria-label*="广告"]', '[aria-label*="advert" i]',
+      'iframe[src*="doubleclick"]', 'iframe[src*="googlesyndication"]', 'iframe[src*="googleadservices"]', 'iframe[src*="amazon-adsystem"]',
+      'iframe[src*="taboola"]', 'iframe[src*="outbrain"]', 'iframe[src*="criteo"]', 'iframe[src*="adnxs"]', 'iframe[src*="pubmatic"]',
+      'iframe[src*="adsterra"]', 'iframe[src*="propellerads"]', 'iframe[src*="adserver"]', 'iframe[src*="ad-delivery"]', 'iframe[src*="/ads/"]',
+      'iframe[src*="ads."]', 'iframe[src*="guanggao"]', 'iframe[id*="ad_"]', 'iframe[id^="google_ads"]', 'iframe[name^="google_ads"]',
+      'iframe[src*="adservice"]', 'iframe[src*="/ad_"]', 'iframe[src*="/ad-"]', 'iframe[src*="/adv/"]', 'iframe[src*="advertisement"]'
+    ].join(',');
+    const WORD = /(^|[\\s_-])(ad|ads|advert|adverts|advertisement|advertising|adbox|adslot|adbanner|adframe|adunit|adwrap|adwrapper|sponsor|sponsored|sponsors|dfp|adsense|guanggao|tuiguang)([\\s_-]|$)/i;
+    const guard = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      const tag = el.tagName;
+      if (tag === 'HTML' || tag === 'BODY' || tag === 'MAIN' || tag === 'HEAD') return false;
+      if (el.querySelector('main,article,[role="main"]')) return false;
+      if ((el.innerText || '').length > 2600) return false;
+      return true;
+    };
+    const scan = () => {
+      ensureStyle();
+      const set = new Set();
+      try { document.querySelectorAll(EXPR).forEach((el) => set.add(el)); } catch {}
+      const all = document.body ? document.body.querySelectorAll('*') : [];
+      for (const el of all) {
+        if (set.has(el)) continue;
+        const cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || '');
+        const name = (el.id || '') + ' ' + cls;
+        if (name.trim() && WORD.test(name)) set.add(el);
+      }
+      const list = [...set].filter((el) => guard(el) && !el.classList.contains(HIDE));
+      list.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1);
+      let n = 0;
+      for (const el of list) {
+        if (el.closest('.' + HIDE)) continue;
+        if (hideEl(el)) n++;
+      }
+      return n;
+    };
+    const applyStored = () => {
+      const list = ensureStyle();
+      let n = 0;
+      for (const s of list) {
+        try { document.querySelectorAll(s).forEach((el) => { if (hideEl(el)) n++; }); } catch {}
+      }
+      return n;
+    };
+    const remember = (selector) => {
+      const d = read();
+      const list = Array.isArray(d[host]) ? d[host] : [];
+      if (!list.includes(selector)) list.push(selector);
+      d[host] = list.slice(-150);
+      write(d);
+      ensureStyle();
+    };
+    const selectorFor = (el) => {
+      if (el.id) { const s = '#' + cssEsc(el.id); try { if (document.querySelectorAll(s).length === 1) return s; } catch {} }
+      const parts = [];
+      let cur = el;
+      while (cur && cur.nodeType === 1 && parts.length < 9) {
+        let p = cur.tagName.toLowerCase();
+        if (cur.id) p = '#' + cssEsc(cur.id);
+        else if (cur !== document.body && cur.parentElement) {
+          let nth = 1;
+          let sib = cur;
+          while ((sib = sib.previousElementSibling)) if (sib.tagName === cur.tagName) nth++;
+          let total = 0;
+          for (const x of cur.parentElement.children) if (x.tagName === cur.tagName) total++;
+          if (total > 1) p += ':nth-of-type(' + nth + ')';
+        }
+        parts.unshift(p);
+        if (cur === document.body) break;
+        cur = cur.parentElement;
+      }
+      return parts.join(' > ');
+    };
+    const revert = () => {
+      const d = read();
+      delete d[host];
+      write(d);
+      const st = document.getElementById('__aurora_adclean_style');
+      if (st) st.remove();
+      const els = [...document.querySelectorAll('.' + HIDE)];
+      els.forEach((el) => {
+        el.classList.remove(HIDE);
+        try { if (el.style.getPropertyValue('display') === 'none') el.style.removeProperty('display'); } catch {}
+      });
+      return els.length;
+    };
+    const pick = () => {
+      if (window.__auroraAdvPick) { try { window.__auroraAdvPick.cancel(); } catch {} return Promise.resolve({ cancelled: true }); }
+      return new Promise((resolve) => {
+        const overlay = document.createElement('div');
+        overlay.setAttribute('data-aurora-pick', '1');
+        overlay.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;box-sizing:border-box;border:2px solid #0060df;background:rgba(0,96,223,.16);border-radius:3px;display:none;';
+        const tip = document.createElement('div');
+        tip.setAttribute('data-aurora-pick', '1');
+        tip.textContent = '点击要移除的元素 · Esc 取消';
+        tip.style.cssText = 'position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:2147483647;pointer-events:none;background:rgba(17,17,20,.92);color:#fff;font:600 13px/1 "Segoe UI","Microsoft YaHei",sans-serif;padding:10px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap;';
+        const root = document.documentElement;
+        root.appendChild(overlay);
+        root.appendChild(tip);
+        let cur = null;
+        const isOurs = (t) => !!(t && t.closest && t.closest('[data-aurora-pick]'));
+        const move = (e) => {
+          const el = document.elementFromPoint(e.clientX, e.clientY);
+          if (!el || isOurs(el)) return;
+          cur = el;
+          const r = el.getBoundingClientRect();
+          overlay.style.display = 'block';
+          overlay.style.left = r.left + 'px';
+          overlay.style.top = r.top + 'px';
+          overlay.style.width = r.width + 'px';
+          overlay.style.height = r.height + 'px';
+        };
+        const stop = (e) => { if (!isOurs(e.target)) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } };
+        const cleanup = () => {
+          window.removeEventListener('mousemove', move, true);
+          window.removeEventListener('mousedown', stop, true);
+          window.removeEventListener('mouseup', stop, true);
+          window.removeEventListener('click', click, true);
+          window.removeEventListener('keydown', key, true);
+          overlay.remove();
+          tip.remove();
+          delete window.__auroraAdvPick;
+        };
+        const click = (e) => {
+          if (isOurs(e.target)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          const target = cur || document.elementFromPoint(e.clientX, e.clientY);
+          cleanup();
+          if (!target || isOurs(target) || target === document.body || target === document.documentElement) { resolve({ ok: false, reason: 'invalid' }); return; }
+          const selector = selectorFor(target);
+          hideEl(target);
+          try { remember(selector); } catch {}
+          resolve({ ok: true, selector, tag: target.tagName.toLowerCase() });
+        };
+        const key = (e) => {
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          cleanup();
+          resolve({ cancelled: true });
+        };
+        window.addEventListener('mousemove', move, true);
+        window.addEventListener('mousedown', stop, true);
+        window.addEventListener('mouseup', stop, true);
+        window.addEventListener('click', click, true);
+        window.addEventListener('keydown', key, true);
+        try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch {}
+        window.__auroraAdvPick = { cancel: () => { cleanup(); resolve({ cancelled: true }); } };
+      });
+    };
+    window.__auroraAdClean = { scan, pick, revert, applyStored, host };
+    const stored = applyStored();
+    const removed = scan();
+    if (removed > 0 || stored > 0) {
+      setTimeout(() => { try { scan(); } catch {} }, 1400);
+      setTimeout(() => { try { scan(); } catch {} }, 3200);
+    }
+    const hidden = document.body ? document.querySelectorAll('.' + HIDE).length : 0;
+    return { ok: true, host, stored, removed, hidden };
+  })()`;
+
+  const adclean = { picking: false, tabId: null };
+
+  function adCleanable(tab) {
+    return !!(tab && tab.view && !tab.pdf && !tab.map && /^(https?:|file:)/i.test(tab.url || ''));
+  }
+
+  async function adCleanEval(tab, code, gesture = true) {
+    if (!tab || !tab.view) return null;
+    try { return await tab.view.executeJavaScript(code, !!gesture); } catch (err) { return { error: String((err && err.message) || err) }; }
+  }
+
+  /** 页面加载后静默运行：应用本机记住的规则 + 自动识别并隐藏广告 */
+  async function autoAdClean(tab) {
+    if (!adCleanable(tab)) return null;
+    const res = await adCleanEval(tab, ADCLEAN_CODE, false);
+    if (res && res.ok && (res.removed > 0 || res.stored > 0 || res.hidden > 0)) {
+      tab.adcleanOn = true;
+      if (tab.id === state.activeId) updateChrome();
+    }
+    return res;
+  }
+
+  /** 工具栏按钮：识别到广告直接移除；没识别到就进入手动点击选择 */
+  async function runAdClean(tab) {
+    if (!adCleanable(tab)) { showToast('当前页面不支持广告清理'); return; }
+    if (adclean.picking) { cancelAdPick(tab); return; }
+    const res = await adCleanEval(tab, ADCLEAN_CODE, true);
+    if (!res || res.error) { showToast('无法分析当前页面'); return; }
+    if (res.removed > 0) {
+      tab.adcleanOn = true;
+      if (tab.id === state.activeId) updateChrome();
+      showToast(`已识别并移除 ${res.removed} 处广告`);
+      return;
+    }
+    if (res.hidden > 0) {
+      tab.adcleanOn = true;
+      if (tab.id === state.activeId) updateChrome();
+      showToast(`本页已清理 ${res.hidden} 处广告`);
+      return;
+    }
+    startAdPick(tab);
+  }
+
+  async function startAdPick(tab) {
+    if (!adCleanable(tab) || adclean.picking) return;
+    adclean.picking = true;
+    adclean.tabId = tab.id;
+    if (tab.id === state.activeId) updateChrome();
+    showToast('未识别到广告，请在页面上点击要移除的元素（Esc 取消）', 3200);
+    let res = null;
+    try {
+      res = await tab.view.executeJavaScript('window.__auroraAdClean ? window.__auroraAdClean.pick() : ({ ok: false, reason: "noapi" })', true);
+    } catch (err) {
+      res = { error: String((err && err.message) || err) };
+    }
+    const current = adclean.tabId === tab.id;
+    if (current) { adclean.picking = false; adclean.tabId = null; }
+    if (tab.id === state.activeId) updateChrome();
+    if (!current) return;
+    if (res && res.ok) {
+      tab.adcleanOn = true;
+      if (tab.id === state.activeId) updateChrome();
+      showToast('已移除所选元素');
+    } else if (res && res.cancelled) {
+      showToast('已取消');
+    } else if (res && res.reason === 'invalid') {
+      showToast('无法移除该元素，请选择更具体的区域');
+    } else if (res && res.error) {
+      showToast('操作失败，请重试');
+    }
+  }
+
+  function cancelAdPick(tab) {
+    if (tab && tab.view) tab.view.executeJavaScript('window.__auroraAdvPick && window.__auroraAdvPick.cancel()').catch(() => {});
+  }
+
+  async function revertAdClean(tab) {
+    if (!adCleanable(tab)) return;
+    const res = await adCleanEval(tab, 'window.__auroraAdClean ? window.__auroraAdClean.revert() : 0', true);
+    tab.adcleanOn = false;
+    if (tab.id === state.activeId) updateChrome();
+    showToast(typeof res === 'number' && res > 0 ? `已恢复 ${res} 处隐藏的内容` : '本页没有已隐藏的内容');
+  }
+
+  /* ------------------------------ 密码库 ------------------------------ */
+
+  /** 页面内脚本：识别登录表单的账号/密码框，提交时通过 console 桥回传，支持自动填充 */
+  const PWD_CODE = `(() => {
+    const KEY = '__auroraPwd';
+    const BR = '__AURORA_BRIDGE__';
+    const post = (msg) => { try { console.log(BR + JSON.stringify(msg)); } catch (e) {} };
+    const visible = (el) => {
+      if (!el || el.disabled || el.readOnly) return false;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return r.width > 1 && r.height > 1 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
+    };
+    const pwdInputs = () => Array.prototype.slice.call(document.querySelectorAll('input[type="password"]')).filter(visible);
+    const nativeSet = (el, val) => {
+      try {
+        const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+        if (desc && desc.set) desc.set.call(el, val); else el.value = val;
+      } catch (e) { el.value = val; }
+      try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+      try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {}
+    };
+    const userOf = (pw) => {
+      const scope = pw.form || (pw.closest && pw.closest('form')) || document;
+      const sel = 'input[autocomplete="username"], input[autocomplete="email"], input[type="email"], input[type="text"], input[type="tel"], input[name*="user" i], input[name*="email" i], input[name*="login" i], input[name*="account" i], input[id*="user" i], input[id*="email" i], input[id*="login" i], input[id*="account" i]';
+      let list = [];
+      try { list = Array.prototype.slice.call(scope.querySelectorAll(sel)).filter(visible); } catch (e) { list = []; }
+      let best = null;
+      for (const el of list) {
+        try { if (el.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING) best = el; } catch (e) {}
+      }
+      return best || list[0] || null;
+    };
+    window[KEY] = {
+      status: () => {
+        const list = pwdInputs();
+        if (!list.length) return { fields: 0, username: '' };
+        const u = userOf(list[0]);
+        return { fields: list.length, username: u ? String(u.value || '') : '' };
+      },
+      fill: (username, password) => {
+        const list = pwdInputs();
+        const all = list.length ? list : Array.prototype.slice.call(document.querySelectorAll('input[type="password"]'));
+        const pw = all[0];
+        if (!pw) return { ok: false, reason: 'no-password-field' };
+        const u = userOf(pw);
+        if (u && username) nativeSet(u, String(username));
+        nativeSet(pw, String(password));
+        try { pw.focus({ preventScroll: true }); } catch (e) {}
+        return { ok: true, fields: all.length };
+      },
+      peek: () => {
+        const list = pwdInputs();
+        const pw = list[0] || document.querySelector('input[type="password"]');
+        if (!pw) return null;
+        const u = userOf(pw);
+        return { username: u ? String(u.value || '') : '', length: String(pw.value || '').length };
+      }
+    };
+    if (!window.__auroraPwdBound) {
+      window.__auroraPwdBound = true;
+      const seen = new Map();
+      const capture = (pw) => {
+        if (!pw) return;
+        const userEl = userOf(pw);
+        const username = userEl ? String(userEl.value || '').trim().slice(0, 200) : '';
+        const password = String(pw.value || '');
+        if (!password || password.length > 300) return;
+        if (!username && password.length < 4) return;
+        const sig = String(location.hostname || '') + '|' + username + '|' + password.length;
+        const now = Date.now();
+        if (seen.get(sig) && now - seen.get(sig) < 5000) return;
+        seen.set(sig, now);
+        post({ ch: 'pwd', type: 'capture', origin: location.hostname || '', username: username, password: password });
+      };
+      document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!form || !form.querySelectorAll) return;
+        Array.prototype.slice.call(form.querySelectorAll('input[type="password"]')).forEach(capture);
+      }, true);
+      document.addEventListener('click', (e) => {
+        const t0 = e.target;
+        const btn = t0 && t0.closest ? t0.closest('button, input[type="submit"], [role="button"], a') : null;
+        if (!btn) return;
+        const form = btn.form || (btn.closest ? btn.closest('form') : null);
+        const list = form ? Array.prototype.slice.call(form.querySelectorAll('input[type="password"]')) : pwdInputs();
+        if (!list.length) return;
+        setTimeout(() => { list.forEach(capture); }, 50);
+      }, true);
+    }
+    const fields = pwdInputs().length;
+    const u0 = fields ? userOf(pwdInputs()[0]) : null;
+    return { ok: true, fields: fields, username: u0 ? String(u0.value || '') : '' };
+  })()`;
+
+  const pwd = { prompt: null, layer: null };
+  const pwdPanel = { items: [], never: [], secure: false, shown: new Set() };
+
+  function pwdUsable(tab) {
+    return !!(tab && tab.view && !tab.incognito && !tab.pdf && !tab.map && /^https?:/i.test(tab.url || ''));
+  }
+
+  function pwdHostOf(tab) {
+    try { return new URL(tab.url).hostname.toLowerCase(); } catch { return ''; }
+  }
+
+  function closePasswordPrompt() {
+    if (pwd.layer) { try { pwd.layer.remove(); } catch { /* ignore */ } }
+    pwd.layer = null;
+    pwd.prompt = null;
+  }
+
+  /** 页面加载后注入密码助手：有匹配账号则自动填充 */
+  async function pwdAttach(tab) {
+    if (!pwdUsable(tab)) return null;
+    if (state.settings.savePasswords === false) return null;
+    const res = await adCleanEval(tab, PWD_CODE, false);
+    if (!res || !res.ok || !res.fields) return res;
+    tab.pwdFields = res.fields;
+    if (tab.pwdAutoTried) return res;
+    tab.pwdAutoTried = true;
+    const host = pwdHostOf(tab);
+    const list = await api.passwords.match({ origin: host }).catch(() => []);
+    if (!Array.isArray(list) || !list.length) return res;
+    const hit = list[0];
+    const filled = await adCleanEval(tab, `window.__auroraPwd ? window.__auroraPwd.fill(${JSON.stringify(hit.username)}, ${JSON.stringify(hit.password)}) : null`, false);
+    if (filled && filled.ok) {
+      tab.pwdOn = true;
+      tab.pwdUser = hit.username || '';
+      if (tab.id === state.activeId) updateChrome();
+      showToast(t('已自动填充保存的密码'));
+    }
+    return res;
+  }
+
+  /** 页面提交登录表单 → 询问是否保存到本机密码库 */
+  async function handlePwdCapture(msg) {
+    const origin = String(msg.origin || '').trim().toLowerCase();
+    const username = String(msg.username || '').trim().slice(0, 200);
+    const password = String(msg.password || '');
+    if (!origin || !password) return;
+    const tab = state.tabs.find((x) => x.wcId === msg.wcId) || null;
+    if (tab && tab.incognito) return;
+    if (state.settings.savePasswords === false) return;
+    const key = `${origin}|${username}|${password.length}`;
+    if (pwd.prompt && pwd.prompt.key === key) return;
+    const info = await api.passwords.list().catch(() => null);
+    if (info && Array.isArray(info.never)) {
+      if (info.never.some((h) => h === origin || origin.endsWith('.' + h) || h.endsWith('.' + origin))) return;
+    }
+    const existing = await api.passwords.match({ origin }).catch(() => []);
+    if (Array.isArray(existing) && existing.some((p) => (p.username || '') === username && p.password === password)) return;
+    openPasswordPrompt({ tabId: tab ? tab.id : null, origin, username, password, key });
+  }
+
+  function openPasswordPrompt(data) {
+    closePasswordPrompt();
+    pwd.prompt = data;
+    const layer = document.createElement('div');
+    layer.className = 'pwd-pop' + (state.panel ? ' with-panel' : '');
+    layer.id = 'pwd-pop';
+    layer.setAttribute('role', 'dialog');
+    layer.setAttribute('aria-label', t('保存密码'));
+    layer.innerHTML = `<div class="pwd-pop-head">
+        <div class="pwd-pop-badge">${SVG.key}</div>
+        <div style="min-width:0">
+          <div class="pwd-pop-title">${t('保存密码？')}</div>
+          <div class="pwd-pop-site">${escapeHtml(data.origin)}</div>
+        </div>
+        <button class="pwd-pop-x" id="pwd-pop-x" type="button" title="${escapeHtml(t('暂不保存'))}" aria-label="${escapeHtml(t('关闭'))}">${SVG.close}</button>
+      </div>
+      <div class="pwd-pop-fields">
+        <input class="pwd-pop-input" id="pwd-pop-user" type="text" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(t('用户名（可选）'))}" value="${escapeHtml(data.username)}" />
+        <div class="pwd-pop-dots" id="pwd-pop-pw">${'•'.repeat(Math.min(16, Math.max(8, data.password.length)))}</div>
+      </div>
+      <div class="pwd-pop-actions">
+        <button class="btn ghost" id="pwd-pop-never" type="button">${t('永不保存')}</button>
+        <button class="btn primary" id="pwd-pop-save" type="button">${t('保存')}</button>
+      </div>`;
+    document.body.appendChild(layer);
+    pwd.layer = layer;
+
+    $('pwd-pop-x').addEventListener('click', closePasswordPrompt);
+    $('pwd-pop-never').addEventListener('click', async () => {
+      const cur = pwd.prompt;
+      if (!cur) return;
+      await api.passwords.never({ origin: cur.origin, add: true }).catch(() => {});
+      if (state.panel === 'passwords') { await refreshPasswordData(); renderPasswordList(); }
+      closePasswordPrompt();
+      showToast(t('不会再提示保存此网站的密码'));
+    });
+    $('pwd-pop-save').addEventListener('click', async () => {
+      const cur = pwd.prompt;
+      if (!cur) return;
+      const userInput = $('pwd-pop-user');
+      const username = (userInput ? userInput.value : '').trim();
+      const res = await api.passwords.save({ origin: cur.origin, username, password: cur.password }).catch(() => null);
+      const tab = cur.tabId ? state.tabs.find((x) => x.id === cur.tabId) : null;
+      closePasswordPrompt();
+      if (res && res.ok) {
+        if (tab) { tab.pwdOn = true; tab.pwdUser = username; if (tab.id === state.activeId) updateChrome(); }
+        showToast(res.updated ? t('已更新保存的密码') : t('密码已保存'));
+        if (state.panel === 'passwords') { await refreshPasswordData(); renderPasswordList(); }
+      } else {
+        showToast(t('保存失败'));
+      }
+    });
+    setTimeout(() => {
+      const input = $('pwd-pop-user');
+      if (input && !data.username) input.focus();
+    }, 30);
+  }
+
+  async function refreshPasswordData() {
+    const data = await api.passwords.list().catch(() => null);
+    if (!data) return;
+    pwdPanel.items = data.items || [];
+    pwdPanel.never = data.never || [];
+    pwdPanel.secure = !!data.secure;
+    pwdPanel.shown = new Set([...pwdPanel.shown].filter((id) => pwdPanel.items.some((x) => x.id === id)));
+  }
+
+  function renderPasswordList(query) {
+    const list = $('pwd-list');
+    if (!list) return;
+    const q = String(query != null ? query : (($('pwd-search') && $('pwd-search').value) || '')).trim().toLowerCase();
+    const hint = $('pwd-hint');
+    if (hint) hint.textContent = `${pwdPanel.secure ? t('系统加密保存在本机') : t('保存在本机')} · ${pwdPanel.items.length} ${t('个账号')}`;
+    const sw = $('pwd-autosave');
+    if (sw) sw.checked = state.settings.savePasswords !== false;
+    const items = pwdPanel.items.filter((p) => !q || (p.origin || '').toLowerCase().includes(q) || (p.username || '').toLowerCase().includes(q));
+    list.innerHTML = '';
+    if (!items.length) {
+      list.innerHTML = `<div class="empty">${q ? escapeHtml(t('没有匹配的密码')) : t('还没有保存的密码<br/>登录后会自动提示保存')}</div>`;
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'row pwd-row' + (pwdPanel.shown.has(item.id) ? ' reveal' : '');
+      row.dataset.id = item.id;
+      row.title = `${item.origin}\n${item.username || ''}`;
+      row.appendChild(iconBox(`https://${item.origin}/`, item.origin, 'row-fav'));
+
+      const main = document.createElement('div');
+      main.className = 'row-main';
+      const userText = item.username || t('未填写用户名');
+      const shown = pwdPanel.shown.has(item.id) ? pwdPanel.secrets?.get?.(item.id) : '';
+      const secretEl = document.createElement('span');
+      secretEl.className = 'pwd-secret-text';
+      secretEl.textContent = shown || '••••••••••';
+      const userEl = document.createElement('span');
+      userEl.className = 'pwd-secret-user';
+      userEl.textContent = userText;
+      const titleEl = document.createElement('div');
+      titleEl.className = 'pwd-user';
+      titleEl.textContent = item.origin;
+      const subEl = document.createElement('div');
+      subEl.className = 'pwd-secret';
+      subEl.appendChild(secretEl);
+      subEl.appendChild(userEl);
+      main.appendChild(titleEl);
+      main.appendChild(subEl);
+      row.appendChild(main);
+
+      const actions = document.createElement('div');
+      actions.className = 'row-actions';
+
+      const revealBtn = document.createElement('button');
+      revealBtn.className = 'mini-btn pwd-eye';
+      revealBtn.title = pwdPanel.shown.has(item.id) ? t('隐藏密码') : t('显示密码');
+      revealBtn.innerHTML = pwdPanel.shown.has(item.id) ? SVG.eyeOff : SVG.eye;
+      revealBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (pwdPanel.shown.has(item.id)) {
+          pwdPanel.shown.delete(item.id);
+        } else {
+          if (!pwdPanel.secrets) pwdPanel.secrets = new Map();
+          if (!pwdPanel.secrets.has(item.id)) {
+            const r = await api.passwords.get({ id: item.id }).catch(() => null);
+            if (r && r.ok) pwdPanel.secrets.set(item.id, r.password);
+          }
+          if (pwdPanel.secrets.has(item.id)) pwdPanel.shown.add(item.id);
+        }
+        renderPasswordList();
+      });
+      actions.appendChild(revealBtn);
+
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'mini-btn pwd-copy';
+      copyBtn.title = t('复制密码');
+      copyBtn.innerHTML = SVG.copy;
+      copyBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!pwdPanel.secrets) pwdPanel.secrets = new Map();
+        if (!pwdPanel.secrets.has(item.id)) {
+          const r = await api.passwords.get({ id: item.id }).catch(() => null);
+          if (r && r.ok) pwdPanel.secrets.set(item.id, r.password);
+        }
+        const pw = pwdPanel.secrets.get(item.id);
+        if (!pw) { showToast(t('读取失败')); return; }
+        try {
+          await navigator.clipboard.writeText(pw);
+          showToast(t('密码已复制到剪贴板'));
+        } catch { showToast(t('复制失败')); }
+      });
+      actions.appendChild(copyBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'mini-btn pwd-del';
+      delBtn.title = t('删除密码');
+      delBtn.innerHTML = SVG.trash;
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await api.passwords.remove({ id: item.id }).catch(() => {});
+        pwdPanel.shown.delete(item.id);
+        if (pwdPanel.secrets) pwdPanel.secrets.delete(item.id);
+        await refreshPasswordData();
+        renderPasswordList();
+        showToast(t('已删除保存的密码'));
+      });
+      actions.appendChild(delBtn);
+
+      row.appendChild(actions);
+      list.appendChild(row);
+    });
+  }
+
+  function initPasswordPanel() {
+    const search = $('pwd-search');
+    if (search) search.addEventListener('input', () => renderPasswordList(search.value));
+    const sw = $('pwd-autosave');
+    if (sw) {
+      sw.addEventListener('change', () => {
+        const on = !!sw.checked;
+        saveSettings({ savePasswords: on });
+        if (!on) closePasswordPrompt();
+        showToast(on ? t('已开启密码自动填充') : t('已关闭密码保存与自动填充'));
+      });
+    }
+    const clearBtn = $('pwd-clear');
+    if (clearBtn) {
+      let armed = 0;
+      clearBtn.addEventListener('click', async () => {
+        if (!pwdPanel.items.length) { showToast(t('密码库是空的')); return; }
+        if (!armed) {
+          armed = setTimeout(() => { armed = 0; clearBtn.textContent = t('清空全部密码'); }, 2600);
+          clearBtn.textContent = t('再点一次确认清空');
+          return;
+        }
+        clearTimeout(armed);
+        armed = 0;
+        clearBtn.textContent = t('清空全部密码');
+        await api.passwords.clear().catch(() => {});
+        pwdPanel.shown.clear();
+        if (pwdPanel.secrets) pwdPanel.secrets.clear();
+        await refreshPasswordData();
+        renderPasswordList();
+        showToast(t('已清空全部密码'));
+      });
+    }
+    const resetBtn = $('pwd-reset-never');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', async () => {
+        await api.passwords.resetNever().catch(() => {});
+        await refreshPasswordData();
+        renderPasswordList();
+        showToast(t('已恢复保存密码提示'));
+      });
+    }
+  }
+
+  /* ------------------------------ 网页翻译 ------------------------------ */
+
+  /** 页面内脚本：收集可见文本与可译属性，替换为译文并可一键还原 */
+  const TRANS_CODE = `(() => {
+    if (window.__auroraTrans) return { ok: true, ready: true, translated: !!window.__auroraTrans.isTranslated() };
+    const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, TEXTAREA: 1, OPTION: 1, SELECT: 1, SVG: 1, CANVAS: 1, MATH: 1, KBD: 1, SAMP: 1 };
+    const state = { storage: [], attrStorage: [], translated: false, plan: null };
+    const visibleEl = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      try {
+        if (el.closest('.__aurora_ad_hidden, [data-aurora-no-trans], [contenteditable="true"], [translate="no"], .notranslate, .__aurora_trans_bar')) return false;
+      } catch (e) {}
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    };
+    const useful = (s) => {
+      const t0 = s.replace(/\\s+/g, ' ').trim();
+      if (t0.length < 2) return false;
+      if (/^[\\d\\s.,:;!?%()\\[\\]{}<>+\\-=\\/\\\\|_~^*&@#$"'’“”]+$/.test(t0)) return false;
+      if (/^https?:\\/\\//i.test(t0) || /^www\\./i.test(t0) || /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(t0)) return false;
+      if (!/[A-Za-z\\u00C0-\\u024F\\u0400-\\u04FF\\u3040-\\u30ff\\uac00-\\ud7af\\u3400-\\u9fff]/.test(t0)) return false;
+      return true;
+    };
+    const collect = () => {
+      const uniq = new Map();
+      const items = [];
+      const attrItems = [];
+      if (!document.body) return { texts: [], htmlLang: '', nodes: 0, attrs: 0 };
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const parent = node.parentElement;
+          if (!parent || SKIP[parent.tagName]) return NodeFilter.FILTER_REJECT;
+          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          if (!visibleEl(parent)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let node;
+      while ((node = walker.nextNode())) {
+        const raw = node.nodeValue;
+        if (!useful(raw)) continue;
+        const key = raw.replace(/\\s+/g, ' ').trim();
+        if (!uniq.has(key)) uniq.set(key, uniq.size);
+        items.push({ node: node, raw: raw, key: key });
+        if (items.length >= 1500) break;
+      }
+      const attrs = ['placeholder', 'title', 'aria-label', 'alt'];
+      let all = [];
+      try { all = document.body.querySelectorAll('input[placeholder], textarea[placeholder], [title], [aria-label], img[alt]'); } catch (e) { all = []; }
+      for (let i = 0; i < all.length && attrItems.length < 400; i++) {
+        const el = all[i];
+        if (!visibleEl(el)) continue;
+        for (const a of attrs) {
+          const v = el.getAttribute(a);
+          if (!v || !useful(v)) continue;
+          const key = v.replace(/\\s+/g, ' ').trim();
+          if (!uniq.has(key)) uniq.set(key, uniq.size);
+          attrItems.push({ el: el, attr: a, raw: v, key: key });
+        }
+      }
+      state.plan = { items: items, attrItems: attrItems, keys: Array.from(uniq.keys()).slice(0, 600) };
+      return { texts: state.plan.keys, htmlLang: (document.documentElement.getAttribute('lang') || '').slice(0, 20), nodes: items.length, attrs: attrItems.length };
+    };
+    const apply = (map) => {
+      const plan = state.plan;
+      if (!plan) return { ok: false, applied: 0 };
+      let applied = 0;
+      for (const it of plan.items.slice()) {
+        if (!it.node || !it.node.parentNode) continue;
+        const tr = map[it.key];
+        if (typeof tr !== 'string' || !tr) continue;
+        const lead = (it.raw.match(/^\\s*/) || [''])[0];
+        const trail = (it.raw.match(/\\s*$/) || [''])[0];
+        state.storage.push({ node: it.node, raw: it.raw });
+        it.node.nodeValue = lead + tr + trail;
+        applied++;
+      }
+      for (const at of plan.attrItems.slice()) {
+        const tr = map[at.key];
+        if (typeof tr !== 'string' || !tr) continue;
+        state.attrStorage.push({ el: at.el, attr: at.attr, raw: at.raw });
+        try { at.el.setAttribute(at.attr, tr); applied++; } catch (e) {}
+      }
+      state.translated = applied > 0;
+      return { ok: true, applied: applied };
+    };
+    const restore = () => {
+      let n = 0;
+      for (let i = state.storage.length - 1; i >= 0; i--) {
+        const s = state.storage[i];
+        try { if (s.node) { s.node.nodeValue = s.raw; n++; } } catch (e) {}
+      }
+      for (let i = state.attrStorage.length - 1; i >= 0; i--) {
+        const s = state.attrStorage[i];
+        try { if (s.el) { s.el.setAttribute(s.attr, s.raw); n++; } } catch (e) {}
+      }
+      state.storage = [];
+      state.attrStorage = [];
+      state.translated = false;
+      state.plan = null;
+      return n;
+    };
+    window.__auroraTrans = { collect: collect, apply: apply, restore: restore, isTranslated: () => state.translated };
+    return { ok: true, ready: true, translated: false };
+  })()`;
+
+  const translate = { busy: false, tabId: null };
+  let lastTranslate = null;
+
+  function translateTargetLang() {
+    return String((state.settings && state.settings.translateTarget) || 'zh-CN');
+  }
+
+  function guessSourceLang(texts, htmlLang) {
+    const lang = String(htmlLang || '').toLowerCase();
+    if (lang) {
+      if (lang.startsWith('zh')) return 'zh-CN';
+      if (lang.startsWith('en')) return 'en';
+      if (lang.startsWith('ja')) return 'ja';
+      if (lang.startsWith('ko')) return 'ko';
+      return lang.split('-')[0];
+    }
+    const sample = (texts || []).slice(0, 40).join(' ').slice(0, 600);
+    const cjk = (sample.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+    const latin = (sample.match(/[A-Za-z]/g) || []).length;
+    if (cjk > 0 && cjk * 2 >= latin) return 'zh';
+    return 'en';
+  }
+
+  function langLabel(code) {
+    const c = String(code || '').toLowerCase();
+    if (c.startsWith('zh')) return '中文';
+    if (c.startsWith('en')) return 'English';
+    if (c.startsWith('ja')) return '日本語';
+    if (c.startsWith('ko')) return '한국어';
+    return code;
+  }
+
+  async function toggleTranslate(tab) {
+    if (!adCleanable(tab)) { showToast(t('当前页面不支持翻译')); return; }
+    if (translate.busy) return;
+    if (tab.translated) {
+      const res = await adCleanEval(tab, 'window.__auroraTrans ? window.__auroraTrans.restore() : 0', true);
+      tab.translated = false;
+      if (tab.id === state.activeId) updateChrome();
+      showToast(typeof res === 'number' && res > 0 ? t('已还原为原文') : t('已显示原文'));
+      return;
+    }
+    translate.busy = true;
+    translate.tabId = tab.id;
+    if (tab.id === state.activeId) updateChrome();
+    try {
+      await adCleanEval(tab, TRANS_CODE, true);
+      const info = await adCleanEval(tab, 'window.__auroraTrans ? window.__auroraTrans.collect() : null', true);
+      if (!info || !Array.isArray(info.texts) || !info.texts.length) {
+        showToast(t('这一页没有需要翻译的文字'));
+        return;
+      }
+      const pref = translateTargetLang();
+      const src = guessSourceLang(info.texts, info.htmlLang);
+      const srcPrefix = String(src || '').toLowerCase().split('-')[0];
+      const prefPrefix = pref.toLowerCase().split('-')[0];
+      const target = srcPrefix === prefPrefix ? (prefPrefix === 'zh' ? 'en' : 'zh-CN') : pref;
+      const res = await api.translate.texts({ texts: info.texts, target, source: src }).catch(() => null);
+      lastTranslate = { ok: !!(res && res.ok), target, src, count: info.texts.length, provider: res && res.provider };
+      if (!res || !res.ok) {
+        showToast(t('翻译失败，请检查网络后重试'), 2600);
+        return;
+      }
+      const map = {};
+      for (let i = 0; i < info.texts.length; i++) map[info.texts[i]] = res.texts[i];
+      const applied = await adCleanEval(tab, `window.__auroraTrans.apply(${JSON.stringify(map)})`, true);
+      if (applied && applied.applied > 0) {
+        tab.translated = true;
+        showToast(`${t('已翻译为')}${langLabel(target)} · ${applied.applied} ${t('处')}`, 2400);
+      } else {
+        showToast(t('这一页没有需要翻译的文字'));
+      }
+    } finally {
+      translate.busy = false;
+      translate.tabId = null;
+      if (tab.id === state.activeId) updateChrome();
+    }
+  }
+
+  /* ------------------------------ 框选截图 ------------------------------ */
+
+  let shotPick = null;
+  let lastCapture = null;
+
+  function cancelRegionShot() {
+    if (!shotPick) return;
+    const p = shotPick;
+    shotPick = null;
+    try { p.overlay.remove(); } catch { /* ignore */ }
+    window.removeEventListener('keydown', p.onKey, true);
+  }
+
+  async function finishRegionShot(rect) {
+    const tab = shotPick && shotPick.tab ? shotPick.tab : activeTab();
+    cancelRegionShot();
+    if (!tab) return null;
+    return captureTab(tab, false, rect);
+  }
+
+  function startRegionShot(tab) {
+    if (shotPick) { cancelRegionShot(); return; }
+    if (!tab || !tab.view || !tab.wcId || !adCleanable(tab)) { showToast(t('当前页面无法截图')); return; }
+    const host = els.webviews;
+    const vr = tab.view.getBoundingClientRect();
+    const hr = host.getBoundingClientRect();
+    if (vr.width < 4 || vr.height < 4) { showToast(t('当前页面无法截图')); return; }
+    const overlay = document.createElement('div');
+    overlay.className = 'shot-overlay';
+    overlay.id = 'shot-overlay';
+    overlay.style.left = `${vr.left - hr.left}px`;
+    overlay.style.top = `${vr.top - hr.top}px`;
+    overlay.style.width = `${vr.width}px`;
+    overlay.style.height = `${vr.height}px`;
+    const hint = document.createElement('div');
+    hint.className = 'shot-hint';
+    hint.textContent = t('拖动鼠标框选截图区域 · Esc 取消');
+    overlay.appendChild(hint);
+    const box = document.createElement('div');
+    box.className = 'shot-box';
+    box.hidden = true;
+    overlay.appendChild(box);
+    const sizeTag = document.createElement('div');
+    sizeTag.className = 'shot-size';
+    sizeTag.hidden = true;
+    overlay.appendChild(sizeTag);
+    host.appendChild(overlay);
+
+    const rect = { w: vr.width, h: vr.height };
+    let sx = 0, sy = 0, dragging = false, dirty = false;
+    const clampPos = (e) => {
+      const r = overlay.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(rect.w, e.clientX - r.left)),
+        y: Math.max(0, Math.min(rect.h, e.clientY - r.top))
+      };
+    };
+    const sel = (e) => {
+      const p = clampPos(e);
+      return {
+        x: Math.min(sx, p.x),
+        y: Math.min(sy, p.y),
+        w: Math.abs(p.x - sx),
+        h: Math.abs(p.y - sy)
+      };
+    };
+    const paint = (s) => {
+      box.hidden = false;
+      box.style.left = `${s.x}px`;
+      box.style.top = `${s.y}px`;
+      box.style.width = `${s.w}px`;
+      box.style.height = `${s.h}px`;
+      sizeTag.hidden = false;
+      sizeTag.textContent = `${Math.round(s.w)} × ${Math.round(s.h)}`;
+      const left = Math.min(Math.max(4, s.x + 6), Math.max(4, rect.w - 96));
+      const top = s.y > 30 ? s.y - 27 : Math.min(rect.h - 26, s.y + s.h + 8);
+      sizeTag.style.left = `${left}px`;
+      sizeTag.style.top = `${top}px`;
+    };
+    const onMove = (e) => {
+      if (!dragging) return;
+      const s = sel(e);
+      if (s.w > 0 || s.h > 0) dirty = true;
+      paint(s);
+    };
+    const onUp = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const s = sel(e);
+      if (s.w < 6 || s.h < 6) {
+        if (dirty) { box.hidden = true; sizeTag.hidden = true; }
+        return;
+      }
+      finishRegionShot({
+        x: Math.round(s.x),
+        y: Math.round(s.y),
+        width: Math.max(1, Math.round(s.w)),
+        height: Math.max(1, Math.round(s.h))
+      });
+    };
+    const onDown = (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const p = clampPos(e);
+      sx = p.x; sy = p.y;
+      dragging = true;
+      dirty = false;
+      paint({ x: sx, y: sy, w: 0, h: 0 });
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelRegionShot(); }
+    };
+    overlay.addEventListener('mousedown', onDown);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('keydown', onKey, true);
+    shotPick = { tab, overlay, onKey, rect };
+  }
+
+  /* ------------------------------ 自动更新 ------------------------------ */
+
+  const updateState = { info: null, checking: false, downloading: false, ready: false, progress: 0, received: 0, total: 0, error: '', dialog: null };
+
+  function fmtBytes(n) {
+    const v = Number(n) || 0;
+    if (v >= 1024 * 1024 * 1024) return `${(v / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    if (v >= 1024 * 1024) return `${(v / (1024 * 1024)).toFixed(1)} MB`;
+    if (v >= 1024) return `${Math.round(v / 1024)} KB`;
+    return `${v} B`;
+  }
+
+  function setMenuUpdateDot(on) {
+    const btn = $('btn-menu');
+    if (btn) btn.classList.toggle('has-update', !!on);
+  }
+
+  function closeUpdateDialog() {
+    if (updateState.dialog) {
+      try { updateState.dialog.remove(); } catch { /* ignore */ }
+      updateState.dialog = null;
+    }
+  }
+
+  function paintUpdateDialog() {
+    const info = updateState.info;
+    if (!updateState.dialog || !info) return;
+    const prog = $('upd-progress');
+    const fill = $('upd-bar-fill');
+    const status = $('upd-prog-status');
+    const pct = $('upd-prog-pct');
+    const err = $('upd-err');
+    const go = $('upd-go');
+    const later = $('upd-later');
+    const cancel = $('upd-cancel');
+    const showProg = updateState.downloading || updateState.ready || updateState.progress > 0;
+    if (prog) prog.hidden = !showProg;
+    if (fill) fill.style.width = `${Math.max(0, Math.min(100, updateState.progress))}%`;
+    if (pct) pct.textContent = updateState.downloading || updateState.ready || updateState.progress > 0 ? `${updateState.progress}%` : '';
+    if (status) {
+      if (updateState.downloading) {
+        status.textContent = `${t('正在下载…')} ${fmtBytes(updateState.received)}${updateState.total ? ' / ' + fmtBytes(updateState.total) : ''}`;
+      } else if (updateState.ready) status.textContent = t('下载完成，准备安装');
+      else status.textContent = '';
+    }
+    if (err) {
+      err.hidden = !updateState.error;
+      err.textContent = updateState.error || '';
+    }
+    const canAuto = !!(info.asset && /\.exe$/i.test(info.asset.name || ''));
+    if (go) {
+      go.hidden = updateState.downloading;
+      go.textContent = updateState.ready ? t('重启并安装') : updateState.error ? t('重试下载') : (canAuto ? t('下载并安装') : t('前往下载'));
+    }
+    if (later) later.hidden = updateState.downloading;
+    if (cancel) cancel.hidden = !updateState.downloading;
+  }
+
+  function showUpdateDialog(info) {
+    closeUpdateDialog();
+    updateState.info = info;
+    updateState.error = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'upd-backdrop';
+    wrap.id = 'upd-backdrop';
+    const sizeText = info.asset && info.asset.size ? fmtBytes(info.asset.size) : '';
+    const notes = String(info.notes || '').trim();
+    wrap.innerHTML = `<div class="upd-card" role="dialog" aria-modal="true" aria-label="${escapeHtml(t('软件更新'))}">
+        <div class="upd-head">
+          <div class="upd-badge">${SVG.update}</div>
+          <div style="min-width:0">
+            <div class="upd-title">${escapeHtml(t('发现新版本'))}<span class="upd-ver">v${escapeHtml(info.latest)}</span></div>
+            <div class="upd-sub">${escapeHtml(t('当前版本'))} v${escapeHtml(info.current)}${sizeText ? ` · ${escapeHtml(sizeText)}` : ''}</div>
+          </div>
+        </div>
+        ${notes ? `<div class="upd-notes">${escapeHtml(notes)}</div>` : ''}
+        <div class="upd-progress" id="upd-progress" hidden>
+          <div class="upd-bar"><i id="upd-bar-fill"></i></div>
+          <div class="upd-prog-text"><span id="upd-prog-status"></span><span id="upd-prog-pct"></span></div>
+        </div>
+        <div class="upd-err" id="upd-err" hidden></div>
+        <div class="upd-foot">
+          <button class="btn ghost" id="upd-release" type="button">${escapeHtml(t('打开发布页'))}</button>
+          <button class="btn ghost" id="upd-cancel" type="button" hidden>${escapeHtml(t('取消下载'))}</button>
+          <span class="spacer"></span>
+          <button class="btn ghost" id="upd-later" type="button">${escapeHtml(t('稍后'))}</button>
+          <button class="btn primary" id="upd-go" type="button"></button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    updateState.dialog = wrap;
+
+    $('upd-later').addEventListener('click', () => { if (!updateState.downloading) closeUpdateDialog(); });
+    $('upd-release').addEventListener('click', () => { api.update.openRelease({ url: info.page }).catch(() => {}); });
+    $('upd-cancel').addEventListener('click', async () => { await api.update.cancel().catch(() => {}); });
+    $('upd-go').addEventListener('click', async () => {
+      if (updateState.ready) {
+        const res = await api.update.install().catch(() => null);
+        if (res && res.ok) {
+          showToast(res.simulated ? t('模拟安装已触发') : t('正在启动安装程序…'));
+          if (!res.simulated) closeUpdateDialog();
+        } else if (res && res.error === 'dev-mode') {
+          showToast(t('开发模式下不会自动安装，请在安装版中体验'), 2600);
+        } else {
+          showToast(t('启动安装程序失败'));
+        }
+        return;
+      }
+      startUpdateDownload(info);
+    });
+    wrap.addEventListener('mousedown', (e) => {
+      if (e.target === wrap && !updateState.downloading) closeUpdateDialog();
+    });
+    paintUpdateDialog();
+  }
+
+  async function startUpdateDownload(info) {
+    if (!info) return;
+    if (!info.asset) {
+      api.update.openRelease({ url: info.page }).catch(() => {});
+      return;
+    }
+    if (updateState.downloading) return;
+    updateState.downloading = true;
+    updateState.ready = false;
+    updateState.error = '';
+    updateState.progress = 0;
+    updateState.received = 0;
+    updateState.total = Number(info.asset.size) || 0;
+    paintUpdateDialog();
+    const res = await api.update.download({ url: info.asset.url, name: info.asset.name, size: info.asset.size }).catch(() => null);
+    updateState.downloading = false;
+    if (res && res.ok) {
+      updateState.ready = true;
+      updateState.progress = 100;
+      updateState.received = Number(res.bytes) || updateState.received;
+    } else if (res && res.error === 'cancelled') {
+      updateState.progress = 0;
+    } else {
+      updateState.error = t('下载失败，请检查网络后重试');
+    }
+    paintUpdateDialog();
+  }
+
+  async function checkUpdateApp(interactive = true) {
+    if (updateState.checking) return updateState.info;
+    updateState.checking = true;
+    if (interactive) showToast(t('正在检查更新…'), 1500);
+    const res = await api.update.check().catch(() => null);
+    updateState.checking = false;
+    if (!res || !res.ok) {
+      if (interactive) showToast(t('检查更新失败，请检查网络'), 2400);
+      return null;
+    }
+    updateState.info = res;
+    setMenuUpdateDot(!!res.hasUpdate);
+    if (res.hasUpdate) {
+      showUpdateDialog(res);
+    } else if (interactive) {
+      showToast(`${t('已是最新版本')} · v${res.current}`, 2200);
+    }
+    return res;
+  }
+
   /* ------------------------------ 命令 ------------------------------ */
 
   function handleCommand(name) {
@@ -5771,6 +6960,9 @@
       case 'tab-search': openTabSearch(); break;
       case 'screenshot': captureTab(tab, false); break;
       case 'screenshot-full': captureTab(tab, true); break;
+      case 'screenshot-region': startRegionShot(tab); break;
+      case 'translate': toggleTranslate(tab); break;
+      case 'check-update': checkUpdateApp(true); break;
       case 'reader': toggleReader(tab); break;
       case 'toggle-split': toggleSplit(); break;
       case 'toggle-ink': setInk(!ink.on); break;
@@ -5832,6 +7024,8 @@
 
     $('btn-star').addEventListener('click', toggleBookmark);
     $('btn-reader').addEventListener('click', () => toggleReader(activeTab()));
+    if ($('btn-translate')) $('btn-translate').addEventListener('click', () => toggleTranslate(activeTab()));
+    if ($('btn-adclean')) $('btn-adclean').addEventListener('click', () => runAdClean(activeTab()));
     $('btn-pagemenu').addEventListener('click', (e) => {
       e.stopPropagation();
       showPageActionsMenu();
@@ -6277,6 +7471,17 @@
     });
 
     api.on('guest:crashed', () => showToast('页面崩溃，已重新加载'));
+    api.on('guest:msg', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.ch === 'pwd' && msg.type === 'capture') handlePwdCapture(msg);
+    });
+    api.on('update:progress', (p) => {
+      if (!p || typeof p !== 'object') return;
+      updateState.received = Number(p.received) || 0;
+      updateState.total = Number(p.total) || updateState.total;
+      updateState.progress = Math.max(0, Math.min(100, Number(p.percent) || 0));
+      paintUpdateDialog();
+    });
     api.on('popup:close', () => { closeMenus(); closeSuggest(); });
     api.on('settings:changed', (s) => applyExternalSettings(s));
     api.on('data:cleared', () => { state.history = []; renderRecent(); });
@@ -6342,6 +7547,7 @@
     polishAllSegmented();
     initTabSearch();
     initReader();
+    initPasswordPanel();
     setInterval(checkAudible, 1200);
     window.addEventListener('beforeunload', () => {
       clearTimeout(sessionTimer);
@@ -6595,6 +7801,27 @@
       }),
       toggleReader: () => toggleReader(activeTab()),
       readerSize: (delta) => { adjustReaderSize(Number(delta) || 0); return reader.size; },
+      adCleanState: () => {
+        const tab = activeTab();
+        const ab = $('btn-adclean');
+        return {
+          on: !!(tab && tab.adcleanOn),
+          picking: adclean.picking,
+          tabId: adclean.tabId,
+          btnOn: !!(ab && ab.classList.contains('on')),
+          btnHidden: ab ? ab.hidden : null,
+          btnTitle: ab ? ab.title : '',
+          toast: (document.querySelector('.toast.show, .toast:not([hidden])') || {}).textContent || ''
+        };
+      },
+      pageEval: (code) => {
+        const tab = activeTab();
+        if (!tab || !tab.view) return Promise.resolve(null);
+        return tab.view.executeJavaScript(code, true).catch((e) => ({ error: String((e && e.message) || e) }));
+      },
+      runAdClean: () => runAdClean(activeTab()),
+      startAdPick: () => startAdPick(activeTab()),
+      revertAdClean: () => revertAdClean(activeTab()),
       zoomState: () => ({
         map: { ...state.zoomMap },
         factor: activeTab() ? zoomOf(activeTab()) : 1,
@@ -6656,10 +7883,82 @@
         try { return await t0.view.executeJavaScript(code, true); } catch (err) { return { error: String((err && err.message) || err) }; }
       },
       command: (name) => { handleCommand(String(name || '')); return true; },
+      // 1.40.0：密码 / 翻译 / 截图 / 更新 测试入口
+      passwordState: () => ({
+        prompt: pwd.prompt ? { origin: pwd.prompt.origin, username: pwd.prompt.username, tabId: pwd.prompt.tabId, layer: !!pwd.layer } : null,
+        panel: { count: pwdPanel.items.length, never: pwdPanel.never.length, secure: pwdPanel.secure },
+        activeOn: !!(activeTab() && activeTab().pwdOn),
+        popRect: document.querySelector('.pwd-pop') ? (() => { const b = document.querySelector('.pwd-pop').getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; })() : null,
+        popText: document.querySelector('.pwd-pop') ? document.querySelector('.pwd-pop').innerText.replace(/\s+/g, ' ').trim() : ''
+      }),
+      passwordList: () => ({
+        items: [...document.querySelectorAll('#pwd-list .pwd-row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()),
+        hint: $('pwd-hint') ? $('pwd-hint').textContent : '',
+        empty: $('pwd-list') ? !!$('pwd-list').querySelector('.empty') : false,
+        panelOpen: state.panel === 'passwords'
+      }),
+      passwordPromptSave: (username) => {
+        if (username != null && $('pwd-pop-user')) $('pwd-pop-user').value = String(username);
+        const b = $('pwd-pop-save'); if (b) b.click();
+        return !!b;
+      },
+      passwordPromptNever: () => { const b = $('pwd-pop-never'); if (b) b.click(); return !!b; },
+      passwordPromptClose: () => { closePasswordPrompt(); return true; },
+      passwordOpenPanel: () => { openPanel('passwords'); return true; },
+      passwordResetNever: () => { const b = $('pwd-reset-never'); if (b) b.click(); return !!b; },
+      passwordClearClick: () => { const b = $('pwd-clear'); if (b) b.click(); return !!b; },
+      passwordRevealFirst: () => { const b = document.querySelector('#pwd-list .pwd-eye'); if (b) b.click(); return !!b; },
+      passwordDeleteFirst: () => { const b = document.querySelector('#pwd-list .pwd-del'); if (b) b.click(); return !!b; },
+      passwordEval: (code) => { const tab = activeTab(); return tab && tab.view ? adCleanEval(tab, code, true) : Promise.resolve(null); },
+      translateState: () => {
+        const tab = activeTab();
+        return {
+          busy: translate.busy,
+          translated: !!(tab && tab.translated),
+          btnHidden: $('btn-translate') ? $('btn-translate').hidden : null,
+          btnOn: $('btn-translate') ? $('btn-translate').classList.contains('on') : null,
+          last: lastTranslate
+        };
+      },
+      toggleTranslate: () => { const p = toggleTranslate(activeTab()); return p.then(() => ({ translated: !!(activeTab() && activeTab().translated), last: lastTranslate })); },
+      regionState: () => ({
+        picking: !!shotPick,
+        overlay: !!document.querySelector('.shot-overlay'),
+        rect: shotPick ? shotPick.rect : null,
+        overlayRect: document.querySelector('.shot-overlay') ? (() => { const b = document.querySelector('.shot-overlay').getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; })() : null
+      }),
+      startRegionShot: () => { startRegionShot(activeTab()); return !!shotPick; },
+      finishRegionShot: (rect) => finishRegionShot(rect),
+      cancelRegionShot: () => { cancelRegionShot(); return !shotPick; },
+      lastCapture: () => lastCapture,
+      updateState: () => ({
+        info: updateState.info,
+        checking: updateState.checking,
+        downloading: updateState.downloading,
+        ready: updateState.ready,
+        progress: updateState.progress,
+        error: updateState.error,
+        dialogOpen: !!updateState.dialog,
+        dialogText: updateState.dialog ? updateState.dialog.innerText.replace(/\s+/g, ' ').trim() : '',
+        dialogRect: updateState.dialog && updateState.dialog.querySelector('.upd-card') ? (() => { const b = updateState.dialog.querySelector('.upd-card').getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; })() : null,
+        menuDot: !!($('btn-menu') && $('btn-menu').classList.contains('has-update')),
+        goLabel: $('upd-go') ? $('upd-go').textContent : ''
+      }),
+      checkUpdate: (interactive) => checkUpdateApp(interactive !== false).then(() => ({ info: updateState.info, dialogOpen: !!updateState.dialog })),
+      updateClick: async (which) => {
+        const b = $(which === 'go' ? 'upd-go' : which === 'later' ? 'upd-later' : which === 'cancel' ? 'upd-cancel' : 'upd-release');
+        if (b) b.click();
+        return !!b;
+      },
+      setSettings: (patch) => saveSettings(patch || {}),
       notes
     };
 
     setTimeout(() => $('start-input')?.focus(), 100);
+    // 启动后静默检查更新（不打扰，只在有新版时提示）
+    if (!window.__AURORA_TEST_NO_UPDATE_CHECK) {
+      setTimeout(() => { checkUpdateApp(false).catch(() => {}); }, 2600);
+    }
   }
 
   boot().catch((err) => {

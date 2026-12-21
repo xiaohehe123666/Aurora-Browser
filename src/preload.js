@@ -21,7 +21,9 @@ const INBOUND = [
   'ext:popup-closed',
   'ext:popup-error',
   'settings:changed',
-  'data:cleared'
+  'data:cleared',
+  'guest:msg',
+  'update:progress'
 ];
 
 contextBridge.exposeInMainWorld('aurora', {
@@ -108,6 +110,33 @@ contextBridge.exposeInMainWorld('aurora', {
   },
 
   about: () => ipcRenderer.invoke('app:about'),
+
+  /* 密码库（本机加密保存，仅在主窗口界面调用） */
+  passwords: {
+    list: () => ipcRenderer.invoke('passwords:list'),
+    save: (payload) => ipcRenderer.invoke('passwords:save', payload),
+    get: (payload) => ipcRenderer.invoke('passwords:get', payload),
+    remove: (payload) => ipcRenderer.invoke('passwords:delete', payload),
+    clear: () => ipcRenderer.invoke('passwords:clear'),
+    never: (payload) => ipcRenderer.invoke('passwords:never', payload),
+    resetNever: () => ipcRenderer.invoke('passwords:reset-never'),
+    match: (payload) => ipcRenderer.invoke('passwords:match', payload)
+  },
+
+  /* 网页翻译 */
+  translate: {
+    texts: (payload) => ipcRenderer.invoke('translate:texts', payload)
+  },
+
+  /* 自动更新 */
+  update: {
+    check: () => ipcRenderer.invoke('update:check'),
+    download: (payload) => ipcRenderer.invoke('update:download', payload),
+    cancel: () => ipcRenderer.invoke('update:cancel'),
+    install: () => ipcRenderer.invoke('update:install'),
+    openRelease: (payload) => ipcRenderer.invoke('update:open', payload),
+    status: () => ipcRenderer.invoke('update:status')
+  },
 
   /* 拖入文件时取本地路径（Electron 32+ 只能用 webUtils） */
   filePath: (file) => {

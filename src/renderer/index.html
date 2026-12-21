@@ -181,6 +181,12 @@
         <button class="omni-reader" id="btn-reader" data-tt="阅读模式 (Ctrl + Alt + R)" title="阅读模式 (Ctrl + Alt + R)" aria-label="阅读模式" aria-pressed="false">
           <svg viewBox="0 0 16 16" fill="none"><path d="M2.9 3.3h3.9c.7 0 1.2.5 1.2 1.2v8.1c0-.6-.5-1-1.1-1H2.9V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M13.1 3.3H9.2C8.5 3.3 8 3.8 8 4.5v8.1c0-.6.5-1 1.1-1h4V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
         </button>
+        <button class="omni-translate" id="btn-translate" data-tt="翻译网页 (Ctrl + Alt + T)" title="翻译网页 (Ctrl + Alt + T)" aria-label="翻译网页" aria-pressed="false">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M2.6 4.1h5.1M5.15 4.1v1c0 2.2-1.25 3.95-3 4.9M3.9 6.3c.75 1.45 1.95 2.55 3.55 3.3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 12.6 10.95 6l2.45 6.6M9.35 10.65h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="omni-adclean" id="btn-adclean" data-tt="净化页面 · 识别并移除广告" title="净化页面 · 识别并移除广告" aria-label="净化页面" aria-pressed="false">
+          <svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="4.2" width="11.2" height="7.6" rx="1.8" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 9.6 6.5 6.4l1.7 3.2M5.3 8.7h2.4M9.5 9.6V6.4h1a1.05 1.05 0 0 1 0 2.1h-1" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.7 13.3 13.3 2.7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+        </button>
         <button class="omni-pagemenu" id="btn-pagemenu" data-tt="页面操作" title="页面操作" aria-label="页面操作" aria-haspopup="menu">
           <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.4" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.6" cy="8" r="1.15"/></svg>
         </button>
@@ -475,6 +481,7 @@
             <button data-panel="history" data-t="历史">历史</button>
             <button data-panel="downloads" data-t="下载">下载</button>
             <button data-panel="notes" data-t="笔记">笔记</button>
+            <button data-panel="passwords" data-t="密码">密码</button>
             <button data-panel="extensions" data-t="插件">插件</button>
             <button data-panel="settings" class="panel-tab-icon" data-tt="设置" title="设置" aria-label="设置">
               <svg viewBox="0 0 16 16" fill="none"><path d="M2.6 5.2h10.8M2.6 10.8h10.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6.2" cy="5.2" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="9.8" cy="10.8" r="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
@@ -581,6 +588,28 @@
             <div class="panel-foot ext-foot">
               <button class="btn ghost sm" id="ext-dev-folder" data-t="加载已解压的插件">加载已解压的插件</button>
               <button class="btn ghost sm" id="ext-dev-file" data-t="安装 .crx / .zip">安装 .crx / .zip</button>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="passwords" hidden>
+            <div class="pwd-head">
+              <div class="pwd-head-text">
+                <span class="pwd-title" data-t="密码库">密码库</span>
+                <span class="pwd-hint" id="pwd-hint">—</span>
+              </div>
+              <label class="pwd-switch" data-tt="自动填充并提示保存密码" title="自动填充并提示保存密码">
+                <input type="checkbox" id="pwd-autosave" checked aria-label="自动填充并提示保存密码" />
+                <span class="pwd-switch-ui"></span>
+              </label>
+            </div>
+            <div class="panel-search">
+              <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <input id="pwd-search" type="text" spellcheck="false" autocomplete="off" data-tp="搜索网站或账号" placeholder="搜索网站或账号" />
+            </div>
+            <div class="list" id="pwd-list"></div>
+            <div class="panel-foot">
+              <button class="btn ghost" id="pwd-reset-never" data-t="恢复保存提示">恢复保存提示</button>
+              <button class="btn ghost danger-text" id="pwd-clear" data-t="清空全部密码">清空全部密码</button>
             </div>
           </div>
 

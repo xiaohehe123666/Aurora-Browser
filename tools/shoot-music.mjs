@@ -319,5 +319,62 @@ if (want('restore')) {
   }
 }
 
+if (want('imm')) {
+  // 沉浸模式：封面/黑胶舞台 + 歌词 + 控制 + 进度 + 音量 + 双击封面 / Esc 退出
+  const profile = freshProfile('imm');
+  const { result: r } = await runEval(profile, `(async () => {
+    ${PRE}
+    await sleep(1200);
+    A.openMusicTab();
+    await waitPage();
+    await sleep(600);
+    await me('document.getElementById("imm-btn").click()');
+    await sleep(300);
+    const before = await me('JSON.stringify({ imm: window.__auroraMusicPage.state.imm, toast: document.getElementById("toast").textContent, hidden: document.getElementById("imm").hidden })');
+    await me('window.__auroraMusicPage.addPaths(' + JSON.stringify(${JSON.stringify([f1, f2])}) + ')');
+    await sleep(600);
+    await me('window.__auroraMusicPage.openLocal(0)');
+    await sleep(1500);
+    await me('document.getElementById("imm-btn").click()');
+    await sleep(1400);
+    const open = await me('JSON.stringify((() => { const imm = document.getElementById("imm"); const cover = document.getElementById("imm-cover"); const img = document.getElementById("imm-cover-img"); const lineOn = document.querySelector("#imm-lyrics-track .imm-line.on"); const track = document.getElementById("imm-lyrics-track"); return { hidden: imm.hidden, stateImm: window.__auroraMusicPage.state.imm, display: getComputedStyle(imm).display, playing: imm.classList.contains("playing"), title: document.getElementById("imm-title").textContent, artist: document.getElementById("imm-artist").textContent, album: document.getElementById("imm-album").textContent, src: document.getElementById("imm-src").textContent, kicker: document.getElementById("imm-kicker").textContent, coverHas: cover.classList.contains("has-img"), coverLoaded: !!(img.naturalWidth > 0), vinylHas: document.getElementById("imm-vinyl-label").classList.contains("has-img"), lines: document.querySelectorAll("#imm-lyrics-track .imm-line").length, onText: lineOn ? lineOn.textContent : "", past: document.querySelectorAll("#imm-lyrics-track .imm-line.past").length, trackTf: track.style.transform, lyricHas: document.getElementById("imm-lyrics").classList.contains("has"), barW: parseFloat(document.getElementById("imm-bar-fill").style.width) || 0, cur: document.getElementById("imm-cur").textContent, dur: document.getElementById("imm-dur").textContent, vol: document.getElementById("imm-vol").value, qinfo: document.getElementById("imm-qinfo").textContent }; })())');
+    await me('document.getElementById("imm-play").click()');
+    await sleep(500);
+    const paused = await me('JSON.stringify({ playing: document.getElementById("imm").classList.contains("playing"), kicker: document.getElementById("imm-kicker").textContent, paused: document.getElementById("audio").paused })');
+    await me('document.getElementById("imm-play").click()');
+    await sleep(500);
+    await me('document.getElementById("imm-next").click()');
+    await sleep(1100);
+    const nextS = await me('JSON.stringify({ title: document.getElementById("imm-title").textContent, index: window.__auroraMusicPage.state.index, lines: document.querySelectorAll("#imm-lyrics-track .imm-line").length, empty: !document.getElementById("imm-lyrics").classList.contains("has") })');
+    const seek = await me('JSON.stringify((() => { const bar = document.getElementById("imm-bar"); const rc = bar.getBoundingClientRect(); bar.dispatchEvent(new PointerEvent("pointerdown", { clientX: rc.left + rc.width * 0.4, clientY: rc.top + 10, bubbles: true, pointerId: 7 })); bar.dispatchEvent(new PointerEvent("pointerup", { clientX: rc.left + rc.width * 0.4, clientY: rc.top + 10, bubbles: true, pointerId: 7 })); return document.getElementById("audio").currentTime; })())');
+    await sleep(300);
+    const afterSeek = await me('document.getElementById("audio").currentTime');
+    await me('(() => { const v = document.getElementById("imm-vol"); v.value = "35"; v.dispatchEvent(new Event("input", { bubbles: true })); return 1; })()');
+    await sleep(200);
+    const volState = await me('JSON.stringify({ vol: document.getElementById("audio").volume, main: document.getElementById("vol").value, p: document.getElementById("imm-vol").style.getPropertyValue("--p") })');
+    await me('window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", key: "Escape", bubbles: true }))');
+    await sleep(300);
+    const closed = await me('JSON.stringify({ imm: window.__auroraMusicPage.state.imm, hidden: document.getElementById("imm").hidden, bodyCls: document.body.classList.contains("imm-on") })');
+    await me('window.__auroraMusicPage.openLocal(0)');
+    await sleep(1200);
+    await me('document.getElementById("cover").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))');
+    await sleep(1600);
+    const again = await me('JSON.stringify({ imm: window.__auroraMusicPage.state.imm, hidden: document.getElementById("imm").hidden, title: document.getElementById("imm-title").textContent })');
+    return JSON.stringify({ before, open, paused, nextS, seek, afterSeek, volState, closed, again });
+  })()`, { label: 'music-imm', shot: 'music-immersive', timeout: 180000 });
+  const d = r || {};
+  console.log('--- imm ---');
+  check('未播放时入口给出提示且不打开', d.before && d.before.imm === false && d.before.hidden === true && /沉浸/.test(d.before.toast || ''), d.before);
+  check('沉浸模式打开：全屏覆盖层 + 歌曲信息/封面/来源/播放态', d.open && d.open.hidden === false && d.open.stateImm === true && d.open.display === 'flex' && d.open.playing === true && d.open.title === '测试曲目' && d.open.artist === 'Aurora 测试' && d.open.album === '《回归测试专辑》' && d.open.src === '本地文件' && d.open.kicker === 'NOW PLAYING' && d.open.coverHas === true && d.open.coverLoaded === true && d.open.vinylHas === true, d.open);
+  check('沉浸歌词渲染 4 行并高亮当前行、滑动定位', d.open && d.open.lines === 4 && d.open.lyricHas === true && /第一行|第二行|第三行|结束/.test(d.open.onText || '') && /translate3d/.test(d.open.trackTf || ''), d.open && { lines: d.open.lines, on: d.open.onText, tf: d.open.trackTf });
+  check('进度/时长/音量/队列信息同步', d.open && d.open.barW > 0 && /\d:\d\d/.test(d.open.cur || '') && /\d:\d\d/.test(d.open.dur || '') && d.open.vol === '80' && /队列 1 \/ 2/.test(d.open.qinfo || ''), d.open && { barW: d.open.barW, cur: d.open.cur, dur: d.open.dur, vol: d.open.vol, q: d.open.qinfo });
+  check('沉浸内暂停/继续按钮生效', d.paused && d.paused.paused === true && d.paused.playing === false && d.paused.kicker === 'PAUSED', d.paused);
+  check('沉浸内下一首：切到第 2 首并显示无歌词占位', d.nextS && d.nextS.title === '02 - 无标签' && d.nextS.index === 1 && d.nextS.lines === 0 && d.nextS.empty === true, d.nextS);
+  check('沉浸进度条点击可跳转', d.seek > 0.8 && Math.abs(d.afterSeek - d.seek) < 0.6, { seek: d.seek, afterSeek: d.afterSeek });
+  check('沉浸音量滑块与主音量联动', d.volState && Math.abs(d.volState.vol - 0.35) < 0.02 && d.volState.main === '35' && d.volState.p === '35%', d.volState);
+  check('Esc 退出沉浸模式', d.closed && d.closed.imm === false && d.closed.hidden === true && d.closed.bodyCls === false, d.closed);
+  check('双击封面可重新进入沉浸模式', d.again && d.again.imm === true && d.again.hidden === false && d.again.title === '测试曲目', d.again);
+}
+
 console.log(failed ? `\nFAILED: ${failed}` : '\nALL PASS');
 process.exit(failed ? 1 : 0);
