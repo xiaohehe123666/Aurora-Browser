@@ -4,7 +4,7 @@
 
 **Aurora** 是一款为桌面而生的浏览器：Electron / Chromium 内核，界面纯色、安静、没有任何多余的东西，但真正每天会用的功能一个不少——标签随手拖着排、 Word / Excel / PPT / PDF 拖进来就能改、音乐就在旁边放。
 
-[![Version](https://img.shields.io/badge/version-1.40.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.41.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#下载安装)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -20,7 +20,7 @@
 - **音乐沉浸模式**：全屏高级播放器，背景随专辑封面高斯模糊，黑胶旋转、均衡条律动、歌词与播放控制一屏呈现，纯色克制无多余装饰。
 - **广告净化**：自动识别页面广告并隐藏（横幅 / 信息流 / 广告联盟 iframe 等），不误伤正文；识别不到时点一下进入手动点选，点哪删哪，规则按站点记住。
 - **密码库**：登录后右上角弹出保存浮层，密码用系统级加密保存在本机（明文不落盘）；再次访问同站自动填充。侧栏「密码」面板可搜索、显示、复制、删除、清空，支持「永不保存此站」。
-- **网页翻译**：地址栏文A按钮或 `Ctrl + Alt + T` 一键译成中文，标题、正文、占位符一并翻译，再点还原原文；源语言与目标一致时自动反向翻译。
+- **网页翻译（多语言）**：地址栏文A按钮或 `Ctrl + Alt + T` 一键翻译，标题、正文、占位符、页面标题一并翻译，再点还原原文。点按钮旁小箭头或右键可打开语言浮层，支持简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 等 16 种目标语言；已译页面切换语言直接重译，切回用过的语言秒出缓存；源语言与目标一致时自动反向翻译。主菜单与页面操作菜单同样有「翻译语言」入口。
 - **截图增强**：截取可见区域、截取整页，以及 `Ctrl + Alt + S` 框选区域截图（实时尺寸提示、Esc 取消）；图片自动保存到下载文件夹并同步写入剪贴板。
 - **自动更新**：启动后静默检查 GitHub Release，有新版本时弹出更新窗口展示版本说明、下载进度，一键下载安装包并「重启并安装」；主菜单可随时手动检查更新。
 - **顺手的页面缩放**：火狐式步进缩放（− / 百分比 / ＋）收进三条横杠主菜单，支持 `Ctrl + 滚轮`，50% – 220%，可按网站记住比例。
@@ -31,14 +31,16 @@
 | --- | --- | --- |
 | ![音乐](docs/screenshots/music.png) | ![文档](docs/screenshots/office.png) | ![设置](docs/screenshots/settings.png) |
 
+![网页翻译 · 多语言切换](docs/screenshots/translate.png)
+
 ## 下载安装
 
 前往 [Releases](https://github.com/xiaohehe123666/Aurora-Browser/releases/latest) 下载：
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.40.0.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.40.0.exe` | 免安装便携版，双击即可运行 |
+| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.41.0.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
+| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.41.0.exe` | 免安装便携版，双击即可运行 |
 | Android | `Aurora-Browser-1.13.0-android.apk` | Android 版安装包（独立版本号） |
 
 官网：<https://aurorab.cc.cd>
@@ -91,7 +93,8 @@ docs/screenshots/    界面截图
 
 | 版本 | 内容 |
 | --- | --- |
-| **1.40.0** | 密码保存与自动填充、网页翻译、截图增强（整页 / 区域 / 剪贴板）、自动更新（GitHub Release 检查 + 一键下载安装） |
+| **1.41.0** | 翻译系统支持多语言切换：16 种目标语言浮层（按钮小箭头 / 右键 / 主菜单 / 页面操作菜单），已译页面直接重译，切回命中缓存，源语言与目标一致自动反向，页面标题同步翻译；翻译内核升级（语种投票识别、重试、MyMemory 长句分段兜底、LRU 缓存、零宽字符清理） |
+| 1.40.0 | 密码保存与自动填充、网页翻译、截图增强（整页 / 区域 / 剪贴板）、自动更新（GitHub Release 检查 + 一键下载安装） |
 | 1.39.0 | 广告净化：自动识别并隐藏广告，识别不到时手动点选元素移除，规则按站点记住 |
 | 1.38.0 | 音乐沉浸模式：全屏高级播放器，专辑封面高斯模糊背景、黑胶旋转、均衡条律动 |
 | 1.37.0 | 音乐登录支持 QQ 音乐扫码，网易云与 QQ 音乐双账号各自显示头像与昵称 |

@@ -1653,10 +1653,31 @@ function passwordMeta(p) {
   return { id: p.id, origin: p.origin, username: p.username || '', createdAt: p.createdAt || 0, updatedAt: p.updatedAt || 0 };
 }
 
-/* ---- 网页翻译：Google 免费接口优先，MyMemory 兜底，带内存缓存 ---- */
+/* ---- 网页翻译：Google 免费接口优先，MyMemory 兜底，支持多目标语言 + 内存缓存 ---- */
 const translateCache = new Map();
 const TRANSLATE_GOOGLE = 'https://clients5.google.com/translate_a/t?client=dict-chrome-ex';
 const TRANSLATE_MYMEMORY = 'https://api.mymemory.translated.net/get';
+const TRANSLATE_TARGETS = {
+  'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW', en: 'en', ja: 'ja', ko: 'ko', fr: 'fr', de: 'de', es: 'es',
+  ru: 'ru', pt: 'pt', it: 'it', ar: 'ar', th: 'th', vi: 'vi', tr: 'tr', nl: 'nl', id: 'id', hi: 'hi', pl: 'pl', uk: 'uk'
+};
+const TRANSLATE_LANG_ALIAS = {
+  zh: 'zh-CN', 'zh-cn': 'zh-CN', 'zh-hans': 'zh-CN', 'zh-sg': 'zh-CN', 'zh-hans-cn': 'zh-CN',
+  'zh-tw': 'zh-TW', 'zh-hk': 'zh-TW', 'zh-mo': 'zh-TW', 'zh-hant': 'zh-TW', 'zh-hant-tw': 'zh-TW',
+  'pt-br': 'pt', 'pt-pt': 'pt', 'en-us': 'en', 'en-gb': 'en'
+};
+
+/** 归一化语言代码：zh / zh-Hans → zh-CN，zh-Hant / zh-HK → zh-TW，en-US → en；未知返回空串 */
+function normalizeTranslateLang(code) {
+  const raw = String(code || '').trim();
+  if (!raw) return '';
+  const k = raw.toLowerCase().replace(/_/g, '-');
+  if (TRANSLATE_LANG_ALIAS[k]) return TRANSLATE_LANG_ALIAS[k];
+  if (TRANSLATE_TARGETS[raw]) return TRANSLATE_TARGETS[raw];
+  const base = k.split('-')[0];
+  if (TRANSLATE_TARGETS[base]) return TRANSLATE_TARGETS[base];
+  return '';
+}
 
 async function fetchTimed(url, opts = {}, timeoutMs = 10000) {
   const ctrl = new AbortController();
@@ -1670,46 +1691,110 @@ async function fetchTimed(url, opts = {}, timeoutMs = 10000) {
   }
 }
 
+/** 轻量语种猜测：拉丁 / 汉字 / 假名 / 谚文 / 西里尔 / 阿拉伯 / 泰文 */
 function guessLang(texts) {
-  const sample = texts.join(' ').slice(0, 800);
-  const cjk = (sample.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
-  const latin = (sample.match(/[A-Za-z]/g) || []).length;
-  if (cjk > 0 && cjk * 2 >= latin) return 'zh-CN';
+  const sample = (Array.isArray(texts) ? texts : []).join(' ').slice(0, 1200);
+  const count = (re) => (sample.match(re) || []).length;
+  const kana = count(/[\u3040-\u30ff]/g);
+  const hangul = count(/[\uac00-\ud7af]/g);
+  const han = count(/[\u3400-\u9fff]/g);
+  const cyr = count(/[\u0400-\u04ff]/g);
+  const arab = count(/[\u0600-\u06ff]/g);
+  const thai = count(/[\u0e00-\u0e7f]/g);
+  const latin = count(/[A-Za-z]/g);
+  const total = kana + hangul + han + cyr + arab + thai + latin;
+  if (!total) return 'en';
+  if (kana >= 2 && kana + han >= total * 0.2) return 'ja';
+  if (hangul >= 2 && hangul >= total * 0.2) return 'ko';
+  if (han >= 2 && han >= total * 0.2) return 'zh-CN';
+  if (cyr >= 2 && cyr >= total * 0.2) return 'ru';
+  if (arab >= 2 && arab >= total * 0.2) return 'ar';
+  if (thai >= 2 && thai >= total * 0.2) return 'th';
   return 'en';
 }
 
+function decodeEntities(s) {
+  return String(s == null ? '' : s)
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&apos;|&#x27;/gi, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d{1,7});/g, (_, n) => { try { return String.fromCodePoint(Number(n) || 32); } catch { return ' '; } })
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, n) => { try { return String.fromCodePoint(parseInt(n, 16) || 32); } catch { return ' '; } })
+    .replace(/&amp;/g, '&');
+}
+
+/** Google 免费接口支持一次请求携带多个 q，返回 [{text, lang}] 数组 */
 async function googleTranslate(texts, target) {
   const url = `${TRANSLATE_GOOGLE}&sl=auto&tl=${encodeURIComponent(target)}${texts.map((x) => '&q=' + encodeURIComponent(x)).join('')}`;
   const data = await fetchTimed(url, {}, 9000);
   let rows = data;
   if (!Array.isArray(rows)) throw new Error('bad-shape');
-  if (rows.length && !Array.isArray(rows[0])) rows = [rows];
+  if (rows.length && !Array.isArray(rows[0]) && typeof rows[0] !== 'object') rows = [rows];
+  if (rows.length === 1 && Array.isArray(rows[0]) && Array.isArray(rows[0][0])) rows = rows[0];
   const out = rows.map((r) => {
-    if (Array.isArray(r)) return { text: String(r[0] == null ? '' : r[0]), lang: String(r[1] || '') };
-    if (r && typeof r === 'object') return { text: String(r.trans || r.text || ''), lang: String(r.src || '') };
-    return { text: String(r == null ? '' : r), lang: '' };
+    if (Array.isArray(r)) return { text: decodeEntities(r[0] == null ? '' : r[0]), lang: String(r[1] || '') };
+    if (r && typeof r === 'object') return { text: decodeEntities(r.trans || r.text || ''), lang: String(r.src || '') };
+    return { text: decodeEntities(r), lang: '' };
   });
   if (out.length !== texts.length) throw new Error('count-mismatch');
   return out;
 }
 
-async function myMemoryTranslate(text, source, target) {
-  const langpair = `${encodeURIComponent(source || 'en')}|${encodeURIComponent(target)}`;
-  const data = await fetchTimed(`${TRANSLATE_MYMEMORY}?q=${encodeURIComponent(text.slice(0, 480))}&langpair=${langpair}`, {}, 8000);
-  const t = data && data.responseData && data.responseData.translatedText;
-  if (typeof t !== 'string' || !t) throw new Error('empty');
-  return t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+/** 把长文本按句切成 ≤ max 字的片段，便于 MyMemory 逐段翻译 */
+function splitForMemory(text, max = 450) {
+  const s = String(text || '');
+  if (s.length <= max) return [s];
+  const parts = [];
+  let rest = s;
+  while (rest.length > max) {
+    const head = rest.slice(0, max);
+    let cut = -1;
+    for (let i = head.length - 1; i >= max * 0.5; i--) {
+      if (/[。！？!?.;；,\n]/.test(head[i])) { cut = i + 1; break; }
+    }
+    if (cut < 0) cut = max;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) parts.push(rest);
+  return parts;
 }
 
-async function translateTexts(texts, target, sourceHint) {
-  const clean = (Array.isArray(texts) ? texts : []).slice(0, 400).map((x) => String(x == null ? '' : x).slice(0, 2000));
-  const src = sourceHint || guessLang(clean);
+async function myMemoryTranslate(text, source, target) {
+  const src = normalizeTranslateLang(source) || guessLang([text]);
+  const langpair = `${encodeURIComponent(src)}|${encodeURIComponent(target)}`;
+  const pieces = splitForMemory(text);
+  const outs = [];
+  for (const piece of pieces) {
+    const data = await fetchTimed(`${TRANSLATE_MYMEMORY}?q=${encodeURIComponent(piece)}&langpair=${langpair}`, {}, 8000);
+    const t = data && data.responseData && data.responseData.translatedText;
+    if (typeof t !== 'string' || !t) throw new Error('empty');
+    outs.push(decodeEntities(t));
+  }
+  const glue = /^(zh|ja|ko)/.test(target) ? '' : ' ';
+  return outs.join(glue);
+}
+
+async function translateTexts(texts, targetRaw, sourceHint) {
+  const target = normalizeTranslateLang(targetRaw) || 'zh-CN';
+  const clean = (Array.isArray(texts) ? texts : []).slice(0, 800).map((x) => String(x == null ? '' : x).slice(0, 2000));
+  const src = normalizeTranslateLang(sourceHint) || guessLang(clean);
   const results = new Array(clean.length).fill(null);
+  const cleanOut = (s) => String(s == null ? '' : s).replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').replace(/\u00a0/g, ' ').trim();
+  const cacheKey = (t) => `${target}\u0001${t}`;
   const pending = [];
   clean.forEach((text, i) => {
-    const key = `${target}|${text}`;
-    if (translateCache.has(key)) results[i] = translateCache.get(key);
-    else pending.push({ text, i });
+    const key = cacheKey(text);
+    if (translateCache.has(key)) {
+      const hit = translateCache.get(key);
+      translateCache.delete(key);
+      translateCache.set(key, hit);
+      results[i] = hit;
+    } else {
+      pending.push({ text, i });
+    }
   });
 
   let provider = '';
@@ -1718,7 +1803,7 @@ async function translateTexts(texts, target, sourceHint) {
   const batches = [];
   let cur = [];
   let curLen = 0;
-  need.forEach((p) => {
+  for (const p of need) {
     const len = encodeURIComponent(p.text).length + 3;
     if (cur.length && (cur.length >= 20 || curLen + len > 5200)) {
       batches.push(cur);
@@ -1727,54 +1812,77 @@ async function translateTexts(texts, target, sourceHint) {
     }
     cur.push(p);
     curLen += len;
-  });
+  }
   if (cur.length) batches.push(cur);
+
+  const votes = new Map();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const memoryFill = async (list) => {
+    for (const p of list) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const t = cleanOut(await myMemoryTranslate(p.text, src, target));
+          results[p.i] = t;
+          provider = provider || 'mymemory';
+          translateCache.set(cacheKey(p.text), t);
+          break;
+        } catch {
+          if (attempt === 0) await sleep(180);
+        }
+      }
+      if (typeof results[p.i] !== 'string') results[p.i] = null;
+    }
+  };
 
   let googleOk = true;
   for (const batch of batches) {
     let rows = null;
     if (googleOk) {
-      try {
-        rows = await googleTranslate(batch.map((p) => p.text), target);
-        provider = provider || 'google';
-      } catch {
-        googleOk = false;
-        rows = null;
+      for (let attempt = 0; attempt < 2 && !rows; attempt++) {
+        try {
+          rows = await googleTranslate(batch.map((p) => p.text), target);
+          provider = provider || 'google';
+        } catch {
+          rows = null;
+          if (attempt === 0) await sleep(220);
+        }
       }
+      if (!rows) googleOk = false;
     }
     if (rows) {
       batch.forEach((p, k) => {
-        const t = rows[k] ? rows[k].text : '';
+        const row = rows[k];
+        const t = row ? cleanOut(row.text) : '';
+        if (row && row.lang) {
+          const lg = normalizeTranslateLang(row.lang);
+          if (lg) votes.set(lg, (votes.get(lg) || 0) + 1);
+        }
         if (t) {
           results[p.i] = t;
-          translateCache.set(`${target}|${p.text}`, t);
+          translateCache.set(cacheKey(p.text), t);
         }
       });
+      const missing = batch.filter((p) => typeof results[p.i] !== 'string');
+      if (missing.length) await memoryFill(missing);
       continue;
     }
-    /* 兜底：MyMemory 逐条翻译 */
-    for (const p of batch) {
-      try {
-        const t = await myMemoryTranslate(p.text, src, target);
-        results[p.i] = t;
-        provider = provider || 'mymemory';
-        translateCache.set(`${target}|${p.text}`, t);
-      } catch {
-        results[p.i] = null;
-      }
-    }
+    await memoryFill(batch);
   }
 
   if (translateCache.size > 4000) {
     for (const k of [...translateCache.keys()].slice(0, 1500)) translateCache.delete(k);
   }
+
+  let detected = src;
+  if (votes.size) detected = [...votes.entries()].sort((a, b) => b[1] - a[1])[0][0];
   const translated = results.filter((x) => typeof x === 'string').length;
-  if (need.length && !translated) return { ok: false, error: 'translate-failed', detected: src };
+  if (need.length && !translated) return { ok: false, error: 'translate-failed', detected, target };
   return {
     ok: true,
-    texts: results.map((x, i) => (typeof x === 'string' ? x : clean[i])),
+    texts: results.map((x, i) => (typeof x === 'string' && x ? x : clean[i])),
     provider: provider || 'cache',
-    detected: src
+    detected,
+    target
   };
 }
 

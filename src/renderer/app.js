@@ -1923,11 +1923,14 @@
       tab.error = null;
       tab.adcleanOn = false;
       tab.translated = false;
+      tab.translateLang = '';
+      tab.translateSrc = '';
       tab.pwdOn = false;
       tab.pwdAutoTried = false;
       if (adclean.tabId === tab.id) { adclean.picking = false; adclean.tabId = null; }
       if (pwd.prompt && pwd.prompt.tabId === tab.id) closePasswordPrompt();
       if (shotPick) cancelRegionShot();
+      if (tab.id === state.activeId && translate.pop) closeTranslatePopover();
       if (tab.id === state.activeId) updateChrome();
       resetTabIcon(tab);
       tab.favicon = null;
@@ -2569,14 +2572,29 @@
     }
     /* 网页翻译：普通网页可用，翻译中脉动，已翻译高亮 */
     const tb = $('btn-translate');
+    let transVisible = false;
     if (tb) {
       const canTrans = !isStart && adCleanable(tab);
+      transVisible = canTrans;
       const busy = translate.busy && translate.tabId === tab.id;
       tb.hidden = !canTrans;
       tb.classList.toggle('on', !!tab.translated);
       tb.classList.toggle('busy', busy);
       tb.setAttribute('aria-pressed', tab.translated ? 'true' : 'false');
-      tb.title = busy ? '正在翻译…' : (tab.translated ? '显示原文 (Ctrl + Alt + T)' : '翻译网页 (Ctrl + Alt + T)');
+      const curTarget = translateTargetLang();
+      tb.title = busy
+        ? '正在翻译…'
+        : (tab.translated
+          ? `显示原文（当前：${langLabel(tab.translateLang || curTarget)}） (Ctrl + Alt + T)`
+          : `翻译网页为 ${langLabel(curTarget)} (Ctrl + Alt + T)`);
+      tb.dataset.tt = tb.title;
+    }
+    const tm = $('btn-translate-more');
+    if (tm) {
+      tm.hidden = !transVisible;
+      tm.title = `选择翻译语言（当前：${langLabel(translateTargetLang())}）`;
+      tm.dataset.tt = tm.title;
+      if (!transVisible && translate.pop) closeTranslatePopover();
     }
     paintReload(tab);
     syncNav(tab);
@@ -5155,6 +5173,7 @@
   function closeMenus() {
     document.querySelectorAll('.menu-pop, .am-sub').forEach((m) => m.remove());
     document.querySelectorAll('.app-menu .am-item.open').forEach((el) => el.classList.remove('open'));
+    if (translate.pop) closeTranslatePopover();
   }
 
   function menuItemHtml(it) {
@@ -5310,6 +5329,7 @@
       { id: 'split', label: state.split ? '退出分屏' : '分屏', acc: 'Ctrl+Shift+S', icon: SVG.split, action: toggleSplit },
       { id: 'reader', label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab) },
       { id: 'translate', label: tab && tab.translated ? '显示原文' : '翻译网页', acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) },
+      { id: 'translate-lang', label: `翻译语言 · ${langLabel(translateTargetLang())}`, icon: SVG.globe, sub: translateLangMenuItems() },
       { id: 'shot-region', label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) },
       { node: () => buildZoomRow(tab) },
       { sep: true },
@@ -5351,6 +5371,7 @@
       ...zoomMenuSection(tab, isStart),
       { sep: true },
       { label: tab.translated ? '显示原文' : `翻译为${langLabel(translateTargetLang())}`, acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab), disabled: isStart },
+      { label: '翻译语言…', icon: SVG.globe, action: () => openTranslatePopover($('btn-pagemenu')), disabled: isStart },
       { label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab), disabled: isStart },
       { label: ink.on ? '退出批画' : '批画本页', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on), disabled: isStart },
       { label: adclean.picking ? '取消选择元素' : '净化页面（移除广告）', icon: SVG.adclean, action: () => runAdClean(tab), disabled: isStart },
@@ -5438,7 +5459,8 @@
     items.push({ label: '截取可见区域', action: () => captureTab(tab, false) });
     items.push({ label: '截取整页', action: () => captureTab(tab, true) });
     items.push({ label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) });
-    items.push({ label: tab.translated ? '显示原文' : '翻译网页', acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) });
+    items.push({ label: tab.translated ? '显示原文' : `翻译为${langLabel(translateTargetLang())}`, acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) });
+    items.push({ label: '翻译语言…', icon: SVG.globe, action: () => openTranslatePopover($('btn-translate-more')) });
     items.push({ label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', action: () => toggleReader(tab) });
     items.push({ label: ink.on ? '退出批画' : '批画本页', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on) });
     items.push({ label: '净化页面（移除广告）', icon: SVG.adclean, action: () => runAdClean(tab) });
@@ -6453,7 +6475,7 @@
   const TRANS_CODE = `(() => {
     if (window.__auroraTrans) return { ok: true, ready: true, translated: !!window.__auroraTrans.isTranslated() };
     const SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1, TEXTAREA: 1, OPTION: 1, SELECT: 1, SVG: 1, CANVAS: 1, MATH: 1, KBD: 1, SAMP: 1 };
-    const state = { storage: [], attrStorage: [], translated: false, plan: null };
+    const state = { storage: [], attrStorage: [], translated: false, plan: null, titleBackup: null };
     const visibleEl = (el) => {
       if (!el || el.nodeType !== 1) return false;
       try {
@@ -6508,7 +6530,18 @@
           attrItems.push({ el: el, attr: a, raw: v, key: key });
         }
       }
-      state.plan = { items: items, attrItems: attrItems, keys: Array.from(uniq.keys()).slice(0, 600) };
+      const titleRaw = String(document.title || '');
+      let titleKey = '';
+      if (useful(titleRaw)) {
+        titleKey = titleRaw.replace(/\\s+/g, ' ').trim();
+        if (!uniq.has(titleKey)) uniq.set(titleKey, uniq.size);
+      }
+      let keys = Array.from(uniq.keys());
+      if (keys.length > 600) {
+        keys = keys.slice(0, 600);
+        if (titleKey && keys.indexOf(titleKey) < 0) keys[599] = titleKey;
+      }
+      state.plan = { items: items, attrItems: attrItems, keys: keys, docTitle: titleKey ? { raw: titleRaw, key: titleKey } : null };
       return { texts: state.plan.keys, htmlLang: (document.documentElement.getAttribute('lang') || '').slice(0, 20), nodes: items.length, attrs: attrItems.length };
     };
     const apply = (map) => {
@@ -6531,6 +6564,11 @@
         state.attrStorage.push({ el: at.el, attr: at.attr, raw: at.raw });
         try { at.el.setAttribute(at.attr, tr); applied++; } catch (e) {}
       }
+      if (plan.docTitle && typeof map[plan.docTitle.key] === 'string' && map[plan.docTitle.key] && document.title === plan.docTitle.raw) {
+        state.titleBackup = plan.docTitle.raw;
+        document.title = map[plan.docTitle.key];
+        applied++;
+      }
       state.translated = applied > 0;
       return { ok: true, applied: applied };
     };
@@ -6544,6 +6582,10 @@
         const s = state.attrStorage[i];
         try { if (s.el) { s.el.setAttribute(s.attr, s.raw); n++; } } catch (e) {}
       }
+      if (state.titleBackup != null) {
+        try { document.title = state.titleBackup; n++; } catch (e) {}
+        state.titleBackup = null;
+      }
       state.storage = [];
       state.attrStorage = [];
       state.translated = false;
@@ -6554,83 +6596,260 @@
     return { ok: true, ready: true, translated: false };
   })()`;
 
-  const translate = { busy: false, tabId: null };
+  /** 支持的目标语言（与主进程 normalizeTranslateLang 保持一致） */
+  const TRANS_LANGS = [
+    { code: 'zh-CN', label: '简体中文' },
+    { code: 'zh-TW', label: '繁體中文' },
+    { code: 'en', label: 'English' },
+    { code: 'ja', label: '日本語' },
+    { code: 'ko', label: '한국어' },
+    { code: 'fr', label: 'Français' },
+    { code: 'de', label: 'Deutsch' },
+    { code: 'es', label: 'Español' },
+    { code: 'ru', label: 'Русский' },
+    { code: 'pt', label: 'Português' },
+    { code: 'it', label: 'Italiano' },
+    { code: 'ar', label: 'العربية' },
+    { code: 'th', label: 'ไทย' },
+    { code: 'vi', label: 'Tiếng Việt' },
+    { code: 'tr', label: 'Türkçe' },
+    { code: 'nl', label: 'Nederlands' }
+  ];
+
+  const translate = { busy: false, tabId: null, pop: null };
   let lastTranslate = null;
 
-  function translateTargetLang() {
-    return String((state.settings && state.settings.translateTarget) || 'zh-CN');
-  }
-
-  function guessSourceLang(texts, htmlLang) {
-    const lang = String(htmlLang || '').toLowerCase();
-    if (lang) {
-      if (lang.startsWith('zh')) return 'zh-CN';
-      if (lang.startsWith('en')) return 'en';
-      if (lang.startsWith('ja')) return 'ja';
-      if (lang.startsWith('ko')) return 'ko';
-      return lang.split('-')[0];
-    }
-    const sample = (texts || []).slice(0, 40).join(' ').slice(0, 600);
-    const cjk = (sample.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
-    const latin = (sample.match(/[A-Za-z]/g) || []).length;
-    if (cjk > 0 && cjk * 2 >= latin) return 'zh';
-    return 'en';
+  function normLang(code) {
+    const raw = String(code || '').trim();
+    if (!raw) return '';
+    const k = raw.toLowerCase().replace(/_/g, '-');
+    const alias = {
+      zh: 'zh-CN', 'zh-cn': 'zh-CN', 'zh-hans': 'zh-CN', 'zh-sg': 'zh-CN', 'zh-hans-cn': 'zh-CN',
+      'zh-tw': 'zh-TW', 'zh-hk': 'zh-TW', 'zh-mo': 'zh-TW', 'zh-hant': 'zh-TW', 'zh-hant-tw': 'zh-TW',
+      'pt-br': 'pt', 'pt-pt': 'pt', 'en-us': 'en', 'en-gb': 'en'
+    };
+    if (alias[k]) return alias[k];
+    const exact = TRANS_LANGS.find((x) => x.code.toLowerCase() === k);
+    if (exact) return exact.code;
+    const base = k.split('-')[0];
+    const hit = TRANS_LANGS.find((x) => x.code.toLowerCase() === base || x.code.toLowerCase().split('-')[0] === base);
+    return hit ? hit.code : '';
   }
 
   function langLabel(code) {
-    const c = String(code || '').toLowerCase();
-    if (c.startsWith('zh')) return '中文';
-    if (c.startsWith('en')) return 'English';
-    if (c.startsWith('ja')) return '日本語';
-    if (c.startsWith('ko')) return '한국어';
-    return code;
+    const c = normLang(code) || String(code || '');
+    const hit = TRANS_LANGS.find((x) => x.code === c);
+    return hit ? hit.label : (c ? c.toUpperCase() : t('自动'));
   }
 
-  async function toggleTranslate(tab) {
-    if (!adCleanable(tab)) { showToast(t('当前页面不支持翻译')); return; }
-    if (translate.busy) return;
-    if (tab.translated) {
-      const res = await adCleanEval(tab, 'window.__auroraTrans ? window.__auroraTrans.restore() : 0', true);
-      tab.translated = false;
-      if (tab.id === state.activeId) updateChrome();
-      showToast(typeof res === 'number' && res > 0 ? t('已还原为原文') : t('已显示原文'));
-      return;
+  function translateTargetLang() {
+    return normLang(state.settings && state.settings.translateTarget) || 'zh-CN';
+  }
+
+  function guessSourceLang(texts, htmlLang) {
+    const html = normLang(htmlLang);
+    if (html) return html;
+    const sample = (texts || []).slice(0, 40).join(' ').slice(0, 800);
+    const count = (re) => (sample.match(re) || []).length;
+    const kana = count(/[\u3040-\u30ff]/g);
+    const hangul = count(/[\uac00-\ud7af]/g);
+    const han = count(/[\u3400-\u9fff]/g);
+    const cyr = count(/[\u0400-\u04ff]/g);
+    const arab = count(/[\u0600-\u06ff]/g);
+    const thai = count(/[\u0e00-\u0e7f]/g);
+    const latin = count(/[A-Za-z]/g);
+    const total = kana + hangul + han + cyr + arab + thai + latin;
+    if (!total) return 'en';
+    if (kana >= 2 && kana + han >= total * 0.2) return 'ja';
+    if (hangul >= 2 && hangul >= total * 0.2) return 'ko';
+    if (han >= 2 && han >= total * 0.2) return 'zh-CN';
+    if (cyr >= 2 && cyr >= total * 0.2) return 'ru';
+    if (arab >= 2 && arab >= total * 0.2) return 'ar';
+    if (thai >= 2 && thai >= total * 0.2) return 'th';
+    return 'en';
+  }
+
+  /* ---- 语言选择浮层 ---- */
+
+  function closeTranslatePopover() {
+    if (translate.pop) {
+      try { translate.pop.remove(); } catch { /* ignore */ }
+      translate.pop = null;
     }
+    const more = $('btn-translate-more');
+    if (more) more.classList.remove('open');
+  }
+
+  function openTranslatePopover(anchor) {
+    if (translate.pop) { closeTranslatePopover(); return null; }
+    closeMenus();
+    const cur = translateTargetLang();
+    const pop = document.createElement('div');
+    pop.className = 'trans-pop';
+    pop.id = 'trans-pop';
+    pop.setAttribute('role', 'menu');
+    pop.setAttribute('aria-label', t('选择翻译语言'));
+    pop.innerHTML = `<div class="trans-pop-head">
+        <div class="trans-pop-title">${escapeHtml(t('翻译为'))}</div>
+        <div class="trans-pop-cur">${escapeHtml(t('当前'))} · ${escapeHtml(langLabel(cur))}</div>
+      </div>
+      <div class="trans-pop-grid">
+        ${TRANS_LANGS.map((l) => `<div class="trans-pop-item${l.code === cur ? ' on' : ''}" role="menuitemradio" aria-checked="${l.code === cur ? 'true' : 'false'}" data-lang="${l.code}"><span class="lang">${escapeHtml(l.label)}</span><span class="code">${escapeHtml(l.code)}</span></div>`).join('')}
+      </div>
+      <div class="trans-pop-foot">${escapeHtml(t('点击切换目标语言，当前页已翻译时直接重译为新语言。'))}</div>`;
+    document.body.appendChild(pop);
+    translate.pop = pop;
+
+    let r = null;
+    if (anchor && anchor.getBoundingClientRect) r = anchor.getBoundingClientRect();
+    if (!r) {
+      const more = $('btn-translate-more');
+      if (more && !more.hidden) r = more.getBoundingClientRect();
+      else if ($('btn-pagemenu')) r = $('btn-pagemenu').getBoundingClientRect();
+    }
+    const pw = pop.offsetWidth;
+    const ph = pop.offsetHeight;
+    let left = r ? r.right - pw : window.innerWidth - pw - 16;
+    let top = r ? r.bottom + 10 : 104;
+    left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
+    if (top + ph > window.innerHeight - 8) top = Math.max(8, r ? r.top - ph - 10 : window.innerHeight - ph - 8);
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+    const more = $('btn-translate-more');
+    if (more) more.classList.add('open');
+
+    pop.querySelectorAll('.trans-pop-item').forEach((row) => {
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        switchTranslateTarget(row.dataset.lang);
+      });
+    });
+    return pop;
+  }
+
+  function translatePopState() {
+    const pop = document.querySelector('.trans-pop');
+    if (!pop) return { open: false };
+    const b = pop.getBoundingClientRect();
+    return {
+      open: true,
+      rect: { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) },
+      cur: (pop.querySelector('.trans-pop-cur') || {}).textContent || '',
+      items: [...pop.querySelectorAll('.trans-pop-item')].map((x) => ({
+        code: x.dataset.lang,
+        label: (x.querySelector('.lang') || {}).textContent || '',
+        on: x.classList.contains('on')
+      }))
+    };
+  }
+
+  function translateLangMenuItems() {
+    const cur = translateTargetLang();
+    return TRANS_LANGS.map((l) => ({
+      id: 'tl-' + l.code,
+      label: `${l.code === cur ? '✓ ' : ''}${l.label}`,
+      action: () => switchTranslateTarget(l.code)
+    }));
+  }
+
+  /* ---- 翻译 / 切换目标语言 ---- */
+
+  async function switchTranslateTarget(code) {
+    const target = normLang(code);
+    if (!target) return '';
+    closeTranslatePopover();
+    await saveSettings({ translateTarget: target });
+    const tab = activeTab();
+    if (tab && tab.translated && !translate.busy) {
+      if ((tab.translateLang || '') === target) {
+        showToast(`${t('当前已是')}${langLabel(target)}`, 1600);
+      } else {
+        await translateTab(tab, target);
+      }
+    } else {
+      showToast(`${t('翻译语言')}：${langLabel(target)}`, 1600);
+    }
+    updateChrome();
+    return target;
+  }
+
+  async function translateTab(tab, targetPref) {
+    if (!adCleanable(tab)) { showToast(t('当前页面不支持翻译')); return { ok: false }; }
+    if (translate.busy) return { ok: false };
     translate.busy = true;
     translate.tabId = tab.id;
     if (tab.id === state.activeId) updateChrome();
     try {
       await adCleanEval(tab, TRANS_CODE, true);
+      if (tab.translated) {
+        await adCleanEval(tab, 'window.__auroraTrans ? window.__auroraTrans.restore() : 0', true);
+        tab.translated = false;
+      }
       const info = await adCleanEval(tab, 'window.__auroraTrans ? window.__auroraTrans.collect() : null', true);
       if (!info || !Array.isArray(info.texts) || !info.texts.length) {
         showToast(t('这一页没有需要翻译的文字'));
-        return;
+        return { ok: false };
       }
-      const pref = translateTargetLang();
+      const pref = normLang(targetPref) || translateTargetLang();
       const src = guessSourceLang(info.texts, info.htmlLang);
-      const srcPrefix = String(src || '').toLowerCase().split('-')[0];
-      const prefPrefix = pref.toLowerCase().split('-')[0];
-      const target = srcPrefix === prefPrefix ? (prefPrefix === 'zh' ? 'en' : 'zh-CN') : pref;
+      let target = pref;
+      let reversed = false;
+      if (src === pref) {
+        target = pref === 'en' ? 'zh-CN' : 'en';
+        reversed = true;
+      }
       const res = await api.translate.texts({ texts: info.texts, target, source: src }).catch(() => null);
-      lastTranslate = { ok: !!(res && res.ok), target, src, count: info.texts.length, provider: res && res.provider };
+      const detected = normLang(res && res.detected) || src;
+      lastTranslate = {
+        ok: !!(res && res.ok),
+        target,
+        src,
+        detected,
+        reversed,
+        count: info.texts.length,
+        provider: res && res.provider
+      };
       if (!res || !res.ok) {
         showToast(t('翻译失败，请检查网络后重试'), 2600);
-        return;
+        return { ok: false };
       }
       const map = {};
       for (let i = 0; i < info.texts.length; i++) map[info.texts[i]] = res.texts[i];
       const applied = await adCleanEval(tab, `window.__auroraTrans.apply(${JSON.stringify(map)})`, true);
       if (applied && applied.applied > 0) {
         tab.translated = true;
-        showToast(`${t('已翻译为')}${langLabel(target)} · ${applied.applied} ${t('处')}`, 2400);
-      } else {
-        showToast(t('这一页没有需要翻译的文字'));
+        tab.translateLang = target;
+        tab.translateSrc = detected;
+        if (reversed) {
+          showToast(`${t('原文已是')}${langLabel(pref)}，${t('已译为')}${langLabel(target)} · ${applied.applied} ${t('处')}`, 2600);
+        } else {
+          showToast(`${t('已翻译')}：${langLabel(detected)} → ${langLabel(target)} · ${applied.applied} ${t('处')}`, 2400);
+        }
+        return { ok: true, target, detected, applied: applied.applied };
       }
+      showToast(t('这一页没有需要翻译的文字'));
+      return { ok: false };
     } finally {
       translate.busy = false;
       translate.tabId = null;
       if (tab.id === state.activeId) updateChrome();
     }
+  }
+
+  async function toggleTranslate(tab) {
+    if (!adCleanable(tab)) { showToast(t('当前页面不支持翻译')); return { ok: false }; }
+    if (translate.busy) return { ok: false };
+    if (tab.translated) {
+      closeTranslatePopover();
+      const res = await adCleanEval(tab, 'window.__auroraTrans ? window.__auroraTrans.restore() : 0', true);
+      tab.translated = false;
+      tab.translateLang = '';
+      tab.translateSrc = '';
+      if (tab.id === state.activeId) updateChrome();
+      showToast(typeof res === 'number' && res > 0 ? t('已还原为原文') : t('已显示原文'));
+      return { ok: false };
+    }
+    return translateTab(tab);
   }
 
   /* ------------------------------ 框选截图 ------------------------------ */
@@ -6921,6 +7140,10 @@
   function handleCommand(name) {
     const tab = activeTab();
 
+    if (name.startsWith('translate-to:')) {
+      switchTranslateTarget(name.slice('translate-to:'.length));
+      return;
+    }
     if (name.startsWith('tab-')) {
       const idx = parseInt(name.slice(4), 10) - 1;
       if (state.tabs[idx]) activateTab(state.tabs[idx].id);
@@ -6962,6 +7185,7 @@
       case 'screenshot-full': captureTab(tab, true); break;
       case 'screenshot-region': startRegionShot(tab); break;
       case 'translate': toggleTranslate(tab); break;
+      case 'translate-lang': openTranslatePopover($('btn-translate-more')); break;
       case 'check-update': checkUpdateApp(true); break;
       case 'reader': toggleReader(tab); break;
       case 'toggle-split': toggleSplit(); break;
@@ -7024,7 +7248,24 @@
 
     $('btn-star').addEventListener('click', toggleBookmark);
     $('btn-reader').addEventListener('click', () => toggleReader(activeTab()));
-    if ($('btn-translate')) $('btn-translate').addEventListener('click', () => toggleTranslate(activeTab()));
+    if ($('btn-translate')) {
+      $('btn-translate').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (translate.pop) closeTranslatePopover();
+        toggleTranslate(activeTab());
+      });
+      $('btn-translate').addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openTranslatePopover($('btn-translate'));
+      });
+    }
+    if ($('btn-translate-more')) {
+      $('btn-translate-more').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openTranslatePopover($('btn-translate-more'));
+      });
+    }
     if ($('btn-adclean')) $('btn-adclean').addEventListener('click', () => runAdClean(activeTab()));
     $('btn-pagemenu').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -7377,20 +7618,21 @@
     findBar.querySelector('#find-close').addEventListener('click', closeFind);
 
     els.viewport.addEventListener('mousedown', (e) => {
-      if (!e.target.closest('.panel, .menu-pop, .am-sub, .find-bar')) {
+      if (!e.target.closest('.panel, .menu-pop, .am-sub, .find-bar, .trans-pop')) {
         if (state.panel) closePanel();
         closeMenus();
       }
     });
 
     document.addEventListener('mousedown', (e) => {
-      if (!e.target.closest('.menu-pop, .am-sub')) closeMenus();
+      if (!e.target.closest('.menu-pop, .am-sub, .trans-pop, #btn-translate-more')) closeMenus();
     });
 
     window.addEventListener('blur', closeMenus);
 
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
+      if (translate.pop) { closeTranslatePopover(); return; }
       if ($('split-picker') && !$('split-picker').hidden) { closeSplitPicker(); return; }
       if (document.querySelector('.menu-pop')) { closeMenus(); return; }
       if (find.open) closeFind();
@@ -7915,12 +8157,29 @@
         return {
           busy: translate.busy,
           translated: !!(tab && tab.translated),
+          lang: tab ? (tab.translateLang || '') : '',
+          src: tab ? (tab.translateSrc || '') : '',
+          target: translateTargetLang(),
           btnHidden: $('btn-translate') ? $('btn-translate').hidden : null,
           btnOn: $('btn-translate') ? $('btn-translate').classList.contains('on') : null,
+          btnTitle: $('btn-translate') ? $('btn-translate').title : '',
+          moreHidden: $('btn-translate-more') ? $('btn-translate-more').hidden : null,
+          moreTitle: $('btn-translate-more') ? $('btn-translate-more').title : '',
           last: lastTranslate
         };
       },
-      toggleTranslate: () => { const p = toggleTranslate(activeTab()); return p.then(() => ({ translated: !!(activeTab() && activeTab().translated), last: lastTranslate })); },
+      translateLanguages: () => TRANS_LANGS.map((x) => x.code),
+      translateLangLabel: (code) => langLabel(code),
+      translatePopState: () => translatePopState(),
+      openTranslatePopover: () => { const p = openTranslatePopover($('btn-translate-more')); return !!p; },
+      closeTranslatePopover: () => { closeTranslatePopover(); return !translate.pop; },
+      translatePopClick: (code) => {
+        const row = document.querySelector(`.trans-pop-item[data-lang="${String(code || '').replace(/"/g, '')}"]`);
+        if (row) row.click();
+        return !!row;
+      },
+      setTranslateTarget: (code) => switchTranslateTarget(code),
+      toggleTranslate: () => { const p = toggleTranslate(activeTab()); return Promise.resolve(p).then(() => ({ translated: !!(activeTab() && activeTab().translated), lang: activeTab() ? activeTab().translateLang || '' : '', last: lastTranslate })); },
       regionState: () => ({
         picking: !!shotPick,
         overlay: !!document.querySelector('.shot-overlay'),
