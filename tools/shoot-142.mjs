@@ -209,6 +209,13 @@ const cases = {
         out.wsSub = A.appMenuState();
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await sleep(200);
+        A.openAppMenu();
+        await sleep(200);
+        out.moreOpen = A.appMenuSub('更多');
+        await sleep(250);
+        out.moreSub = A.appMenuState();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await sleep(200);
         A.openPageActions(); await sleep(250);
         out.pageActions = A.pageMenuState();
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -610,7 +617,8 @@ for (const key of list) {
     check('唤醒全部后无休眠标签且 view 恢复', d.memAfterWake && d.memAfterWake.sleeping === 0 && d.memAfterWake.tabs.every((t) => t.sleeping === false), d.memAfterWake);
     check('新建工作区并自动切换，标签页独立', d.ws2 && d.ws2.list && d.ws2.list.length === 2 && d.ws2.activeId === d.w2 && d.tabs2 && d.tabs2.length === 1, { ws2: d.ws2, tabs2: d.tabs2 });
     check('切回默认工作区：恢复 3 个标签且分组归属保留', d.ws3 && d.ws3.list.length === 2 && d.ws3.activeId === d.defaultId && d.tabs3 && d.tabs3.length === 3 && d.tabs3[0].groupId === d.gid && d.tabs3[1].groupId === d.gid && !d.tabs3[2].groupId && d.tabs3[1].active === true, { ws3: d.ws3, tabs3: d.tabs3 });
-    check('主菜单包含工作区、标签分组、内存与性能、站点权限', d.appMenu && d.appMenu.open === true && ['工作区', '标签分组', '内存与性能', '站点权限'].every((x) => d.appMenu.labels.includes(x)), d.appMenu && d.appMenu.labels);
+    check('主菜单保留工作区、标签分组与更多', d.appMenu && d.appMenu.open === true && ['工作区', '标签分组', '更多'].every((x) => d.appMenu.labels.includes(x)) && !['内存与性能', '站点权限', '密码库', '笔记', '日历', '地图', '音乐'].some((x) => d.appMenu.labels.includes(x)), d.appMenu && d.appMenu.labels);
+    check('更多子菜单包含内存与性能、站点权限等次级功能', d.moreOpen === true && d.moreSub && d.moreSub.subOpen === true && ['内存与性能', '站点权限', '密码库', '笔记', '日历', '地图', '音乐', '使用指南', '关于 Aurora', '检查更新'].every((x) => d.moreSub.subLabels.includes(x)), d.moreSub && d.moreSub.subLabels);
     check('工作区子菜单包含工作区列表与新建/管理入口', d.subOpen === true && d.wsSub && d.wsSub.subLabels && d.wsSub.subLabels.some((x) => x.includes('默认工作区')) && d.wsSub.subLabels.some((x) => x.includes('学习')) && d.wsSub.subLabels.includes('新建工作区…') && d.wsSub.subLabels.includes('管理工作区'), d.wsSub && d.wsSub.subLabels);
     check('页面操作菜单包含截图识字与识别二维码入口', d.pageActions && d.pageActions.open === true && d.pageActions.labels.some((x) => x.includes('识别文字')) && d.pageActions.labels.some((x) => x.includes('二维码')), d.pageActions && d.pageActions.labels);
     check('最终截图状态：1 个活动 + 2 个休眠，内存面板打开', d.finalSleep && d.finalSleep.active === 1 && d.finalSleep.sleeping === 2 && d.finalMem && d.finalMem.totalBytes > 0, d.finalSleep);

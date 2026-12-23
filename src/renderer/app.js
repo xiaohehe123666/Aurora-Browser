@@ -137,6 +137,7 @@
     qr: '<svg viewBox="0 0 16 16" fill="none"><rect x="2.8" y="2.8" width="4.1" height="4.1" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="9.1" y="2.8" width="4.1" height="4.1" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="2.8" y="9.1" width="4.1" height="4.1" rx="0.6" stroke="currentColor" stroke-width="1.2"/><path d="M9.3 9.3h1.3v1.3H9.3zM11.7 11.7h1.5v1.5h-1.5z" fill="currentColor"/><path d="M11.7 9.3h1.5M9.3 11.7v1.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     group: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.8 8.7V3.5a.7.7 0 0 1 .7-.7h5.2l4.9 4.9a.8.8 0 0 1 0 1.1l-4.4 4.4a.8.8 0 0 1-1.1 0L3.2 8.7Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="5.7" cy="5.7" r=".9" stroke="currentColor" stroke-width="1.1"/></svg>',
     workspace: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.6 5.3a1.5 1.5 0 0 1 1.5-1.5h2.6l1.3 1.5h4a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H4.1a1.5 1.5 0 0 1-1.5-1.5v-6.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    more: '<svg viewBox="0 0 16 16" fill="none"><circle cx="3.5" cy="8" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/><circle cx="12.5" cy="8" r="1" fill="currentColor"/></svg>',
 
     /* 极简文档图标（与 assets/doc-icons/*.svg 同一套绘制）：圆角方块 + 白色几何符号，自带品牌色 */
     docWord: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="15" fill="#2563EB"/><rect x="19" y="17" width="26" height="6" rx="3" fill="#fff"/><rect x="19" y="29" width="26" height="6" rx="3" fill="#fff"/><rect x="19" y="41" width="15" height="6" rx="3" fill="#fff"/></svg>',
@@ -6308,13 +6309,6 @@
       { id: 'downloads', label: '下载', acc: 'Ctrl+J', icon: SVG.down, action: () => openPanel('downloads') },
       { id: 'workspace', label: '工作区', icon: SVG.workspace, sub: wsItems },
       { id: 'groups', label: '标签分组', icon: SVG.group, sub: groupMenuItems() },
-      { id: 'memory', label: '内存与性能', icon: SVG.chip, action: openMemoryDialog },
-      { id: 'passwords', label: '密码库', icon: SVG.key, action: () => openPanel('passwords') },
-      { id: 'permissions', label: '站点权限', icon: SVG.lock, action: () => openSettingsTab('permissions') },
-      { id: 'notes', label: '笔记', icon: SVG.note, action: () => openNotesPanel() },
-      { id: 'calendar', label: '日历', icon: SVG.cal, action: () => openCalendar() },
-      { id: 'map', label: '地图', icon: SVG.map, action: () => openMapTab() },
-      { id: 'music', label: '音乐', icon: SVG.music, action: () => openMusicTab() },
       { sep: true },
       { id: 'tab-search', label: '搜索标签页', acc: 'Ctrl+Shift+A', icon: SVG.tabList, action: openTabSearch },
       { id: 'ink', label: ink.on ? '退出批画' : '批画', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on) },
@@ -6327,13 +6321,28 @@
       { id: 'shot-qr', label: '截图识别二维码…', icon: SVG.qr, action: () => startRegionShot(tab, 'qr') },
       { node: () => buildZoomRow(tab) },
       { sep: true },
-      { id: 'sidebar', label: '侧边标签栏', acc: state.settings.sidebar ? '已开启' : '已关闭', icon: SVG.sidebar, action: () => saveSettings({ sidebar: !state.settings.sidebar }) },
-      { id: 'extensions', label: '插件与主题', acc: 'Ctrl+Shift+X', icon: SVG.puzzle, action: () => { state.ext.tab = 'installed'; openPanel('extensions'); } },
       { id: 'settings', label: '设置', acc: 'Ctrl+,', icon: SVG.settings, action: () => openSettingsTab() },
-      { sep: true },
-      { id: 'guide', label: '使用指南', icon: SVG.help, action: () => openGuideTab() },
-      { id: 'about', label: '关于 Aurora', acc: state.info.appVersion ? `v${state.info.appVersion}` : '', icon: SVG.info, action: () => openSettingsTab('about') },
-      { id: 'update', label: '检查更新', acc: updateState.info && updateState.info.hasUpdate ? `v${updateState.info.latest}` : '', icon: SVG.update, action: () => checkUpdateApp(true) },
+      {
+        id: 'more',
+        label: '更多',
+        icon: SVG.more,
+        sub: [
+          { id: 'memory', label: '内存与性能', icon: SVG.chip, action: openMemoryDialog },
+          { id: 'permissions', label: '站点权限', icon: SVG.lock, action: () => openSettingsTab('permissions') },
+          { id: 'passwords', label: '密码库', icon: SVG.key, action: () => openPanel('passwords') },
+          { id: 'notes', label: '笔记', icon: SVG.note, action: () => openNotesPanel() },
+          { id: 'calendar', label: '日历', icon: SVG.cal, action: () => openCalendar() },
+          { id: 'map', label: '地图', icon: SVG.map, action: () => openMapTab() },
+          { id: 'music', label: '音乐', icon: SVG.music, action: () => openMusicTab() },
+          { sep: true },
+          { id: 'sidebar', label: '侧边标签栏', acc: state.settings.sidebar ? '已开启' : '已关闭', icon: SVG.sidebar, action: () => saveSettings({ sidebar: !state.settings.sidebar }) },
+          { id: 'extensions', label: '插件与主题', acc: 'Ctrl+Shift+X', icon: SVG.puzzle, action: () => { state.ext.tab = 'installed'; openPanel('extensions'); } },
+          { sep: true },
+          { id: 'guide', label: '使用指南', icon: SVG.help, action: () => openGuideTab() },
+          { id: 'about', label: '关于 Aurora', acc: state.info.appVersion ? `v${state.info.appVersion}` : '', icon: SVG.info, action: () => openSettingsTab('about') },
+          { id: 'update', label: '检查更新', acc: updateState.info && updateState.info.hasUpdate ? `v${updateState.info.latest}` : '', icon: SVG.update, action: () => checkUpdateApp(true) }
+        ]
+      },
       { sep: true },
       { id: 'quit', label: '退出', acc: 'Ctrl+Q', icon: SVG.power, action: () => api.win.quit() }
     ];
