@@ -1190,3 +1190,92 @@ html[data-theme="dark"] .dwn-seg-ind {
 .legal-item-body { flex: 1 1 auto; min-width: 0; }
 .legal-item-head { display: block; font-size: 12.8px; font-weight: 600; color: var(--text); }
 .legal-item-text { margin: 3px 0 0; font-size: 12.6px; line-height: 1.68; color: var(--text-2); }
+
+/* ================================================================
+   Aurora 1.42.0 · 站点权限管理
+   ================================================================ */
+.perm-top {
+  display: flex;
+  height: auto;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+}
+.perm-top .btn { flex: 0 0 auto; }
+.perm-list { padding: 0 16px 6px; }
+.perm-empty {
+  margin: 0 0 12px;
+  padding: 22px 14px;
+  border-radius: 10px;
+  background: var(--hover);
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-3);
+}
+.perm-site {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.perm-site:first-child { border-top: none; }
+.perm-site-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.perm-host {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.perm-clear-host {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11px;
+  transition: color 0.12s var(--ease), border-color 0.12s var(--ease), background 0.12s var(--ease);
+}
+.perm-clear-host:hover { color: var(--danger); border-color: var(--danger); background: transparent; }
+.perm-rules { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.perm-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.perm-rule-label {
+  width: 74px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.perm-pills {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--hover);
+}
+.perm-pill {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11.5px;
+  transition: background 0.12s var(--ease), color 0.12s var(--ease), box-shadow 0.12s var(--ease);
+}
+.perm-pill:hover { color: var(--text); }
+.perm-pill.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(10, 10, 16, 0.12); font-weight: 600; }
+.perm-pill.active[data-value="allow"] { color: var(--accent); }
+.perm-pill.active[data-value="deny"] { color: var(--danger); }

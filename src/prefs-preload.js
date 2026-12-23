@@ -37,6 +37,23 @@ if (isPrefs || isMusic) {
     pickAvatar: (opts) => ipcRenderer.invoke('avatar:pick', opts || {}),
     clearData: (payload) => ipcRenderer.invoke('data:clear', payload),
     command: (name) => ipcRenderer.send('prefs:command', name),
+    system: {
+      status: () => ipcRenderer.invoke('system:status'),
+      setDefaultBrowser: () => ipcRenderer.invoke('system:set-default-browser')
+    },
+    permissions: {
+      list: () => ipcRenderer.invoke('permissions:list'),
+      set: (payload) => ipcRenderer.invoke('permissions:set', payload),
+      clearHost: (payload) => ipcRenderer.invoke('permissions:clear-host', payload),
+      clear: () => ipcRenderer.invoke('permissions:clear'),
+      onChanged: (cb) => {
+        const fn = (_e, rows) => {
+          try { cb(rows); } catch { /* ignore */ }
+        };
+        ipcRenderer.on('permissions:changed', fn);
+        return () => ipcRenderer.removeListener('permissions:changed', fn);
+      }
+    },
     onChanged: (cb) => {
       const fn = (_e, settings) => {
         try { cb(settings); } catch { /* ignore */ }

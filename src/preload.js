@@ -23,7 +23,10 @@ const INBOUND = [
   'settings:changed',
   'data:cleared',
   'guest:msg',
-  'update:progress'
+  'update:progress',
+  'permission:ask',
+  'permission:resolved',
+  'permissions:changed'
 ];
 
 contextBridge.exposeInMainWorld('aurora', {
@@ -32,6 +35,7 @@ contextBridge.exposeInMainWorld('aurora', {
     minimize: () => ipcRenderer.send('win:minimize'),
     toggleMaximize: () => ipcRenderer.send('win:maximize'),
     close: () => ipcRenderer.send('win:close'),
+    quit: () => ipcRenderer.send('win:quit'),
     toggleFullscreen: () => ipcRenderer.send('win:fullscreen-toggle'),
     zoomWindow: (delta) => ipcRenderer.invoke('app:zoom-window', { delta })
   },
@@ -52,6 +56,12 @@ contextBridge.exposeInMainWorld('aurora', {
     clearDownloads: (payload) => ipcRenderer.invoke('downloads:clear', payload),
     openDownload: (payload) => ipcRenderer.invoke('downloads:open', payload),
     showDownload: (payload) => ipcRenderer.invoke('downloads:show', payload),
+    pauseDownload: ({ id } = {}) => ipcRenderer.invoke('downloads:pause', { id }),
+    resumeDownload: ({ id } = {}) => ipcRenderer.invoke('downloads:resume', { id }),
+    cancelDownload: ({ id } = {}) => ipcRenderer.invoke('downloads:cancel', { id }),
+    retryDownload: ({ id } = {}) => ipcRenderer.invoke('downloads:retry', { id }),
+    loadWorkspaces: () => ipcRenderer.invoke('workspaces:load'),
+    saveWorkspaces: (payload) => ipcRenderer.invoke('workspaces:save', payload),
     clearData: (payload) => ipcRenderer.invoke('data:clear', payload),
     saveSession: (payload) => ipcRenderer.send('session:save', payload),
     importBookmarks: (payload) => ipcRenderer.invoke('bookmarks:import', payload),
@@ -62,7 +72,34 @@ contextBridge.exposeInMainWorld('aurora', {
   /* 标签页能力 */
   tab: {
     capture: (payload) => ipcRenderer.invoke('tab:capture', payload),
-    replaceMisspelling: (payload) => ipcRenderer.send('tab:replace-misspelling', payload)
+    replaceMisspelling: (payload) => ipcRenderer.send('tab:replace-misspelling', payload),
+    memory: (payload) => ipcRenderer.invoke('tab:memory', payload)
+  },
+
+  /* 站点权限 */
+  permissions: {
+    list: () => ipcRenderer.invoke('permissions:list'),
+    respond: (payload) => ipcRenderer.invoke('permissions:respond', payload),
+    set: (payload) => ipcRenderer.invoke('permissions:set', payload),
+    clearHost: (payload) => ipcRenderer.invoke('permissions:clear-host', payload),
+    clear: () => ipcRenderer.invoke('permissions:clear')
+  },
+
+  /* 系统集成 */
+  system: {
+    status: () => ipcRenderer.invoke('system:status'),
+    setDefaultBrowser: () => ipcRenderer.invoke('system:set-default-browser')
+  },
+
+  /* 截图 OCR / 二维码 */
+  vision: {
+    ocr: (payload) => ipcRenderer.invoke('vision:ocr', payload),
+    qr: (payload) => ipcRenderer.invoke('vision:qr', payload)
+  },
+
+  /* 地址栏搜索联想 */
+  search: {
+    suggest: (payload) => ipcRenderer.invoke('search:suggest', payload)
   },
 
   /* 笔记 */

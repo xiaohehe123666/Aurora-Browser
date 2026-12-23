@@ -18,6 +18,53 @@
   };
   const SEARCH_NAME = { bing: '必应', google: 'Google', baidu: '百度', duckduckgo: 'DuckDuckGo' };
 
+  /* 地址栏快捷指令：输入 > 开头的内容即可调用 */
+  const QUICK_COMMANDS = [
+    { id: 'new-tab', label: '新建标签页', keys: ['new', 'xinjian', 'tab', 'nt'], icon: 'plus', run: () => createTab({}) },
+    { id: 'new-private', label: '新建私密标签页', keys: ['private', 'simi', 'incognito'], icon: 'mask', run: () => createTab({ incognito: true }) },
+    { id: 'settings', label: '打开设置', keys: ['settings', 'shezhi', '设置页'], icon: 'settings', run: () => openSettingsTab() },
+    { id: 'tab-search', label: '搜索标签页', keys: ['tabs', 'search', 'sousuo'], icon: 'tabList', run: () => openTabSearch() },
+    { id: 'bookmarks', label: '打开书签', keys: ['bookmarks', 'shuqian'], icon: 'book', run: () => openPanel('bookmarks') },
+    { id: 'history', label: '打开历史记录', keys: ['history', 'lishi'], icon: 'clock', run: () => openPanel('history') },
+    { id: 'downloads', label: '打开下载', keys: ['downloads', 'xiazai'], icon: 'down', run: () => openPanel('downloads') },
+    { id: 'extensions', label: '打开插件', keys: ['extensions', 'chajian', '插件'], icon: 'puzzle', run: () => { state.ext.tab = 'installed'; openPanel('extensions'); } },
+    { id: 'passwords', label: '打开密码库', keys: ['passwords', 'mima', '密码'], icon: 'key', run: () => openPanel('passwords') },
+    { id: 'notes', label: '打开笔记', keys: ['notes', 'biji'], icon: 'note', run: () => openNotesPanel() },
+    { id: 'permissions', label: '站点权限管理', keys: ['permissions', 'quanxian', '权限'], icon: 'shield', run: () => openSettingsTab('permissions') },
+    { id: 'memory', label: '内存与性能', keys: ['memory', 'neicun', '性能'], icon: 'chip', run: () => openMemoryDialog() },
+    { id: 'sleep-other', label: '休眠其他标签页', keys: ['sleep', 'xiumian', '休眠'], icon: 'sleep', run: () => sleepOtherTabs() },
+    { id: 'wake-all', label: '唤醒全部标签页', keys: ['wake', 'huanxing', '唤醒'], icon: 'play', run: () => wakeAllTabs() },
+    { id: 'workspaces', label: '管理工作区', keys: ['workspace', 'gongzuoqu', '工作区'], icon: 'workspace', run: () => openWorkspaceDialog() },
+    { id: 'groups', label: '管理标签分组', keys: ['group', 'fenzu', '分组'], icon: 'group', run: () => openGroupsDialog() },
+    { id: 'dark', label: '切换到深色模式', keys: ['dark', 'shense', '深色', 'theme'], icon: 'eye', run: () => saveSettings({ theme: 'dark' }) },
+    { id: 'light', label: '切换到浅色模式', keys: ['light', 'qianse', '浅色'], icon: 'eye', run: () => saveSettings({ theme: 'light' }) },
+    { id: 'fullscreen', label: '切换全屏', keys: ['fullscreen', 'quanping', '全屏'], icon: 'full', run: () => api.win.toggleFullscreen() },
+    { id: 'ocr', label: '截图识字（OCR）', keys: ['ocr', 'shizi', '文字识别'], icon: 'ocr', run: () => startRegionShot(activeTab(), 'ocr') },
+    { id: 'qr', label: '截图识别二维码', keys: ['qr', 'erweima', '二维码'], icon: 'qr', run: () => startRegionShot(activeTab(), 'qr') },
+    { id: 'adclean', label: '净化当前页面（移除广告）', keys: ['ad', 'adclean', 'guanggao', '广告'], icon: 'adclean', run: () => runAdClean(activeTab()) },
+    { id: 'update', label: '检查更新', keys: ['update', 'gengxin', '更新'], icon: 'update', run: () => checkUpdateApp(true) }
+  ];
+
+  function matchQuickCommands(query) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return QUICK_COMMANDS.slice(0, 10);
+    return QUICK_COMMANDS.filter((c) =>
+      c.label.toLowerCase().includes(q) ||
+      c.id.includes(q) ||
+      (c.keys || []).some((k) => k.toLowerCase().includes(q))
+    ).slice(0, 10);
+  }
+
+  function quickCommandIcon(name) {
+    const map = {
+      plus: SVG.plus, mask: SVG.mask, settings: SVG.settings, tabList: SVG.tabList, book: SVG.book,
+      clock: SVG.clock, down: SVG.down, puzzle: SVG.puzzle, key: SVG.key, note: SVG.note,
+      shield: SVG.lock, chip: SVG.chip, sleep: SVG.sleep, play: SVG.play, workspace: SVG.workspace,
+      group: SVG.group, eye: SVG.eye, full: SVG.full, ocr: SVG.ocr, qr: SVG.qr, adclean: SVG.adclean, update: SVG.update
+    };
+    return map[name] || SVG.external;
+  }
+
   const QUICK_DEFAULT = [
     { title: '哔哩哔哩', url: 'https://www.bilibili.com/' },
     { title: '知乎', url: 'https://www.zhihu.com/' },
@@ -80,6 +127,16 @@
     help: '<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5.9" stroke="currentColor" stroke-width="1.3"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.6 1.6c-.6.4-.9.7-.9 1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="11.3" r="0.8" fill="currentColor"/></svg>',
     tabList: '<svg viewBox="0 0 16 16" fill="none"><path d="M4.2 6.2 8 10l3.8-3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     stop: '<svg viewBox="0 0 16 16" fill="none"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    pause: '<svg viewBox="0 0 16 16" fill="none"><path d="M5.4 3.6v8.8M10.6 3.6v8.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    play: '<svg viewBox="0 0 16 16" fill="none"><path d="M5.2 3.4 12.2 8l-7 4.6V3.4Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+    retry: '<svg viewBox="0 0 16 16" fill="none"><path d="M12.6 8a4.6 4.6 0 1 1-1.4-3.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M12.8 3.4v3h-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    sleep: '<svg viewBox="0 0 16 16" fill="none"><path d="M12.3 9.5A5 5 0 0 1 6.5 3.7a5 5 0 1 0 5.8 5.8Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    chip: '<svg viewBox="0 0 16 16" fill="none"><rect x="2.6" y="3.4" width="10.8" height="9.2" rx="1.9" stroke="currentColor" stroke-width="1.2"/><path d="M5.4 10.2V8.4M8 10.2V6.2M10.6 10.2V7.4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>',
+    lock: '<svg viewBox="0 0 16 16" fill="none"><rect x="3.4" y="7" width="9.2" height="6.2" rx="1.7" stroke="currentColor" stroke-width="1.2"/><path d="M5.6 7V5.5a2.4 2.4 0 0 1 4.8 0V7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="10.1" r="0.85" fill="currentColor"/></svg>',
+    ocr: '<svg viewBox="0 0 16 16" fill="none"><rect x="3" y="2.6" width="10" height="10.8" rx="1.8" stroke="currentColor" stroke-width="1.2"/><path d="M5.6 5.9h4.8M8 5.9v4.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    qr: '<svg viewBox="0 0 16 16" fill="none"><rect x="2.8" y="2.8" width="4.1" height="4.1" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="9.1" y="2.8" width="4.1" height="4.1" rx="0.6" stroke="currentColor" stroke-width="1.2"/><rect x="2.8" y="9.1" width="4.1" height="4.1" rx="0.6" stroke="currentColor" stroke-width="1.2"/><path d="M9.3 9.3h1.3v1.3H9.3zM11.7 11.7h1.5v1.5h-1.5z" fill="currentColor"/><path d="M11.7 9.3h1.5M9.3 11.7v1.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    group: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.8 8.7V3.5a.7.7 0 0 1 .7-.7h5.2l4.9 4.9a.8.8 0 0 1 0 1.1l-4.4 4.4a.8.8 0 0 1-1.1 0L3.2 8.7Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="5.7" cy="5.7" r=".9" stroke="currentColor" stroke-width="1.1"/></svg>',
+    workspace: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.6 5.3a1.5 1.5 0 0 1 1.5-1.5h2.6l1.3 1.5h4a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H4.1a1.5 1.5 0 0 1-1.5-1.5v-6.5Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
 
     /* 极简文档图标（与 assets/doc-icons/*.svg 同一套绘制）：圆角方块 + 白色几何符号，自带品牌色 */
     docWord: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="3" y="3" width="58" height="58" rx="15" fill="#2563EB"/><rect x="19" y="17" width="26" height="6" rx="3" fill="#fff"/><rect x="19" y="29" width="26" height="6" rx="3" fill="#fff"/><rect x="19" y="41" width="15" height="6" rx="3" fill="#fff"/></svg>',
@@ -142,11 +199,29 @@
     map: null,
     prefs: null,
     zoomMap: {},
+    groups: [],
+    permissions: [],
+    workspaces: null,
     ext: { list: [], store: [], tab: 'installed', cat: 'all', q: '', badges: {}, strip: [], newTab: null, segLang: null }
   };
 
   const tabSearch = { open: false, index: 0, items: [] };
   let sessionTimer = 0;
+
+  /* 1.42.0 新增状态 */
+  const ws = { list: [], activeId: '', snapshots: {}, groups: [] };
+  let wsSaveTimer = 0;
+  const memory = { totalBytes: 0, byWc: new Map(), updatedAt: 0 };
+  let memoryDialog = null;
+  let memoryTimer = 0;
+  const perm = { queue: [], current: null };
+  let visionModal = null;
+  let lastVision = null;
+  let suggestSeq = 0;
+  let suggestTimer = 0;
+  let remoteSuggests = [];
+  let lastSuggestQuery = '';
+  const GROUP_COLORS = ['#4c8dff', '#3ecf8e', '#a78bfa', '#f5a524', '#f06a9a', '#7aa2c8'];
 
   let suggestItems = [];
   let suggestIndex = -1;
@@ -423,6 +498,95 @@
     }, ms);
   }
 
+  /* ------------------------------ 站点权限授权弹窗 ------------------------------ */
+
+  const PERM_LABELS = {
+    camera: '使用您的摄像头',
+    microphone: '使用您的麦克风',
+    geolocation: '获取您的位置信息',
+    notifications: '向您发送通知',
+    clipboard: '读取剪贴板内容',
+    fullscreen: '进入全屏模式',
+    pointerLock: '锁定鼠标指针'
+  };
+
+  function permMessage(keys) {
+    const parts = (Array.isArray(keys) ? keys : []).map((k) => PERM_LABELS[k] || k);
+    return parts.length ? parts.join('、') : '使用浏览器权限';
+  }
+
+  function closePermissionPrompt() {
+    document.querySelectorAll('.perm-ask').forEach((el) => el.remove());
+  }
+
+  function showNextPermission() {
+    if (perm.current || !perm.queue.length) { closePermissionPrompt(); return; }
+    const req = perm.queue.shift();
+    perm.current = req;
+    closePermissionPrompt();
+
+    const card = document.createElement('div');
+    card.className = 'perm-ask';
+    card.setAttribute('role', 'dialog');
+    card.dataset.id = req.id || '';
+    card.innerHTML = `
+      <div class="perm-ask-ico">${SVG.lock}</div>
+      <div class="perm-ask-main">
+        <div class="perm-ask-title">${escapeHtml(req.host || '此网站')} 请求权限</div>
+        <div class="perm-ask-desc">${escapeHtml(t('此网站想要{perm}', { perm: permMessage(req.keys) }))}</div>
+        <label class="perm-ask-remember">
+          <input type="checkbox" checked />
+          <span>${escapeHtml(t('记住我的选择'))}</span>
+        </label>
+        <div class="perm-ask-actions">
+          <button class="btn ghost sm" data-act="deny">${escapeHtml(t('阻止'))}</button>
+          <button class="btn primary sm" data-act="allow">${escapeHtml(t('允许'))}</button>
+        </div>
+      </div>
+      <button class="mini-btn perm-ask-x" data-act="close" title="${escapeHtml(t('关闭'))}">${SVG.close}</button>`;
+    document.body.appendChild(card);
+
+    const finish = (decision) => {
+      if (perm.current !== req) return;
+      perm.current = null;
+      const remember = !!(card.querySelector('.perm-ask-remember input') || {}).checked;
+      closePermissionPrompt();
+      api.permissions.respond({ id: req.id, decision, remember }).catch(() => {});
+      setTimeout(showNextPermission, 120);
+    };
+    card.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === 'allow') finish('allow');
+      else if (act === 'deny') finish('deny');
+      else if (act === 'close') finish('deny');
+    });
+  }
+
+  function onPermissionAsk(req) {
+    if (!req || !req.id) return;
+    if (perm.current && perm.current.id === req.id) return;
+    if (perm.queue.some((x) => x.id === req.id)) return;
+    perm.queue.push(req);
+    showNextPermission();
+  }
+
+  function onPermissionResolved(id) {
+    perm.queue = perm.queue.filter((x) => x.id !== id);
+    if (perm.current && perm.current.id === id) {
+      perm.current = null;
+      closePermissionPrompt();
+      setTimeout(showNextPermission, 100);
+    }
+  }
+
+  function refreshPermissions() {
+    api.permissions.list().then((rows) => {
+      state.permissions = Array.isArray(rows) ? rows : [];
+    }).catch(() => {});
+  }
+
   /* ------------------------------ 主题 ------------------------------ */
 
   /** 预设主题色：id / 浅色取值 / 深色取值 */
@@ -607,6 +771,409 @@
     else host.appendChild(tab.el);
   }
 
+  /* ------------------------------ 工作区 / 标签分组 ------------------------------ */
+
+  function groupById(id) {
+    return state.groups.find((g) => g.id === id) || null;
+  }
+
+  function snapshotState() {
+    const savedTabs = state.tabs.filter((t) => !t.incognito && t.url && !/^javascript:/i.test(t.url));
+    const activeNow = activeTab();
+    const activeIdx = Math.max(0, savedTabs.indexOf(activeNow));
+    return {
+      tabs: savedTabs.map((t) => ({
+        url: t.url,
+        title: t.title || '',
+        pinned: !!t.pinned,
+        muted: !!t.muted,
+        groupId: t.groupId || ''
+      })),
+      active: activeIdx,
+      groups: state.groups.map((g) => ({ id: g.id, name: g.name, color: g.color }))
+    };
+  }
+
+  function workspacesPayload() {
+    const activeId = ws.activeId || (ws.list[0] && ws.list[0].id) || '';
+    ws.activeId = activeId;
+    if (activeId) ws.snapshots[activeId] = snapshotState();
+    ws.groups = state.groups.map((g) => ({ id: g.id, name: g.name, color: g.color }));
+    return {
+      list: ws.list.map((w) => ({ id: w.id, name: w.name, createdAt: w.createdAt || Date.now() })),
+      activeId,
+      snapshots: ws.snapshots,
+      groups: ws.groups
+    };
+  }
+
+  async function persistWorkspaces() {
+    clearTimeout(wsSaveTimer);
+    wsSaveTimer = 0;
+    try {
+      const saved = await api.store.saveWorkspaces(workspacesPayload());
+      if (saved) {
+        ws.list = saved.list || ws.list;
+        ws.activeId = saved.activeId || ws.activeId;
+        ws.snapshots = saved.snapshots || ws.snapshots;
+      }
+    } catch { /* ignore */ }
+  }
+
+  function scheduleWorkspaceSave() {
+    if (!ws.activeId) return;
+    clearTimeout(wsSaveTimer);
+    wsSaveTimer = setTimeout(persistWorkspaces, 520);
+  }
+
+  function initWorkspaces(data) {
+    const w = data && typeof data === 'object' ? data : {};
+    ws.list = Array.isArray(w.list) ? w.list.filter((x) => x && x.id).map((x) => ({ id: x.id, name: x.name || '工作区', createdAt: x.createdAt || Date.now() })) : [];
+    ws.snapshots = w.snapshots && typeof w.snapshots === 'object' ? w.snapshots : {};
+    if (!ws.list.length) {
+      ws.list = [{ id: 'ws-default', name: '默认工作区', createdAt: Date.now() }];
+      ws.activeId = 'ws-default';
+      ws.snapshots['ws-default'] = { tabs: [], active: 0, groups: [] };
+      ws.groups = [];
+    } else {
+      ws.activeId = ws.list.some((x) => x.id === w.activeId) ? w.activeId : ws.list[0].id;
+      ws.groups = Array.isArray(w.groups) ? w.groups : [];
+    }
+    const snap = ws.snapshots[ws.activeId] || {};
+    const srcGroups = (Array.isArray(snap.groups) && snap.groups.length) ? snap.groups : ws.groups;
+    state.groups = (Array.isArray(srcGroups) ? srcGroups : [])
+      .filter((g) => g && g.id)
+      .map((g) => ({ id: String(g.id), name: String(g.name || '分组').slice(0, 30), color: String(g.color || GROUP_COLORS[0]) }));
+    state.workspaces = ws;
+  }
+
+  function resetTabsForWorkspace() {
+    if (reader.open) closeReader();
+    if (state.split) exitSplit(false);
+    if (shotPick) cancelRegionShot();
+    state.tabs.slice().forEach((t) => {
+      if (t.view) { try { t.view.remove(); } catch { /* ignore */ } }
+      if (t.pdfView) { try { t.pdfView.remove(); } catch { /* ignore */ } }
+      if (t.mapView) { try { t.mapView.remove(); } catch { /* ignore */ } }
+      inkDropTab(t.id);
+      if (t.el) { try { t.el.remove(); } catch { /* ignore */ } }
+    });
+    state.tabs = [];
+    state.activeId = null;
+    state.closed = [];
+    state.wcMap.clear();
+  }
+
+  function applyWorkspaceSnapshot(snap) {
+    resetTabsForWorkspace();
+    const s = snap && typeof snap === 'object' ? snap : {};
+    state.groups = (Array.isArray(s.groups) ? s.groups : [])
+      .filter((g) => g && g.id)
+      .map((g) => ({ id: String(g.id), name: String(g.name || '分组').slice(0, 30), color: String(g.color || GROUP_COLORS[0]) }));
+    const tabs = (Array.isArray(s.tabs) ? s.tabs : [])
+      .filter((t) => t && typeof t.url === 'string' && t.url && !/^javascript:/i.test(t.url))
+      .slice(0, 40);
+    if (!tabs.length) {
+      createTab({ url: NEWTAB });
+    } else {
+      tabs.forEach((t) => createTab({ url: t.url, activate: false, pinned: !!t.pinned, muted: !!t.muted, groupId: t.groupId || '' }));
+      const idx = Math.min(Math.max(0, Number(s.active) || 0), state.tabs.length - 1);
+      activateTab(state.tabs[idx].id);
+    }
+    paintViews();
+    updateChrome();
+    scheduleSessionSave();
+  }
+
+  function switchWorkspace(id) {
+    if (!id || id === ws.activeId) return false;
+    const target = ws.list.find((w) => w.id === id);
+    if (!target) return false;
+    ws.snapshots[ws.activeId] = snapshotState();
+    ws.activeId = id;
+    applyWorkspaceSnapshot(ws.snapshots[id]);
+    persistWorkspaces();
+    showToast(`已切换到工作区：${target.name}`);
+    return true;
+  }
+
+  function createWorkspace(name) {
+    const n = String(name || '').trim().slice(0, 40);
+    if (!n) return null;
+    ws.snapshots[ws.activeId] = snapshotState();
+    const id = uid();
+    const item = { id, name: n, createdAt: Date.now() };
+    ws.list.push(item);
+    ws.snapshots[id] = { tabs: [], active: 0, groups: state.groups.map((g) => ({ ...g })) };
+    ws.activeId = id;
+    applyWorkspaceSnapshot(ws.snapshots[id]);
+    persistWorkspaces();
+    showToast(`已新建工作区：${n}`);
+    return item;
+  }
+
+  function renameWorkspace(id, name) {
+    const n = String(name || '').trim().slice(0, 40);
+    const w = ws.list.find((x) => x.id === id);
+    if (!w || !n) return false;
+    w.name = n;
+    persistWorkspaces();
+    return true;
+  }
+
+  function deleteWorkspace(id) {
+    if (ws.list.length <= 1) { showToast('至少保留一个工作区'); return false; }
+    const idx = ws.list.findIndex((x) => x.id === id);
+    if (idx < 0) return false;
+    const w = ws.list[idx];
+    ws.list.splice(idx, 1);
+    delete ws.snapshots[id];
+    if (ws.activeId === id) {
+      const next = ws.list[Math.min(idx, ws.list.length - 1)];
+      ws.activeId = next.id;
+      applyWorkspaceSnapshot(ws.snapshots[next.id]);
+    }
+    persistWorkspaces();
+    showToast(`已删除工作区：${w.name}`);
+    return true;
+  }
+
+  function openNameDialog({ title, hint = '', placeholder = '', value = '', confirmText = '确定', onOk } = {}) {
+    document.querySelectorAll('.prompt-backdrop').forEach((el) => el.remove());
+    const layer = document.createElement('div');
+    layer.className = 'prompt-backdrop';
+    layer.innerHTML = `
+      <div class="prompt-card" role="dialog" aria-modal="true">
+        <div class="prompt-title">${escapeHtml(title || '')}</div>
+        ${hint ? `<div class="prompt-hint">${escapeHtml(hint)}</div>` : ''}
+        <input class="prompt-input" type="text" maxlength="40" spellcheck="false" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}" />
+        <div class="prompt-actions">
+          <button class="btn ghost sm" data-act="cancel">${escapeHtml(t('取消'))}</button>
+          <button class="btn primary sm" data-act="ok">${escapeHtml(confirmText)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(layer);
+    const input = layer.querySelector('.prompt-input');
+    const close = () => layer.remove();
+    const submit = () => {
+      const v = input.value.trim();
+      if (!v) { input.focus(); return; }
+      close();
+      onOk?.(v);
+    };
+    layer.addEventListener('mousedown', (e) => { if (e.target === layer) close(); });
+    layer.querySelector('[data-act="cancel"]').addEventListener('click', close);
+    layer.querySelector('[data-act="ok"]').addEventListener('click', submit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    });
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+    return layer;
+  }
+
+  function createGroup(assignTab) {
+    openNameDialog({
+      title: '新建标签分组',
+      hint: assignTab ? `创建后会把「${assignTab.title || prettyUrl(assignTab.url)}」加入该分组` : '给一组标签起个名字，方便归类',
+      placeholder: '分组名称',
+      confirmText: '创建',
+      onOk: (name) => {
+        const g = {
+          id: uid(),
+          name: name.slice(0, 30),
+          color: GROUP_COLORS[state.groups.length % GROUP_COLORS.length]
+        };
+        state.groups.push(g);
+        if (assignTab) setTabGroup(assignTab, g.id);
+        else { scheduleSessionSave(); scheduleWorkspaceSave(); }
+        showToast(`已创建分组：${g.name}`);
+      }
+    });
+  }
+
+  function setTabGroup(tab, groupId) {
+    if (!tab) return;
+    tab.groupId = groupId && groupById(groupId) ? groupId : '';
+    paintTab(tab);
+    scheduleSessionSave();
+    scheduleWorkspaceSave();
+  }
+
+  function deleteGroup(id) {
+    const g = groupById(id);
+    if (!g) return;
+    state.groups = state.groups.filter((x) => x.id !== id);
+    state.tabs.forEach((t) => { if (t.groupId === id) { t.groupId = ''; paintTab(t); } });
+    scheduleSessionSave();
+    scheduleWorkspaceSave();
+    showToast(`已删除分组：${g.name}`);
+  }
+
+  function activateGroup(id) {
+    const t = state.tabs.find((x) => x.groupId === id);
+    if (t) { activateTab(t.id); return true; }
+    return false;
+  }
+
+  function groupMenuItems(assignTab) {
+    const items = [];
+    const counts = {};
+    state.tabs.forEach((t) => { if (t.groupId) counts[t.groupId] = (counts[t.groupId] || 0) + 1; });
+    state.groups.forEach((g) => {
+      const active = assignTab && assignTab.groupId === g.id;
+      items.push({
+        id: `grp-${g.id}`,
+        label: `${active ? '✓ ' : ''}${g.name}（${counts[g.id] || 0}）`,
+        action: assignTab ? () => setTabGroup(assignTab, active ? '' : g.id) : () => activateGroup(g.id)
+      });
+    });
+    if (items.length) items.push({ sep: true });
+    items.push({ id: 'grp-new', label: '新建分组…', action: () => createGroup(assignTab) });
+    if (assignTab && assignTab.groupId) {
+      items.push({ id: 'grp-remove', label: '移出当前分组', action: () => setTabGroup(assignTab, '') });
+    }
+    if (!assignTab) {
+      items.push({ id: 'grp-manage', label: '管理分组', action: openGroupsDialog });
+    }
+    return items;
+  }
+
+  function openGroupsDialog() {
+    document.querySelectorAll('.grp-backdrop').forEach((el) => el.remove());
+    const layer = document.createElement('div');
+    layer.className = 'grp-backdrop';
+    const card = document.createElement('div');
+    card.className = 'grp-card';
+    layer.appendChild(card);
+    const render = () => {
+      const counts = {};
+      state.tabs.forEach((t) => { if (t.groupId) counts[t.groupId] = (counts[t.groupId] || 0) + 1; });
+      card.innerHTML = `
+        <div class="grp-head">
+          <div>
+            <div class="grp-title">标签分组</div>
+            <div class="grp-sub">把常一起打开的标签归类，分组会随工作区一起保存</div>
+          </div>
+          <button class="mini-btn" data-act="close" title="${escapeHtml(t('关闭'))}">${SVG.close}</button>
+        </div>
+        <div class="grp-list">
+          ${state.groups.length ? state.groups.map((g) => `
+            <div class="grp-row" data-id="${escapeHtml(g.id)}">
+              <span class="grp-color" style="background:${escapeHtml(g.color)}"></span>
+              <span class="grp-name">${escapeHtml(g.name)}</span>
+              <span class="grp-count">${counts[g.id] || 0} 个标签</span>
+              <button class="mini-btn" data-act="rename" title="${escapeHtml(t('重命名'))}">${SVG.pen}</button>
+              <button class="mini-btn danger" data-act="del" title="${escapeHtml(t('删除分组'))}">${SVG.trash}</button>
+            </div>`).join('') : '<div class="empty">还没有标签分组</div>'}
+        </div>
+        <div class="grp-foot">
+          <button class="btn ghost sm" data-act="close">${escapeHtml(t('完成'))}</button>
+          <span style="flex:1"></span>
+          <button class="btn primary sm" data-act="new">新建分组…</button>
+        </div>`;
+    };
+    render();
+    layer.addEventListener('mousedown', (e) => { if (e.target === layer) layer.remove(); });
+    card.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === 'close') { layer.remove(); return; }
+      if (act === 'new') { createGroup(null); setTimeout(() => { if (layer.isConnected) render(); }, 120); return; }
+      const row = btn.closest('.grp-row');
+      const id = row && row.dataset.id;
+      if (!id) return;
+      if (act === 'rename') {
+        const g = groupById(id);
+        if (!g) return;
+        openNameDialog({
+          title: '重命名分组', value: g.name, confirmText: '保存',
+          onOk: (name) => { g.name = name.slice(0, 30); scheduleSessionSave(); scheduleWorkspaceSave(); render(); }
+        });
+      } else if (act === 'del') {
+        deleteGroup(id);
+        render();
+      }
+    });
+    document.body.appendChild(layer);
+  }
+
+  function openWorkspaceDialog() {
+    document.querySelectorAll('.grp-backdrop').forEach((el) => el.remove());
+    const layer = document.createElement('div');
+    layer.className = 'grp-backdrop';
+    const card = document.createElement('div');
+    card.className = 'grp-card';
+    layer.appendChild(card);
+    const render = () => {
+      card.innerHTML = `
+        <div class="grp-head">
+          <div>
+            <div class="grp-title">工作区</div>
+            <div class="grp-sub">每个工作区有独立的标签页和分组，切换时自动保存当前位置</div>
+          </div>
+          <button class="mini-btn" data-act="close" title="${escapeHtml(t('关闭'))}">${SVG.close}</button>
+        </div>
+        <div class="grp-list">
+          ${ws.list.map((w) => {
+            const snap = ws.snapshots[w.id] || {};
+            const count = (w.id === ws.activeId) ? state.tabs.filter((t) => !t.incognito).length : (Array.isArray(snap.tabs) ? snap.tabs.length : 0);
+            const active = w.id === ws.activeId;
+            return `<div class="grp-row ${active ? 'active' : ''}" data-id="${escapeHtml(w.id)}">
+              <span class="ws-mark">${active ? '●' : '○'}</span>
+              <span class="grp-name">${escapeHtml(w.name)}</span>
+              <span class="grp-count">${count} 个标签</span>
+              <button class="mini-btn" data-act="rename" title="${escapeHtml(t('重命名'))}">${SVG.pen}</button>
+              <button class="mini-btn danger" data-act="del" ${ws.list.length <= 1 ? 'disabled' : ''} title="${escapeHtml(t('删除工作区'))}">${SVG.trash}</button>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="grp-foot">
+          <button class="btn ghost sm" data-act="close">${escapeHtml(t('完成'))}</button>
+          <span style="flex:1"></span>
+          <button class="btn primary sm" data-act="new">新建工作区…</button>
+        </div>`;
+    };
+    render();
+    layer.addEventListener('mousedown', (e) => { if (e.target === layer) layer.remove(); });
+    card.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (btn) {
+        const act = btn.dataset.act;
+        if (act === 'close') { layer.remove(); return; }
+        if (act === 'new') {
+          openNameDialog({
+            title: '新建工作区', placeholder: '例如：工作 / 学习 / 项目 A', confirmText: '创建',
+            onOk: (name) => { createWorkspace(name); if (layer.isConnected) render(); }
+          });
+          return;
+        }
+        const row = btn.closest('.grp-row');
+        const id = row && row.dataset.id;
+        if (!id) return;
+        if (act === 'rename') {
+          const w = ws.list.find((x) => x.id === id);
+          if (!w) return;
+          openNameDialog({
+            title: '重命名工作区', value: w.name, confirmText: '保存',
+            onOk: (name) => { renameWorkspace(id, name); if (layer.isConnected) render(); }
+          });
+        } else if (act === 'del') {
+          deleteWorkspace(id);
+          if (layer.isConnected) render();
+        }
+        return;
+      }
+      const row = e.target.closest('.grp-row');
+      if (row && row.dataset.id && row.dataset.id !== ws.activeId) {
+        switchWorkspace(row.dataset.id);
+        render();
+      }
+    });
+    document.body.appendChild(layer);
+  }
+
   /* ------------------------------ 会话恢复 ------------------------------ */
 
   function saveSessionNow() {
@@ -620,10 +1187,12 @@
         url: t.url,
         title: t.title || '',
         pinned: !!t.pinned,
-        muted: !!t.muted
+        muted: !!t.muted,
+        groupId: t.groupId || ''
       })),
       active: activeIdx
     });
+    scheduleWorkspaceSave();
   }
 
   function scheduleSessionSave() {
@@ -631,9 +1200,10 @@
     sessionTimer = setTimeout(saveSessionNow, 450);
   }
 
-  function createTab({ url = NEWTAB, activate = true, incognito = false, pinned = false, muted = false } = {}) {
+  function createTab({ url = NEWTAB, activate = true, incognito = false, pinned = false, muted = false, groupId = '' } = {}) {
     // 有插件接管新标签页（chrome_url_overrides.newtab）时，新标签直接开它
     const target = url === NEWTAB && state.ext.newTab && !incognito ? state.ext.newTab.url : url;
+    const now = Date.now();
     const tab = {
       id: uid(),
       url: target,
@@ -651,6 +1221,11 @@
       pinned: !!pinned && !incognito,
       muted: !!muted,
       audible: false,
+      sleeping: false,
+      groupId: incognito ? '' : String(groupId || ''),
+      createdAt: now,
+      lastActiveAt: now,
+      memoryBytes: 0,
       icoOk: false,
       icoSrc: null,
       icoTried: false,
@@ -670,6 +1245,7 @@
     tab.el.dataset.id = tab.id;
     tab.el.innerHTML = `
       <div class="tab-fav"></div>
+      <span class="tab-group-dot" hidden aria-hidden="true"></span>
       <div class="tab-title"></div>
       <span class="tab-split" hidden aria-hidden="true">${SVG.split}</span>
       <button class="tab-audio" tabindex="-1" hidden aria-label="静音标签页"></button>
@@ -734,12 +1310,22 @@
     tab.el.classList.toggle('pinned', !!tab.pinned);
     tab.el.classList.toggle('muted', !!tab.muted);
     tab.el.classList.toggle('audible', !!tab.audible);
+    tab.el.classList.toggle('sleeping', !!tab.sleeping);
+
+    const grp = tab.groupId ? state.groups.find((g) => g.id === tab.groupId) : null;
+    if (!grp && tab.groupId) tab.groupId = '';
+    tab.el.classList.toggle('grouped', !!grp);
+    if (grp) tab.el.style.setProperty('--tg-color', grp.color || GROUP_COLORS[0]);
+    else tab.el.style.removeProperty('--tg-color');
+    const dot = tab.el.querySelector('.tab-group-dot');
+    if (dot) dot.hidden = !grp;
 
     const titleEl = tab.el.querySelector('.tab-title');
     const raw = (tab.title && tab.title !== tab.url ? tab.title : displayUrl(tab.url)) || '';
     const title = (raw === '新标签页' || raw === '私密标签页' || !raw) ? t(raw || '新标签页') : raw;
     titleEl.textContent = title;
-    tab.el.title = tab.url && tab.url !== NEWTAB ? `${title}\n${tab.url}` : title;
+    const tipBase = tab.url && tab.url !== NEWTAB ? `${title}\n${tab.url}` : title;
+    tab.el.title = tab.sleeping ? `${title}\n${t('已休眠 · 点击唤醒')}` : (grp ? `${title}\n${t('分组')}：${grp.name}` : tipBase);
 
     const audioEl = tab.el.querySelector('.tab-audio');
     if (audioEl) {
@@ -757,6 +1343,11 @@
     if (tab.loading) {
       fav.classList.add('spin');
       fav.innerHTML = SVG.spin;
+      return;
+    }
+    if (tab.sleeping) {
+      fav.classList.add('blank', 'sleep');
+      fav.innerHTML = SVG.sleep;
       return;
     }
     if (tab.pdf) {
@@ -893,6 +1484,8 @@
     }
 
     state.activeId = id;
+    if (tab.sleeping) wakeTab(tab, true);
+    tab.lastActiveAt = Date.now();
     if (shotPick && shotPick.tab && shotPick.tab.id !== id) cancelRegionShot();
     if (reader.open && reader.tabId !== id) closeReader();
     const isStart = !tab.url || tab.url === NEWTAB;
@@ -1009,6 +1602,218 @@
         paintTab(tab);
       }
     });
+  }
+
+  /* ------------------------------ 标签休眠与内存管理 ------------------------------ */
+
+  function canSleepTab(tab) {
+    if (!tab || tab.sleeping || tab.incognito) return false;
+    if (tab.id === state.activeId) return false;
+    if (tab.pdf || tab.map || !tab.view || !tab.url || tab.url === NEWTAB) return false;
+    if (tab.loading) return false;
+    if (state.split && (state.split.a === tab.id || state.split.b === tab.id)) return false;
+    return true;
+  }
+
+  function sleepTab(tab, opts = {}) {
+    if (!canSleepTab(tab)) return false;
+    if (opts.auto && tab.audible) return false;
+    try { viewCall(tab, 'stop'); } catch { /* ignore */ }
+    const wcId = tab.wcId;
+    if (wcId) {
+      state.wcMap.delete(wcId);
+      memory.byWc.delete(wcId);
+    }
+    const view = tab.view;
+    tab.view = null;
+    tab.wcId = null;
+    tab.canBack = false;
+    tab.canForward = false;
+    tab.loading = false;
+    tab.audible = false;
+    tab.sleeping = true;
+    tab.lastActiveAt = 0;
+    tab.memoryBytes = 0;
+    if (view) { try { view.remove(); } catch { /* ignore */ } }
+    paintTab(tab);
+    if (memoryDialog) renderMemoryDialog();
+    return true;
+  }
+
+  function wakeTab(tab, silent = false) {
+    if (!tab || !tab.sleeping) return false;
+    tab.sleeping = false;
+    tab.error = null;
+    tab.lastActiveAt = Date.now();
+    ensureView(tab);
+    if (tab.url && tab.url !== NEWTAB) tab.pendingUrl = tab.url;
+    paintTab(tab);
+    if (!silent) showToast(`已唤醒：${tab.title || prettyUrl(tab.url)}`);
+    if (memoryDialog) { refreshMemory(); renderMemoryDialog(); }
+    return true;
+  }
+
+  function wakeAllTabs() {
+    let n = 0;
+    state.tabs.forEach((t) => { if (t.sleeping) { wakeTab(t, true); n += 1; } });
+    if (n) showToast(`已唤醒 ${n} 个休眠标签页`);
+    if (memoryDialog) { refreshMemory(); renderMemoryDialog(); }
+    return n;
+  }
+
+  function sleepOtherTabs() {
+    let n = 0;
+    state.tabs.forEach((t) => { if (sleepTab(t, { auto: false })) n += 1; });
+    if (n) showToast(`已休眠 ${n} 个后台标签页`);
+    if (memoryDialog) { refreshMemory(); renderMemoryDialog(); }
+    return n;
+  }
+
+  function autoSleepTick() {
+    if (state.settings.autoSleep === false) return;
+    const mins = Math.max(1, Math.min(240, Number(state.settings.autoSleepMinutes) || 30));
+    const threshold = mins * 60 * 1000;
+    const now = Date.now();
+    state.tabs.forEach((tab) => {
+      if (!canSleepTab(tab)) return;
+      if (tab.audible) return;
+      const last = tab.lastActiveAt || tab.createdAt || now;
+      if (now - last >= threshold) sleepTab(tab, { auto: true });
+    });
+  }
+
+  async function refreshMemory() {
+    try {
+      const wcIds = state.tabs.filter((t) => t.wcId && !t.sleeping).map((t) => t.wcId);
+      const res = await api.tab.memory({ wcIds });
+      if (!res) return;
+      memory.totalBytes = Number(res.totalBytes) || 0;
+      memory.updatedAt = Date.now();
+      const map = new Map();
+      const perWc = new Map();
+      (res.tabs || []).forEach((x) => {
+        perWc.set(Number(x.wcId), Number(x.bytes) || 0);
+        map.set(Number(x.wcId), Number(x.bytes) || 0);
+      });
+      memory.byWc = perWc;
+      state.tabs.forEach((t) => {
+        t.memoryBytes = t.sleeping ? 0 : (perWc.get(Number(t.wcId)) || 0);
+      });
+    } catch { /* ignore */ }
+  }
+
+  function memoryStats() {
+    const active = state.tabs.filter((t) => !t.sleeping).length;
+    const sleeping = state.tabs.filter((t) => t.sleeping).length;
+    return { totalBytes: memory.totalBytes, active, sleeping, updatedAt: memory.updatedAt };
+  }
+
+  function renderMemoryDialog() {
+    if (!memoryDialog || !memoryDialog.isConnected) return;
+    const list = memoryDialog.querySelector('.mem-list');
+    if (!list) return;
+    const stats = memoryStats();
+    const active = stats.active;
+    const sleeping = stats.sleeping;
+    const sumEl = memoryDialog.querySelector('.mem-summary');
+    if (sumEl) sumEl.textContent = `总内存 ${fmtBytes(stats.totalBytes)} · 活动 ${active} · 休眠 ${sleeping}`;
+    const wakeBtn = memoryDialog.querySelector('[data-act="wake-all"]');
+    if (wakeBtn) wakeBtn.disabled = sleeping === 0;
+    const sleepBtn = memoryDialog.querySelector('[data-act="sleep-other"]');
+    if (sleepBtn) sleepBtn.disabled = state.tabs.filter((t) => canSleepTab(t) && !t.audible).length === 0;
+    list.innerHTML = '';
+    state.tabs.forEach((t) => {
+      const row = document.createElement('div');
+      row.className = 'mem-row' + (t.sleeping ? ' sleeping' : '') + (t.id === state.activeId ? ' active' : '');
+      const isActive = t.id === state.activeId;
+      const title = t.title && t.title !== t.url ? t.title : (displayUrl(t.url) || t('新标签页'));
+      const sub = t.sleeping
+        ? '已休眠 · 已释放内存'
+        : `${isActive ? '当前标签 · ' : ''}${fmtBytes(t.memoryBytes || 0)}${t.audible ? ' · 正在播放音频' : ''}`;
+      row.innerHTML = `
+        <div class="mem-dot">${t.sleeping ? SVG.sleep : (isActive ? '<span class="mem-live"></span>' : '')}</div>
+        <div class="mem-main">
+          <div class="mem-title">${escapeHtml(title)}</div>
+          <div class="mem-sub">${escapeHtml(sub)}</div>
+        </div>`;
+      if (!t.sleeping && !isActive && (t.canBack || t.view) && !t.incognito && t.url && t.url !== NEWTAB) {
+        const btn = document.createElement('button');
+        btn.className = 'mem-btn';
+        btn.textContent = '休眠';
+        btn.disabled = !canSleepTab(t);
+        btn.addEventListener('click', () => {
+          if (sleepTab(t, { auto: false })) {
+            refreshMemory();
+            renderMemoryDialog();
+          }
+        });
+        row.appendChild(btn);
+      } else if (t.sleeping) {
+        const btn = document.createElement('button');
+        btn.className = 'mem-btn';
+        btn.textContent = '唤醒';
+        btn.addEventListener('click', () => { wakeTab(t); refreshMemory().then(renderMemoryDialog); });
+        row.appendChild(btn);
+      } else if (isActive) {
+        const tag = document.createElement('span');
+        tag.className = 'mem-tag';
+        tag.textContent = '使用中';
+        row.appendChild(tag);
+      }
+      list.appendChild(row);
+    });
+  }
+
+  async function openMemoryDialog() {
+    if (memoryDialog) { closeMemoryDialog(); return; }
+    const layer = document.createElement('div');
+    layer.className = 'mem-backdrop';
+    layer.innerHTML = `
+      <div class="mem-card" role="dialog" aria-modal="true">
+        <div class="mem-head">
+          <div class="mem-head-ico">${SVG.chip}</div>
+          <div class="mem-head-text">
+            <div class="mem-title-main">内存与性能</div>
+            <div class="mem-summary">正在读取内存占用…</div>
+          </div>
+          <button class="mini-btn" data-act="close" title="${escapeHtml(t('关闭'))}">${SVG.close}</button>
+        </div>
+        <div class="mem-list"></div>
+        <div class="mem-foot">
+          <button class="btn ghost sm" data-act="sleep-other">休眠其他标签页</button>
+          <button class="btn ghost sm" data-act="wake-all">唤醒全部</button>
+          <span style="flex:1"></span>
+          <button class="btn ghost sm" data-act="refresh">${escapeHtml(t('刷新'))}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(layer);
+    memoryDialog = layer;
+    layer.addEventListener('mousedown', (e) => { if (e.target === layer) closeMemoryDialog(); });
+    layer.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === 'close') closeMemoryDialog();
+      else if (act === 'sleep-other') { sleepOtherTabs(); refreshMemory().then(renderMemoryDialog); }
+      else if (act === 'wake-all') { wakeAllTabs(); refreshMemory().then(renderMemoryDialog); }
+      else if (act === 'refresh') { refreshMemory().then(renderMemoryDialog); }
+    });
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMemoryDialog(); } };
+    layer.addEventListener('keydown', onKey);
+    await refreshMemory();
+    renderMemoryDialog();
+    clearInterval(memoryTimer);
+    memoryTimer = setInterval(() => {
+      if (!memoryDialog) return;
+      refreshMemory().then(() => { if (memoryDialog) renderMemoryDialog(); });
+    }, 2500);
+  }
+
+  function closeMemoryDialog() {
+    clearInterval(memoryTimer);
+    memoryTimer = 0;
+    if (memoryDialog) { try { memoryDialog.remove(); } catch { /* ignore */ } }
+    memoryDialog = null;
   }
 
   /* ------------------------------ 分屏 ------------------------------ */
@@ -2643,18 +3448,37 @@
       }, 120);
     });
 
-    input.addEventListener('input', () => buildSuggest(input.value));
+    input.addEventListener('input', () => {
+      buildSuggest(input.value);
+      scheduleRemoteSuggest(input.value);
+    });
 
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        const value = suggestIndex >= 0 && suggestItems[suggestIndex]
-          ? suggestItems[suggestIndex].url
-          : input.value;
-        if (!value) return;
+        const picked = suggestIndex >= 0 && suggestItems[suggestIndex] ? suggestItems[suggestIndex] : null;
+        if (picked) {
+          if (picked.disabled) return;
+          closeSuggest();
+          input.blur();
+          if (typeof picked.run === 'function') picked.run();
+          else navigateTab(activeTab(), picked.url);
+          return;
+        }
+        const raw = input.value.trim();
+        if (raw.startsWith('>')) {
+          const cmd = suggestItems.find((x) => typeof x.run === 'function');
+          if (cmd) {
+            closeSuggest();
+            input.blur();
+            cmd.run();
+          }
+          return;
+        }
+        if (!raw) return;
         closeSuggest();
         input.blur();
-        navigateTab(activeTab(), value);
+        navigateTab(activeTab(), raw);
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!suggestItems.length) return;
         e.preventDefault();
@@ -2673,6 +3497,39 @@
     suggestItems = [];
     suggestIndex = -1;
     els.suggest.dataset.open = 'false';
+    clearTimeout(suggestTimer);
+    suggestSeq += 1;
+    lastSuggestQuery = '';
+    remoteSuggests = [];
+  }
+
+  function isLikelyUrl(value) {
+    return /^(https?|file|about|aurora):/i.test(value) ||
+      (/^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(value) && !/\s/.test(value));
+  }
+
+  function scheduleRemoteSuggest(raw) {
+    clearTimeout(suggestTimer);
+    const value = String(raw || '').trim();
+    if (!value || value.startsWith('>') || isLikelyUrl(value) || value.length < 2) {
+      suggestSeq += 1;
+      lastSuggestQuery = '';
+      remoteSuggests = [];
+      return;
+    }
+    const seq = ++suggestSeq;
+    const engine = state.settings.searchEngine || 'bing';
+    suggestTimer = setTimeout(() => {
+      if (!api.search || !api.search.suggest) return;
+      api.search.suggest({ engine, q: value }).then((list) => {
+        if (seq !== suggestSeq) return;
+        lastSuggestQuery = value;
+        remoteSuggests = Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.trim()).slice(0, 6) : [];
+        if (document.activeElement === els.addr && els.addr.value.trim() === value) buildSuggest(els.addr.value);
+      }).catch(() => {
+        if (seq === suggestSeq) { lastSuggestQuery = value; remoteSuggests = []; }
+      });
+    }, 170);
   }
 
   function buildSuggest(raw) {
@@ -2680,6 +3537,26 @@
     suggestItems = [];
     suggestIndex = -1;
     if (!value) { closeSuggest(); return; }
+
+    // 快捷指令：> 开头
+    if (value.startsWith('>')) {
+      const q = value.slice(1).trim();
+      const cmds = matchQuickCommands(q);
+      if (cmds.length) {
+        suggestItems = cmds.map((c) => ({
+          title: c.label,
+          sub: t('快捷指令'),
+          icon: 'cmd',
+          iconSvg: quickCommandIcon(c.icon),
+          badge: t('指令'),
+          run: c.run
+        }));
+      } else {
+        suggestItems = [{ title: t('没有匹配的快捷指令'), sub: t('试试 >设置、>历史、>内存、>休眠'), icon: 'cmd', iconSvg: SVG.code, disabled: true }];
+      }
+      renderSuggest();
+      return;
+    }
 
     const lower = value.toLowerCase();
     if (/^(https?|file|about):/i.test(value)) {
@@ -2693,37 +3570,47 @@
       if (bm.url.toLowerCase().includes(lower) || (bm.title || '').toLowerCase().includes(lower)) {
         matches.push({ title: bm.title, sub: prettyUrl(bm.url), url: bm.url, icon: 'bookmark', badge: t('书签') });
       }
-      if (matches.length >= 3) break;
+      if (matches.length >= 2) break;
     }
     for (const h of state.history) {
-      if (matches.length >= 6) break;
+      if (matches.length >= 4) break;
       if (h.url.toLowerCase().includes(lower) || (h.title || '').toLowerCase().includes(lower)) {
         if (matches.some((m) => m.url === h.url)) continue;
         matches.push({ title: h.title || prettyUrl(h.url), sub: prettyUrl(h.url), url: h.url, icon: 'history', badge: t('历史') });
       }
     }
     suggestItems.push(...matches);
+
+    if (lastSuggestQuery === value && remoteSuggests.length) {
+      remoteSuggests.slice(0, 5).forEach((s) => {
+        if (suggestItems.some((m) => m.title === s)) return;
+        suggestItems.push({ title: s, sub: t('搜索建议'), url: searchUrl(s), icon: 'suggest', badge: t('搜索') });
+      });
+    }
+
     suggestItems.push({
       title: value,
       sub: t('使用{engine}搜索', { engine: t(SEARCH_NAME[state.settings.searchEngine] || '必应'), q: value }),
       url: searchUrl(value),
       icon: 'search'
     });
-
+    suggestItems = suggestItems.slice(0, 8);
     renderSuggest();
   }
 
   function renderSuggest() {
     els.suggest.innerHTML = '';
-    suggestItems.slice(0, 7).forEach((item, i) => {
+    suggestItems.slice(0, 8).forEach((item, i) => {
       const row = document.createElement('div');
-      row.className = 'sg-item' + (i === suggestIndex ? ' active' : '');
+      row.className = 'sg-item' + (i === suggestIndex ? ' active' : '') + (item.disabled ? ' disabled' : '');
 
       const icon = document.createElement('div');
       icon.className = 'sg-icon';
-      if (item.icon === 'history') icon.innerHTML = SVG.clock;
+      if (item.iconSvg) icon.innerHTML = item.iconSvg;
+      else if (item.icon === 'history') icon.innerHTML = SVG.clock;
       else if (item.icon === 'bookmark') icon.innerHTML = SVG.book;
       else if (item.icon === 'link') icon.innerHTML = SVG.external;
+      else if (item.icon === 'suggest') icon.innerHTML = SVG.clock;
       else icon.innerHTML = '<svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
       row.appendChild(icon);
 
@@ -2742,9 +3629,11 @@
 
       row.addEventListener('mousedown', (e) => {
         e.preventDefault();
+        if (item.disabled) return;
         closeSuggest();
         els.addr.blur();
-        navigateTab(activeTab(), item.url);
+        if (typeof item.run === 'function') item.run();
+        else navigateTab(activeTab(), item.url);
       });
 
       els.suggest.appendChild(row);
@@ -3703,6 +4592,59 @@
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   }
 
+  function dlStateText(d) {
+    if (d.state === 'completed') return t('已完成');
+    if (d.state === 'paused') return t('已暂停');
+    if (d.state === 'interrupted') return t('已中断');
+    if (d.state === 'cancelled') return t('已取消');
+    return t('下载中');
+  }
+
+  function fmtEta(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (!s) return '';
+    if (s < 60) return `${s} 秒`;
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    if (m < 60) return r ? `${m} 分 ${r} 秒` : `${m} 分钟`;
+    const h = Math.floor(m / 60);
+    return `${h} 小时 ${m % 60} 分`;
+  }
+
+  function dlSubText(d) {
+    const parts = [dlStateText(d)];
+    const total = Number(d.totalBytes) || 0;
+    const got = Number(d.received) || 0;
+    const pct = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
+    if (d.state === 'progressing') {
+      if (total) parts.push(`${pct}%`);
+      parts.push(total ? `${fmtBytes(got)} / ${fmtBytes(total)}` : fmtBytes(got));
+      if (d.speed > 0) parts.push(`${fmtBytes(d.speed)}/s`);
+      if (d.eta > 0) parts.push(`剩余 ${fmtEta(d.eta)}`);
+    } else if (d.state === 'paused') {
+      parts.push(total ? `${pct}%` : '');
+      if (total) parts.push(`${fmtBytes(got)} / ${fmtBytes(total)}`);
+    } else if (d.state === 'interrupted' && total) {
+      parts.push(`${fmtBytes(got)} / ${fmtBytes(total)}`);
+    } else if (d.state === 'completed' && total) {
+      parts.push(fmtBytes(total));
+    }
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  function dlActionBtn(icon, title, onClick) {
+    const btn = document.createElement('button');
+    btn.className = 'mini-btn dl-act';
+    btn.title = t(title);
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = icon;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onClick();
+    });
+    return btn;
+  }
+
   function renderDownloadList() {
     const list = $('dl-list');
     list.innerHTML = '';
@@ -3714,43 +4656,71 @@
 
     state.downloads.forEach((d) => {
       const row = document.createElement('div');
-      row.className = 'row';
+      row.className = 'row dl-row';
       row.dataset.id = d.id;
+      row.dataset.state = d.state || '';
 
       const box = document.createElement('div');
-      box.className = 'row-fav neutral';
-      box.innerHTML = '<svg viewBox="0 0 16 16" fill="none" style="width:13px;height:13px"><path d="M8 2.9v7.3M5 7.3 8 10.3l3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.2 12.2h9.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+      box.className = 'row-fav neutral' + (d.state === 'paused' ? ' paused' : '');
+      box.innerHTML = d.state === 'paused' ? SVG.pause
+        : d.state === 'interrupted' || d.state === 'cancelled' ? SVG.reload
+          : '<svg viewBox="0 0 16 16" fill="none" style="width:13px;height:13px"><path d="M8 2.9v7.3M5 7.3 8 10.3l3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.2 12.2h9.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
       row.appendChild(box);
 
       const main = document.createElement('div');
       main.className = 'row-main';
-      const stateText = d.state === 'completed' ? t('已完成')
-        : d.state === 'interrupted' ? t('已中断')
-          : d.state === 'cancelled' ? t('已取消') : t('下载中');
-      const pct = d.totalBytes ? Math.min(100, Math.round((d.received / d.totalBytes) * 100)) : 0;
+      const total = Number(d.totalBytes) || 0;
+      const got = Number(d.received) || 0;
+      const pct = total ? Math.min(100, Math.round((got / total) * 100)) : 0;
+      const showBar = d.state === 'progressing' || d.state === 'paused';
       main.innerHTML = `<div class="row-title">${escapeHtml(d.filename)}</div>
-        <div class="row-sub">${stateText}${d.totalBytes ? ` · ${pct}%` : ''}</div>
-        ${d.state === 'progressing' ? `<div class="dl-bar"><i style="width:${pct}%"></i></div>` : ''}`;
+        <div class="row-sub dl-sub">${escapeHtml(dlSubText(d))}</div>
+        ${showBar ? `<div class="dl-bar ${d.state === 'paused' ? 'paused' : ''}"><i style="width:${pct}%"></i></div>` : ''}`;
       row.appendChild(main);
 
       const actions = document.createElement('div');
-      actions.className = 'row-actions';
-      if (d.state === 'completed') {
-        const open = document.createElement('button');
-        open.className = 'mini-btn';
-        open.title = t('打开文件');
-        open.innerHTML = SVG.external;
-        open.addEventListener('click', (e) => {
-          e.stopPropagation();
-          api.store.openDownload({ path: d.path });
-        });
-        actions.appendChild(open);
+      actions.className = 'row-actions dl-actions';
+      if (d.state === 'progressing') {
+        actions.appendChild(dlActionBtn(SVG.pause, '暂停', async () => {
+          const r = await api.store.pauseDownload({ id: d.id }).catch(() => null);
+          if (r && r.ok) updateDownload(d.id, { state: 'paused', paused: true, speed: 0, eta: 0 });
+          else showToast('当前下载无法暂停');
+        }));
+        actions.appendChild(dlActionBtn(SVG.close, '取消下载', async () => {
+          const r = await api.store.cancelDownload({ id: d.id }).catch(() => null);
+          if (!r || !r.ok) showToast('当前下载无法取消');
+        }));
+      } else if (d.state === 'paused') {
+        actions.appendChild(dlActionBtn(SVG.play, '继续下载', async () => {
+          const r = await api.store.resumeDownload({ id: d.id }).catch(() => null);
+          if (r && r.ok) updateDownload(d.id, { state: 'progressing', paused: false });
+          else showToast('当前下载无法继续');
+        }));
+        actions.appendChild(dlActionBtn(SVG.close, '取消下载', async () => {
+          const r = await api.store.cancelDownload({ id: d.id }).catch(() => null);
+          if (!r || !r.ok) showToast('当前下载无法取消');
+        }));
+      } else if (d.state === 'interrupted' || d.state === 'cancelled') {
+        actions.appendChild(dlActionBtn(SVG.retry, '重试下载', async () => {
+          if (!d.url) { showToast('缺少下载地址，无法重试'); return; }
+          const r = await api.store.retryDownload({ id: d.id }).catch(() => null);
+          if (r && r.ok) {
+            state.downloads = state.downloads.filter((x) => x.id !== d.id);
+            renderDownloadList();
+            showToast('正在重新下载…');
+          } else showToast('重试失败');
+        }));
+      } else if (d.state === 'completed') {
+        actions.appendChild(dlActionBtn(SVG.external, '打开文件', () => api.store.openDownload({ path: d.path })));
+        actions.appendChild(dlActionBtn(SVG.sidebar, '在文件夹中显示', () => api.store.showDownload({ path: d.path })));
       }
       row.appendChild(actions);
 
       row.addEventListener('click', () => {
         if (d.state === 'completed') api.store.openDownload({ path: d.path });
-        else if (d.state === 'progressing') api.store.showDownload({ path: d.path });
+        else if (d.state === 'progressing' || d.state === 'paused' || d.state === 'interrupted') {
+          if (d.path) api.store.showDownload({ path: d.path });
+        }
       });
 
       list.appendChild(row);
@@ -5287,7 +6257,25 @@
     menu.className = 'menu-pop app-menu';
     menu.setAttribute('role', 'menu');
 
-    const items = [
+    const wsItems = ws.list.map((w) => ({
+        id: `ws-${w.id}`,
+        label: `${w.id === ws.activeId ? '✓ ' : ''}${w.name}`,
+        acc: w.id === ws.activeId ? '当前' : '',
+        action: () => switchWorkspace(w.id)
+      }));
+      wsItems.push(
+        { sep: true },
+        {
+          id: 'ws-new',
+          label: '新建工作区…',
+          action: () => openNameDialog({
+            title: '新建工作区', placeholder: '例如：工作 / 学习 / 项目 A', confirmText: '创建',
+            onOk: (name) => createWorkspace(name)
+          })
+        },
+        { id: 'ws-manage', label: '管理工作区', action: openWorkspaceDialog }
+      );
+      const items = [
       { id: 'new-tab', label: '新建标签页', acc: 'Ctrl+T', icon: SVG.plus, action: () => createTab({}) },
       { id: 'new-private', label: '新建私密标签页', acc: 'Ctrl+Shift+P', icon: SVG.mask, action: () => createTab({ incognito: true }) },
       { sep: true },
@@ -5318,7 +6306,11 @@
         ]
       },
       { id: 'downloads', label: '下载', acc: 'Ctrl+J', icon: SVG.down, action: () => openPanel('downloads') },
+      { id: 'workspace', label: '工作区', icon: SVG.workspace, sub: wsItems },
+      { id: 'groups', label: '标签分组', icon: SVG.group, sub: groupMenuItems() },
+      { id: 'memory', label: '内存与性能', icon: SVG.chip, action: openMemoryDialog },
       { id: 'passwords', label: '密码库', icon: SVG.key, action: () => openPanel('passwords') },
+      { id: 'permissions', label: '站点权限', icon: SVG.lock, action: () => openSettingsTab('permissions') },
       { id: 'notes', label: '笔记', icon: SVG.note, action: () => openNotesPanel() },
       { id: 'calendar', label: '日历', icon: SVG.cal, action: () => openCalendar() },
       { id: 'map', label: '地图', icon: SVG.map, action: () => openMapTab() },
@@ -5331,6 +6323,8 @@
       { id: 'translate', label: tab && tab.translated ? '显示原文' : '翻译网页', acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) },
       { id: 'translate-lang', label: `翻译语言 · ${langLabel(translateTargetLang())}`, icon: SVG.globe, sub: translateLangMenuItems() },
       { id: 'shot-region', label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) },
+      { id: 'shot-ocr', label: '截图识字（OCR）…', icon: SVG.ocr, action: () => startRegionShot(tab, 'ocr') },
+      { id: 'shot-qr', label: '截图识别二维码…', icon: SVG.qr, action: () => startRegionShot(tab, 'qr') },
       { node: () => buildZoomRow(tab) },
       { sep: true },
       { id: 'sidebar', label: '侧边标签栏', acc: state.settings.sidebar ? '已开启' : '已关闭', icon: SVG.sidebar, action: () => saveSettings({ sidebar: !state.settings.sidebar }) },
@@ -5341,7 +6335,7 @@
       { id: 'about', label: '关于 Aurora', acc: state.info.appVersion ? `v${state.info.appVersion}` : '', icon: SVG.info, action: () => openSettingsTab('about') },
       { id: 'update', label: '检查更新', acc: updateState.info && updateState.info.hasUpdate ? `v${updateState.info.latest}` : '', icon: SVG.update, action: () => checkUpdateApp(true) },
       { sep: true },
-      { id: 'quit', label: '退出', acc: 'Ctrl+Q', icon: SVG.power, action: () => api.win.close() }
+      { id: 'quit', label: '退出', acc: 'Ctrl+Q', icon: SVG.power, action: () => api.win.quit() }
     ];
     items.forEach((it) => menu.appendChild(it.node ? it.node() : buildAppRow(it, false)));
     document.body.appendChild(menu);
@@ -5367,6 +6361,8 @@
       { label: '截取可见区域', acc: '', action: () => captureTab(tab, false), disabled: isStart },
       { label: '截取整页', action: () => captureTab(tab, true), disabled: isStart },
       { label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab), disabled: isStart },
+      { label: '截取区域并识别文字…', icon: SVG.ocr, action: () => startRegionShot(tab, 'ocr'), disabled: isStart },
+      { label: '截取区域识别二维码…', icon: SVG.qr, action: () => startRegionShot(tab, 'qr'), disabled: isStart },
       { label: '复制页面地址', action: () => copyText(tab.url), disabled: isStart },
       ...zoomMenuSection(tab, isStart),
       { sep: true },
@@ -5393,6 +6389,11 @@
       { label: '复制页面地址', action: () => copyText(tab.url) },
       { label: tab.pinned ? '取消固定标签页' : '固定标签页', disabled: tab.incognito, action: () => togglePin(tab) },
       { label: tab.muted ? '取消静音' : '静音标签页', action: () => toggleMute(tab) },
+      ...(tab.sleeping
+        ? [{ label: '唤醒标签页', icon: SVG.sleep, action: () => wakeTab(tab) }]
+        : (canSleepTab(tab) ? [{ label: '休眠标签页', icon: SVG.sleep, action: () => sleepTab(tab, { auto: false }) }] : [])),
+      { sep: true },
+      ...groupMenuItems(tab),
       { sep: true },
       { label: inSplit ? '退出分屏' : '分屏', icon: SVG.split, action: () => requestSplitFor(tab) },
       { label: '记到笔记', icon: SVG.note, action: () => noteFromTab(tab) },
@@ -5459,6 +6460,8 @@
     items.push({ label: '截取可见区域', action: () => captureTab(tab, false) });
     items.push({ label: '截取整页', action: () => captureTab(tab, true) });
     items.push({ label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) });
+    items.push({ label: '截取区域并识别文字…', icon: SVG.ocr, action: () => startRegionShot(tab, 'ocr') });
+    items.push({ label: '截取区域识别二维码…', icon: SVG.qr, action: () => startRegionShot(tab, 'qr') });
     items.push({ label: tab.translated ? '显示原文' : `翻译为${langLabel(translateTargetLang())}`, acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) });
     items.push({ label: '翻译语言…', icon: SVG.globe, action: () => openTranslatePopover($('btn-translate-more')) });
     items.push({ label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', action: () => toggleReader(tab) });
@@ -6867,12 +7870,17 @@
 
   async function finishRegionShot(rect) {
     const tab = shotPick && shotPick.tab ? shotPick.tab : activeTab();
+    const mode = (shotPick && shotPick.mode) || '';
     cancelRegionShot();
     if (!tab) return null;
-    return captureTab(tab, false, rect);
+    const res = await captureTab(tab, false, rect);
+    if (res && res.ok && mode && res.path) {
+      setTimeout(() => { runVisionOnFile(mode, res.path).catch(() => {}); }, 140);
+    }
+    return res;
   }
 
-  function startRegionShot(tab) {
+  function startRegionShot(tab, mode = '') {
     if (shotPick) { cancelRegionShot(); return; }
     if (!tab || !tab.view || !tab.wcId || !adCleanable(tab)) { showToast(t('当前页面无法截图')); return; }
     const host = els.webviews;
@@ -6888,7 +7896,9 @@
     overlay.style.height = `${vr.height}px`;
     const hint = document.createElement('div');
     hint.className = 'shot-hint';
-    hint.textContent = t('拖动鼠标框选截图区域 · Esc 取消');
+    hint.textContent = mode === 'ocr'
+      ? t('拖动鼠标框选要识别的文字区域 · Esc 取消')
+      : mode === 'qr' ? t('拖动鼠标框选二维码所在区域 · Esc 取消') : t('拖动鼠标框选截图区域 · Esc 取消');
     overlay.appendChild(hint);
     const box = document.createElement('div');
     box.className = 'shot-box';
@@ -6968,7 +7978,163 @@
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
     window.addEventListener('keydown', onKey, true);
-    shotPick = { tab, overlay, onKey, rect };
+    shotPick = { tab, overlay, onKey, rect, mode };
+  }
+
+  /* ------------------------------ 截图识字 / 二维码识别 ------------------------------ */
+
+  function closeVisionModal() {
+    if (!visionModal) return;
+    const layer = visionModal;
+    visionModal = null;
+    if (layer._onKey) window.removeEventListener('keydown', layer._onKey, true);
+    try { layer.remove(); } catch { /* ignore */ }
+  }
+
+  function visionCopy(text, btn) {
+    copyText(text).then(() => {
+      if (btn) {
+        const old = btn.textContent;
+        btn.textContent = t('已复制');
+        setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 1200);
+      }
+    });
+  }
+
+  function renderVisionResult(layer, mode, res) {
+    const body = layer.querySelector('.vis-body');
+    const foot = layer.querySelector('.vis-foot');
+    if (!body || !foot) return;
+    const ok = !!(res && res.ok);
+    if (mode === 'ocr') {
+      const text = ok ? String(res.text || '').trim() : '';
+      if (ok && text) {
+        body.innerHTML = `
+          <div class="vis-meta">${escapeHtml(t('识别到 {n} 个字符', { n: text.length }))}${res.lang ? ` · ${escapeHtml(res.lang)}` : ''}</div>
+          <textarea class="vis-text" readonly spellcheck="false">${escapeHtml(text)}</textarea>`;
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'btn primary sm';
+        copyBtn.textContent = t('复制全部文字');
+        copyBtn.addEventListener('click', () => visionCopy(text, copyBtn));
+        foot.innerHTML = '';
+        foot.appendChild(copyBtn);
+        const again = document.createElement('button');
+        again.className = 'btn ghost sm';
+        again.textContent = t('重新框选');
+        again.addEventListener('click', () => { closeVisionModal(); startRegionShot(activeTab(), 'ocr'); });
+        foot.appendChild(again);
+        const done = document.createElement('button');
+        done.className = 'btn ghost sm';
+        done.textContent = t('关闭');
+        done.addEventListener('click', closeVisionModal);
+        foot.appendChild(done);
+      } else {
+        body.innerHTML = `<div class="vis-empty">${escapeHtml(ok ? t('没有识别到文字，换一块更清晰的区域试试') : t('文字识别失败：{err}', { err: (res && res.error) || '未知错误' }))}</div>`;
+        const again = document.createElement('button');
+        again.className = 'btn primary sm';
+        again.textContent = t('重新框选');
+        again.addEventListener('click', () => { closeVisionModal(); startRegionShot(activeTab(), 'ocr'); });
+        const done = document.createElement('button');
+        done.className = 'btn ghost sm';
+        done.textContent = t('关闭');
+        done.addEventListener('click', closeVisionModal);
+        foot.innerHTML = '';
+        foot.appendChild(again);
+        foot.appendChild(done);
+      }
+      return;
+    }
+
+    // 二维码
+    const text = ok ? String(res.text || '') : '';
+    if (ok && text) {
+      const isUrl = /^https?:\/\//i.test(text);
+      body.innerHTML = `
+        <div class="vis-meta">${escapeHtml(t('识别结果'))}</div>
+        <div class="vis-qr-text">${escapeHtml(text)}</div>`;
+      foot.innerHTML = '';
+      if (isUrl) {
+        const open = document.createElement('button');
+        open.className = 'btn primary sm';
+        open.textContent = t('打开链接');
+        open.addEventListener('click', () => { closeVisionModal(); createTab({ url: text }); });
+        foot.appendChild(open);
+      }
+      const copyBtn = document.createElement('button');
+      copyBtn.className = isUrl ? 'btn ghost sm' : 'btn primary sm';
+      copyBtn.textContent = t('复制内容');
+      copyBtn.addEventListener('click', () => visionCopy(text, copyBtn));
+      foot.appendChild(copyBtn);
+      const again = document.createElement('button');
+      again.className = 'btn ghost sm';
+      again.textContent = t('重新框选');
+      again.addEventListener('click', () => { closeVisionModal(); startRegionShot(activeTab(), 'qr'); });
+      foot.appendChild(again);
+      const done = document.createElement('button');
+      done.className = 'btn ghost sm';
+      done.textContent = t('关闭');
+      done.addEventListener('click', closeVisionModal);
+      foot.appendChild(done);
+    } else {
+      const notFound = res && res.error === 'not-found';
+      body.innerHTML = `<div class="vis-empty">${escapeHtml(notFound ? t('没有识别到二维码，换一张更清晰的截图试试') : t('二维码识别失败：{err}', { err: (res && res.error) || '未知错误' }))}</div>`;
+      const again = document.createElement('button');
+      again.className = 'btn primary sm';
+      again.textContent = t('重新框选');
+      again.addEventListener('click', () => { closeVisionModal(); startRegionShot(activeTab(), 'qr'); });
+      const done = document.createElement('button');
+      done.className = 'btn ghost sm';
+      done.textContent = t('关闭');
+      done.addEventListener('click', closeVisionModal);
+      foot.innerHTML = '';
+      foot.appendChild(again);
+      foot.appendChild(done);
+    }
+  }
+
+  async function runVisionOnFile(mode, filePath) {
+    closeVisionModal();
+    const layer = document.createElement('div');
+    layer.className = 'vis-backdrop';
+    layer.innerHTML = `
+      <div class="vis-card" role="dialog" aria-modal="true">
+        <div class="vis-head">
+          <div class="vis-ico">${mode === 'ocr' ? SVG.ocr : SVG.qr}</div>
+          <div class="vis-head-text">
+            <div class="vis-title">${mode === 'ocr' ? escapeHtml(t('文字识别')) : escapeHtml(t('二维码识别'))}</div>
+            <div class="vis-sub">${escapeHtml(mode === 'ocr' ? t('正在识别截图中的文字…') : t('正在查找截图中的二维码…'))}</div>
+          </div>
+          <button class="mini-btn vis-close" title="${escapeHtml(t('关闭'))}">${SVG.close}</button>
+        </div>
+        <div class="vis-body"><div class="vis-loading"><span class="vis-spinner"></span>${escapeHtml(t('识别中…'))}</div></div>
+        <div class="vis-foot"></div>
+      </div>`;
+    document.body.appendChild(layer);
+    visionModal = layer;
+    const close = () => { if (visionModal === layer) closeVisionModal(); };
+    layer.addEventListener('mousedown', (e) => { if (e.target === layer) close(); });
+    layer.querySelector('.vis-close').addEventListener('click', close);
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    };
+    layer._onKey = onKey;
+    window.addEventListener('keydown', onKey, true);
+
+    lastVision = { mode, path: filePath, status: 'loading', result: null };
+    let res = null;
+    try {
+      res = mode === 'ocr' ? await api.vision.ocr({ path: filePath }) : await api.vision.qr({ path: filePath });
+    } catch (err) {
+      res = { ok: false, error: (err && err.message) || 'failed' };
+    }
+    lastVision = { mode, path: filePath, status: res && res.ok ? 'done' : 'error', result: res };
+    if (visionModal !== layer) return res;
+    const sub = layer.querySelector('.vis-sub');
+    if (sub) sub.textContent = mode === 'ocr'
+      ? (res && res.ok && String(res.text || '').trim() ? t('识别完成，可直接复制或继续框选') : t('识别完成'))
+      : t('识别完成');
+    renderVisionResult(layer, mode, res);
+    return res;
   }
 
   /* ------------------------------ 自动更新 ------------------------------ */
@@ -7694,14 +8860,35 @@
       if (state.panel === 'downloads') renderDownloadList();
       showToast(t('开始下载：{name}', { name: entry.filename }));
     });
-    api.on('download:progress', ({ id, received, totalBytes, state: st }) => {
-      updateDownload(id, { received, totalBytes, state: st });
+    api.on('download:progress', ({ id, received, totalBytes, state: st, paused, speed, eta }) => {
+      updateDownload(id, {
+        received,
+        totalBytes,
+        state: st,
+        paused: !!paused,
+        speed: Number(speed) || 0,
+        eta: Number(eta) || 0
+      });
     });
-    api.on('download:done', ({ id, state: st, path }) => {
-      updateDownload(id, { state: st, path });
+    api.on('download:done', ({ id, state: st, path, received, totalBytes }) => {
+      const cur = state.downloads.find((d) => d.id === id);
+      updateDownload(id, {
+        state: st,
+        path: path || (cur && cur.path),
+        received: received !== undefined ? received : (cur && cur.received),
+        totalBytes: totalBytes !== undefined ? totalBytes : (cur && cur.totalBytes),
+        speed: 0,
+        eta: 0,
+        paused: st === 'paused'
+      });
       if (st === 'completed') showToast(t('下载完成：{name}', { name: state.downloads.find((d) => d.id === id)?.filename || '' }));
       else if (st === 'interrupted') showToast('下载中断');
+      else if (st === 'cancelled') showToast(t('已取消下载'));
     });
+
+    api.on('permission:ask', (req) => onPermissionAsk(req));
+    api.on('permission:resolved', ({ id } = {}) => onPermissionResolved(id));
+    api.on('permissions:changed', (rows) => { state.permissions = Array.isArray(rows) ? rows : []; });
 
     api.on('context-menu', (params) => {
       const tab = state.tabs.find((t) => t.wcId === params.wcId) || activeTab();
@@ -7742,6 +8929,8 @@
     state.zoomMap = data.zoomBySite || {};
     state.info = data;
     state.prefs = { preload: data.prefsPreload || '' };
+    initWorkspaces(data.workspaces);
+    refreshPermissions();
 
     try {
       const cfg = await api.pdf.config();
@@ -7791,9 +8980,12 @@
     initReader();
     initPasswordPanel();
     setInterval(checkAudible, 1200);
+    setInterval(autoSleepTick, 20000);
     window.addEventListener('beforeunload', () => {
       clearTimeout(sessionTimer);
+      clearTimeout(wsSaveTimer);
       saveSessionNow();
+      try { api.store.saveWorkspaces(workspacesPayload()); } catch { /* ignore */ }
     });
 
     /* 会话恢复：按上次保存的顺序重建标签页（固定 / 静音状态一并恢复） */
@@ -7803,7 +8995,7 @@
       : [];
     if (savedTabs.length) {
       savedTabs.forEach((s) => {
-        createTab({ url: s.url, activate: false, pinned: !!s.pinned, muted: !!s.muted });
+        createTab({ url: s.url, activate: false, pinned: !!s.pinned, muted: !!s.muted, groupId: s.groupId || '' });
       });
       const idx = Math.min(Math.max(0, Number(sess.active) || 0), state.tabs.length - 1);
       if (state.tabs[idx]) activateTab(state.tabs[idx].id);
@@ -7940,6 +9132,9 @@
         pinned: !!t.pinned,
         muted: !!t.muted,
         audible: !!t.audible,
+        sleeping: !!t.sleeping,
+        groupId: t.groupId || '',
+        memoryBytes: t.memoryBytes || 0,
         active: t.id === state.activeId,
         wcId: t.wcId,
         pinnedClass: !!(t.el && t.el.classList.contains('pinned')),
@@ -8210,7 +9405,124 @@
         return !!b;
       },
       setSettings: (patch) => saveSettings(patch || {}),
-      notes
+      notes,
+      // 1.42.0：休眠 / 内存 / 权限 / 工作区 / OCR / 下载
+      sleepState: () => ({
+        autoSleep: state.settings.autoSleep !== false,
+        minutes: Number(state.settings.autoSleepMinutes) || 30,
+        active: state.tabs.filter((t) => !t.sleeping).length,
+        sleeping: state.tabs.filter((t) => t.sleeping).length,
+        tabs: state.tabs.map((t, i) => ({ i, title: t.title, sleeping: !!t.sleeping, active: t.id === state.activeId, lastActiveAt: t.lastActiveAt, hasView: !!t.view, wcId: t.wcId || null }))
+      }),
+      sleepTabAt: (i) => { const t = state.tabs[Number(i)]; return t ? sleepTab(t, { auto: false }) : false; },
+      sleepOtherTabs: () => sleepOtherTabs(),
+      wakeTabAt: (i) => { const t = state.tabs[Number(i)]; return t ? wakeTab(t) : false; },
+      wakeAllTabs: () => wakeAllTabs(),
+      memoryState: () => ({ ...memoryStats(), byWc: Object.fromEntries(memory.byWc), tabs: state.tabs.map((t) => ({ title: t.title, sleeping: !!t.sleeping, bytes: t.memoryBytes || 0, active: t.id === state.activeId })) }),
+      refreshMemory: () => refreshMemory().then(() => memoryStats()),
+      openMemoryDialog: () => openMemoryDialog().then(() => true),
+      closeMemoryDialog: () => { closeMemoryDialog(); return true; },
+      memoryDialogOpen: () => !!memoryDialog,
+      workspacesState: () => ({
+        activeId: ws.activeId,
+        list: ws.list.map((w) => ({ id: w.id, name: w.name, tabs: w.id === ws.activeId ? state.tabs.filter((t) => !t.incognito).length : ((ws.snapshots[w.id] || {}).tabs || []).length })),
+        groups: state.groups.map((g) => ({ ...g })),
+        dialogOpen: !!document.querySelector('.grp-backdrop'),
+        snapshotTabs: (ws.snapshots[ws.activeId] || {}).tabs ? ws.snapshots[ws.activeId].tabs.length : 0
+      }),
+      switchWorkspace: (id) => switchWorkspace(id),
+      newWorkspace: (name) => { const w = createWorkspace(name); return w ? w.id : null; },
+      deleteWorkspace: (id) => deleteWorkspace(id),
+      openWorkspaceDialog: () => { openWorkspaceDialog(); return true; },
+      openGroupsDialog: () => { openGroupsDialog(); return true; },
+      createGroup: (name) => {
+        const n = String(name || '分组').trim() || '分组';
+        const g = { id: uid(), name: n.slice(0, 30), color: GROUP_COLORS[state.groups.length % GROUP_COLORS.length] };
+        state.groups.push(g); scheduleSessionSave(); scheduleWorkspaceSave(); return g.id;
+      },
+      setTabGroup: (tabIndex, groupId) => { const t = state.tabs[Number(tabIndex)]; if (!t) return false; setTabGroup(t, groupId); return t.groupId || ''; },
+      groupsState: () => ({
+        groups: state.groups.map((g) => ({ ...g, count: state.tabs.filter((t) => t.groupId === g.id).length })),
+        tabs: state.tabs.map((t, i) => ({ i, title: t.title, groupId: t.groupId || '', grouped: !!(t.el && t.el.classList.contains('grouped')), dotVisible: !!(t.el && t.el.querySelector('.tab-group-dot') && !t.el.querySelector('.tab-group-dot').hidden) }))
+      }),
+      permissionsState: () => ({
+        rows: state.permissions,
+        prompt: perm.current ? { id: perm.current.id, host: perm.current.host, keys: perm.current.keys } : null,
+        queue: perm.queue.length,
+        promptVisible: !!document.querySelector('.perm-ask'),
+        promptText: document.querySelector('.perm-ask') ? document.querySelector('.perm-ask').innerText.replace(/\s+/g, ' ').trim() : ''
+      }),
+      refreshPermissions: () => { refreshPermissions(); return true; },
+      permissionRespond: (decision, remember = true) => {
+        if (!perm.current) return false;
+        const req = perm.current;
+        perm.current = null;
+        closePermissionPrompt();
+        api.permissions.respond({ id: req.id, decision: decision === 'allow' ? 'allow' : 'deny', remember }).catch(() => {});
+        setTimeout(showNextPermission, 100);
+        return true;
+      },
+      simulatePermissionAsk: (req) => {
+        onPermissionAsk({ id: 'sim-' + uid(), host: 'example.com', keys: ['geolocation'], ...(req || {}) });
+        return true;
+      },
+      downloadsState: () => state.downloads.map((d) => ({
+        id: d.id, filename: d.filename, state: d.state, received: d.received, totalBytes: d.totalBytes,
+        speed: d.speed || 0, eta: d.eta || 0, paused: !!d.paused, hasUrl: !!d.url
+      })),
+      openDownloadsPanel: () => { openPanel('downloads'); return true; },
+      clickDownloadAction: (index, title) => {
+        const rows = document.querySelectorAll('#dl-list .dl-row');
+        const row = rows[Number(index)];
+        if (!row) return false;
+        const btn = [...row.querySelectorAll('.dl-act')].find((b) => b.title === title);
+        if (!btn) return false;
+        btn.click();
+        return true;
+      },
+      startVision: (mode) => { startRegionShot(activeTab(), mode === 'qr' ? 'qr' : 'ocr'); return !!shotPick; },
+      runVision: (mode, filePath) => runVisionOnFile(mode === 'qr' ? 'qr' : 'ocr', filePath),
+      visionModalState: () => ({
+        open: !!visionModal,
+        text: visionModal ? visionModal.querySelector('.vis-card').innerText.replace(/\s+/g, ' ').trim() : '',
+        body: visionModal && visionModal.querySelector('.vis-body') ? visionModal.querySelector('.vis-body').innerText.trim() : '',
+        buttons: visionModal ? [...visionModal.querySelectorAll('.vis-foot button')].map((b) => b.textContent) : []
+      }),
+      closeVision: () => { closeVisionModal(); return true; },
+      lastVision: () => lastVision,
+      suggestState: () => ({
+        open: els.suggest.dataset.open === 'true',
+        query: els.addr.value,
+        remote: remoteSuggests.slice(),
+        active: suggestIndex,
+        items: suggestItems.map((x) => ({ title: x.title, sub: x.sub, badge: x.badge || '', url: x.url || '', command: typeof x.run === 'function', disabled: !!x.disabled })),
+        rows: [...els.suggest.querySelectorAll('.sg-item')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())
+      }),
+      focusAddress: (value) => {
+        els.addr.focus();
+        if (value !== undefined) {
+          els.addr.value = String(value);
+          els.addr.dispatchEvent(new Event('input'));
+        }
+        return true;
+      },
+      suggestType: (value) => {
+        els.addr.focus();
+        els.addr.value = String(value || '');
+        els.addr.dispatchEvent(new Event('input'));
+        return buildSuggest ? true : true;
+      },
+      suggestPick: (i) => {
+        const item = suggestItems[Number(i)];
+        if (!item || item.disabled) return false;
+        closeSuggest();
+        els.addr.blur();
+        if (typeof item.run === 'function') { item.run(); return true; }
+        navigateTab(activeTab(), item.url);
+        return true;
+      },
+      systemStatus: () => api.system.status(),
+      setDefaultBrowser: () => api.system.setDefaultBrowser()
     };
 
     setTimeout(() => $('start-input')?.focus(), 100);

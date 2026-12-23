@@ -7,11 +7,13 @@
 
 const {
   app, BrowserWindow, ipcMain, session, shell, Menu, dialog, nativeTheme, screen,
-  protocol, net, webContents, clipboard, ClipboardItem, nativeImage, safeStorage
+  protocol, net, webContents, clipboard, ClipboardItem, nativeImage, safeStorage, Tray
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const crypto = require('node:crypto');
+const { execFile } = require('node:child_process');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const LOCALES = require('./locales');
 const extensions = require('./extensions');
@@ -50,6 +52,14 @@ let msLoginWin = null;
 let msLoginPending = null;
 let store = null;
 let saveTimer = null;
+let tray = null;
+let quitting = false;
+/** 正在进行的下载：id -> { item, entry, ses } */
+const liveDownloads = new Map();
+/** 等待界面确认的权限请求：id -> { callbacks, keys, host, timer } */
+const pendingPermissions = new Map();
+/** 本次会话内不落盘的临时授权：host -> { key: 'allow' | 'deny' } */
+const ephemeralPerms = new Map();
 
 /* ------------------------------------------------------------------ */
 /* 通用工具                                                            */
@@ -136,7 +146,10 @@ const DEFAULT_SETTINGS = {
   calendarWeekStart: 1,     // 一周从哪天开始：0 = 周日，1 = 周一
   calendarView: 'month',    // 打开时默认视图：month | week
   launchAtLogin: false,     // 开机自动启动
+  closeToTray: false,       // 关闭窗口时最小化到系统托盘
   askDownloadPath: false,   // 下载前询问保存位置
+  autoSleep: true,          // 闲置标签页自动休眠
+  autoSleepMinutes: 30,     // 闲置多久后休眠（分钟）
   defaultZoom: 1,           // 页面默认缩放（未单独设置站点比例时使用）
   doNotTrack: false,        // 发送 DNT: 1
   secureDns: 'off',         // 安全 DNS：off | cloudflare | alidns | dnspod
@@ -184,6 +197,52 @@ function tMain(text) {
   return (table && table[text]) || text;
 }
 
+function normalizeWorkspaces(raw) {
+  const ws = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const normGroups = (arr) => (Array.isArray(arr) ? arr
+    .filter((g) => g && typeof g.id === 'string' && g.id)
+    .slice(0, 30)
+    .map((g) => ({
+      id: String(g.id).slice(0, 40),
+      name: String(g.name || '分组').slice(0, 30),
+      color: String(g.color || 'blue').slice(0, 20)
+    })) : []);
+  const list = Array.isArray(ws.list) ? ws.list
+    .filter((w) => w && typeof w.id === 'string' && w.id)
+    .slice(0, 20)
+    .map((w) => ({
+      id: String(w.id).slice(0, 40),
+      name: String(w.name || '工作区').slice(0, 40),
+      createdAt: Number(w.createdAt) || Date.now()
+    })) : [];
+  const rawSnaps = ws.snapshots && typeof ws.snapshots === 'object' && !Array.isArray(ws.snapshots) ? ws.snapshots : {};
+  const snapshots = {};
+  list.forEach((w) => {
+    const s = rawSnaps[w.id] && typeof rawSnaps[w.id] === 'object' ? rawSnaps[w.id] : {};
+    const tabs = (Array.isArray(s.tabs) ? s.tabs : [])
+      .filter((t) => t && typeof t.url === 'string' && t.url && !/^javascript:/i.test(t.url))
+      .slice(0, 40)
+      .map((t) => ({
+        url: String(t.url).slice(0, 2048),
+        title: String(t.title || '').slice(0, 300),
+        pinned: !!t.pinned,
+        muted: !!t.muted,
+        groupId: typeof t.groupId === 'string' ? t.groupId.slice(0, 40) : ''
+      }));
+    const active = Math.max(0, Math.min(tabs.length ? tabs.length - 1 : 0, Number(s.active) || 0));
+    snapshots[w.id] = { tabs, active, groups: normGroups(s.groups) };
+  });
+  const activeId = typeof ws.activeId === 'string' && list.some((w) => w.id === ws.activeId)
+    ? ws.activeId
+    : (list[0] ? list[0].id : '');
+  return {
+    list,
+    activeId,
+    snapshots,
+    groups: normGroups(ws.groups)
+  };
+}
+
 function loadStore() {
   const file = dataFile();
   let data = null;
@@ -208,6 +267,8 @@ function loadStore() {
       zoomBySite: {},
       passwords: [],
       passwordNever: [],
+      sitePermissions: {},
+      workspaces: { list: [], activeId: '', snapshots: {}, groups: [] },
       account: null,
       sync: { bookmarks: true, history: true, settings: true, tabs: true, auto: true, lastSync: 0, counts: { bookmarks: 0, history: 0, settings: 0, tabs: 0, total: 0 }, rev: 0 }
     };
@@ -217,6 +278,14 @@ function loadStore() {
   data.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks : [];
   data.history = Array.isArray(data.history) ? data.history : [];
   data.downloads = Array.isArray(data.downloads) ? data.downloads.slice(0, 60) : [];
+  // 上次退出时没下完的任务已经没有活的 DownloadItem，恢复为可重试的「已中断」
+  data.downloads.forEach((d) => {
+    if (d && (d.state === 'progressing' || d.state === 'paused')) {
+      d.state = 'interrupted';
+      d.paused = false;
+    }
+    if (d) { d.speed = 0; d.eta = 0; }
+  });
   data.notes = Array.isArray(data.notes) ? data.notes : [];
   data.calendar = Array.isArray(data.calendar) ? data.calendar.slice(0, 2000) : [];
   data.session = data.session && Array.isArray(data.session.tabs)
@@ -231,6 +300,10 @@ function loadStore() {
   data.passwordNever = Array.isArray(data.passwordNever)
     ? [...new Set(data.passwordNever.filter((h) => typeof h === 'string' && h).map((h) => h.toLowerCase()))].slice(0, 3000)
     : [];
+  data.sitePermissions = data.sitePermissions && typeof data.sitePermissions === 'object' && !Array.isArray(data.sitePermissions)
+    ? data.sitePermissions
+    : {};
+  data.workspaces = normalizeWorkspaces(data.workspaces);
 
   // 设置项取值校验
   {
@@ -465,6 +538,148 @@ function setupSession() {
   configureSession(accountSes);
 }
 
+/* ------------------------------------------------------------------ */
+/* 站点权限                                                            */
+/* ------------------------------------------------------------------ */
+
+const DEFAULT_ALLOW_PERMS = new Set(['fullscreen', 'pointerLock']);
+
+function permHostOf(raw) {
+  try {
+    const u = new URL(String(raw || ''));
+    if (!/^(https?|wss?):$/i.test(u.protocol)) return '';
+    return (u.hostname || '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function permissionKeysFor(permission, details) {
+  const d = details && typeof details === 'object' ? details : {};
+  if (permission === 'media') {
+    const types = Array.isArray(d.mediaTypes) ? d.mediaTypes : [];
+    const keys = [];
+    if (!types.length || types.includes('video')) keys.push('camera');
+    if (!types.length || types.includes('audio')) keys.push('microphone');
+    return keys.length ? keys : ['camera', 'microphone'];
+  }
+  if (permission === 'videoCapture') return ['camera'];
+  if (permission === 'audioCapture') return ['microphone'];
+  if (permission === 'geolocation') return ['geolocation'];
+  if (permission === 'notifications') return ['notifications'];
+  if (permission === 'clipboard-read') return ['clipboard'];
+  if (permission === 'fullscreen') return ['fullscreen'];
+  if (permission === 'pointerLock') return ['pointerLock'];
+  return [];
+}
+
+function permStateOf(host, key) {
+  const eph = ephemeralPerms.get(host);
+  if (eph && eph[key]) return eph[key];
+  const saved = store && store.data.sitePermissions ? store.data.sitePermissions[host] : null;
+  if (saved && saved[key]) return saved[key];
+  return '';
+}
+
+function permissionRows() {
+  const data = (store && store.data.sitePermissions) || {};
+  return Object.keys(data)
+    .map((host) => {
+      const rules = data[host] && typeof data[host] === 'object' ? data[host] : {};
+      return { host, rules: { ...rules }, updatedAt: Number(rules.updatedAt) || 0 };
+    })
+    .filter((x) => Object.keys(x.rules).some((k) => k !== 'updatedAt'))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0) || a.host.localeCompare(b.host));
+}
+
+function broadcastPermissions() {
+  const rows = permissionRows();
+  send('permissions:changed', rows);
+  webContents.getAllWebContents().forEach((wc) => {
+    try {
+      if (wc.isDestroyed()) return;
+      if (wc.getType() === 'webview' && /^aurora:\/\/settings(\/|\?|#|$)/i.test(wc.getURL())) {
+        wc.send('permissions:changed', rows);
+      }
+    } catch { /* ignore */ }
+  });
+}
+
+function finishPermission(id, decision, remember) {
+  const p = pendingPermissions.get(id);
+  if (!p) return false;
+  pendingPermissions.delete(id);
+  clearTimeout(p.timer);
+  const val = decision === 'allow' ? 'allow' : 'deny';
+  if (remember) {
+    const rules = store.data.sitePermissions[p.host] && typeof store.data.sitePermissions[p.host] === 'object'
+      ? store.data.sitePermissions[p.host]
+      : {};
+    p.keys.forEach((k) => { rules[k] = val; });
+    rules.updatedAt = Date.now();
+    store.data.sitePermissions[p.host] = rules;
+    saveStore();
+  } else {
+    const eph = ephemeralPerms.get(p.host) || {};
+    p.keys.forEach((k) => { eph[k] = val; });
+    ephemeralPerms.set(p.host, eph);
+  }
+  p.callbacks.forEach((cb) => { try { cb(val === 'allow'); } catch { /* ignore */ } });
+  broadcastPermissions();
+  return true;
+}
+
+function checkSitePermission(wc, permission, requestingOrigin, details) {
+  const keys = permissionKeysFor(permission, details);
+  if (!keys.length) return true;
+  const host = permHostOf(requestingOrigin || (details && details.requestingUrl) || (wc && wc.getURL && wc.getURL()));
+  if (!host) return true;
+  for (const key of keys) {
+    const st = permStateOf(host, key);
+    if (st === 'deny') return false;
+    if (!st && DEFAULT_ALLOW_PERMS.has(key)) continue;
+    if (st !== 'allow') return false;
+  }
+  return true;
+}
+
+function requestSitePermission(wc, permission, callback, details) {
+  const keys = permissionKeysFor(permission, details);
+  if (!keys.length) { callback(true); return; }
+  const origin = (details && (details.requestingUrl || details.securityOrigin)) || (wc && wc.getURL && wc.getURL()) || '';
+  const host = permHostOf(origin);
+  if (!host) { callback(true); return; }
+  const states = keys.map((k) => permStateOf(host, k));
+  if (states.every((v) => v === 'allow')) { callback(true); return; }
+  if (states.some((v) => v === 'deny')) { callback(false); return; }
+  if (keys.every((k) => DEFAULT_ALLOW_PERMS.has(k))) { callback(true); return; }
+
+  const keyId = `${host}|${keys.slice().sort().join(',')}`;
+  for (const p of pendingPermissions.values()) {
+    if (p.keyId === keyId) {
+      p.callbacks.push(callback);
+      return;
+    }
+  }
+  const id = uid();
+  const timer = setTimeout(() => {
+    const p = pendingPermissions.get(id);
+    if (!p) return;
+    pendingPermissions.delete(id);
+    p.callbacks.forEach((cb) => { try { cb(false); } catch { /* ignore */ } });
+    send('permission:resolved', { id, host });
+  }, 60000);
+  pendingPermissions.set(id, { host, origin, keys, keyId, callbacks: [callback], timer, permission });
+  send('permission:ask', {
+    id,
+    host,
+    origin,
+    keys,
+    permission,
+    title: (wc && wc.getTitle && wc.getTitle()) || ''
+  });
+}
+
 function configureSession(s) {
   // 拼写检查：启用内置英文词典，供输入框的红色波浪线与右键建议使用
   try {
@@ -481,15 +696,13 @@ function configureSession(s) {
     /* ignore */
   }
 
-  // 权限：媒体、剪贴板、通知、全屏等直接放行
-  const allowed = new Set([
-    'media', 'clipboard-read', 'clipboard-sanitized-write', 'notifications',
-    'fullscreen', 'pointerLock', 'geolocation', 'idle-detection', 'audioCapture', 'videoCapture'
-  ]);
-  s.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(allowed.has(permission));
+  // 权限：按站点询问与记忆（摄像头 / 麦克风 / 定位 / 通知 / 剪贴板 / 全屏）
+  s.setPermissionRequestHandler((wc, permission, callback, details) => {
+    requestSitePermission(wc, permission, callback, details);
   });
-  s.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
+  s.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
+    return checkSitePermission(wc, permission, requestingOrigin, details);
+  });
 
   // 「请勿跟踪」：开关打开时给所有请求加上 DNT: 1
   try {
@@ -535,12 +748,18 @@ function attachDownloads(s, remember) {
         mime: item.getMimeType(),
         totalBytes: item.getTotalBytes(),
         received: 0,
+        speed: 0,
+        eta: 0,
+        paused: false,
         state: 'progressing',
         startedAt: Date.now()
       };
     } catch {
       return; // 交给系统默认保存流程
     }
+
+    const rec = { item, entry, ses: s, remember };
+    liveDownloads.set(id, rec);
 
     if (remember) {
       store.data.downloads.unshift(entry);
@@ -549,32 +768,74 @@ function attachDownloads(s, remember) {
     }
     send('download:new', entry);
 
-    const tick = () => {
-      entry.received = item.getReceivedBytes();
-      entry.totalBytes = item.getTotalBytes();
+    let lastBytes = 0;
+    let lastTs = Date.now();
+    const emitProgress = () => {
       send('download:progress', {
         id,
         received: entry.received,
         totalBytes: entry.totalBytes,
-        state: entry.state
+        state: entry.state,
+        paused: !!entry.paused,
+        speed: Math.round(entry.speed || 0),
+        eta: entry.eta || 0
       });
+    };
+    const tick = () => {
+      entry.received = item.getReceivedBytes();
+      const total = item.getTotalBytes();
+      if (total > 0) entry.totalBytes = total;
+      emitProgress();
     };
 
     item.on('updated', (_e, state) => {
-      entry.state = state === 'interrupted' ? 'interrupted' : 'progressing';
+      const now = Date.now();
+      const got = item.getReceivedBytes();
+      entry.received = got;
+      const total = item.getTotalBytes();
+      if (total > 0) entry.totalBytes = total;
+
+      if (entry.paused) {
+        entry.state = 'paused';
+        entry.speed = 0;
+        entry.eta = 0;
+      } else if (state === 'interrupted') {
+        entry.state = 'interrupted';
+        entry.speed = 0;
+        entry.eta = 0;
+      } else {
+        entry.state = 'progressing';
+        const dt = Math.max(0.001, (now - lastTs) / 1000);
+        const inst = Math.max(0, (got - lastBytes) / dt);
+        entry.speed = entry.speed ? entry.speed * 0.6 + inst * 0.4 : inst;
+        entry.eta = entry.speed > 1 && entry.totalBytes > got
+          ? Math.round((entry.totalBytes - got) / entry.speed)
+          : 0;
+        lastBytes = got;
+        lastTs = now;
+      }
       tick();
     });
 
     item.once('done', (_e, state) => {
-      entry.state = state; // completed | cancelled | interrupted
+      if (state === 'completed') entry.state = 'completed';
+      else if (state === 'cancelled') entry.state = 'cancelled';
+      else if (entry.paused) entry.state = 'paused';
+      else entry.state = 'interrupted';
       entry.path = item.getSavePath() || target;
+      entry.received = item.getReceivedBytes() || entry.received;
+      entry.speed = 0;
+      entry.eta = 0;
       entry.finishedAt = Date.now();
+      liveDownloads.delete(id);
       if (remember) saveStore();
       send('download:done', {
         id,
-        state,
+        state: entry.state,
         path: entry.path,
-        filename: item.getFilename()
+        filename: item.getFilename() || entry.filename,
+        received: entry.received,
+        totalBytes: entry.totalBytes
       });
     });
   });
@@ -716,7 +977,14 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
   win.on('closed', () => { log('window closed'); win = null; });
-  win.on('close', () => log('window close event'));
+  win.on('close', (e) => {
+    log('window close event');
+    if (!quitting && !shot && store && store.data.settings.closeToTray) {
+      e.preventDefault();
+      win.hide();
+      ensureTray();
+    }
+  });
   win.on('unresponsive', () => log('window unresponsive'));
   process.on('uncaughtException', (err) => log('uncaughtException', err.stack || err.message));
 }
@@ -1350,10 +1618,102 @@ function applySecureDns() {
 function applyLoginItem() {
   if (!store || !app.isPackaged || process.env.AURORA_SHOT) return;
   try {
-    app.setLoginItemSettings({ openAtLogin: !!store.data.settings.launchAtLogin });
+    app.setLoginItemSettings({
+      openAtLogin: !!store.data.settings.launchAtLogin,
+      path: process.execPath,
+      args: app.isPackaged ? [] : [app.getAppPath()]
+    });
   } catch (err) {
     log('login item failed', err.message);
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* 系统集成：默认浏览器、托盘                                         */
+/* ------------------------------------------------------------------ */
+
+function defaultProtocolArgs() {
+  return app.isPackaged ? [] : [app.getAppPath()];
+}
+
+function isDefaultBrowser() {
+  if (process.env.AURORA_SHOT) return false;
+  try {
+    return app.isDefaultProtocolClient('http') && app.isDefaultProtocolClient('https');
+  } catch {
+    return false;
+  }
+}
+
+function registerDefaultBrowser() {
+  if (process.env.AURORA_SHOT) return { ok: true, isDefault: false, needManual: true, simulated: true };
+  const args = defaultProtocolArgs();
+  let ok = false;
+  try {
+    const a = app.setAsDefaultProtocolClient('http', process.execPath, args);
+    const b = app.setAsDefaultProtocolClient('https', process.execPath, args);
+    ok = !!(a || b);
+  } catch (err) {
+    log('set default browser failed', err.message);
+  }
+  const nowDefault = isDefaultBrowser();
+  let needManual = false;
+  if (!nowDefault && process.platform === 'win32') {
+    needManual = true;
+    try { shell.openExternal('ms-settings:defaultapps').catch(() => {}); } catch { /* ignore */ }
+  }
+  return { ok, isDefault: nowDefault, needManual };
+}
+
+function trayIconPath() {
+  const ico = path.join(__dirname, '..', 'assets', 'icon.ico');
+  if (fs.existsSync(ico)) return ico;
+  return path.join(__dirname, '..', 'assets', 'icon-256.png');
+}
+
+function showMainWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.show();
+  win.focus();
+}
+
+function ensureTray() {
+  if (tray) return;
+  try {
+    tray = new Tray(trayIconPath());
+    tray.setToolTip('Aurora 极光浏览器');
+    const menu = Menu.buildFromTemplate([
+      { label: '打开 Aurora', click: showMainWindow },
+      {
+        label: '新建标签页',
+        click: () => {
+          showMainWindow();
+          send('command', 'new-tab');
+        }
+      },
+      { type: 'separator' },
+      {
+        label: '退出 Aurora',
+        click: () => {
+          quitting = true;
+          app.quit();
+        }
+      }
+    ]);
+    tray.setContextMenu(menu);
+    tray.on('click', showMainWindow);
+    tray.on('double-click', showMainWindow);
+  } catch (err) {
+    log('tray create failed', err.message);
+    tray = null;
+  }
+}
+
+function destroyTray() {
+  if (!tray) return;
+  try { tray.destroy(); } catch { /* ignore */ }
+  tray = null;
 }
 
 function publicAccount() {
@@ -1931,6 +2291,7 @@ function registerIpc() {
     win.isMaximized() ? win.unmaximize() : win.maximize();
   });
   ipcMain.on('win:close', () => win && win.close());
+  ipcMain.on('win:quit', () => { quitting = true; app.quit(); });
   ipcMain.on('win:fullscreen-toggle', () => {
     if (!win) return;
     win.setFullScreen(!win.isFullScreen());
@@ -2119,6 +2480,10 @@ function registerIpc() {
       const ok = typeof av === 'string' && av.length <= 2 * 1024 * 1024 && (av === '' || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(av));
       if (!ok) patch = { ...patch, avatarImage: store.data.settings.avatarImage || '' };
     }
+    if (patch && typeof patch === 'object' && patch.autoSleepMinutes !== undefined) {
+      const n = Number(patch.autoSleepMinutes);
+      patch = { ...patch, autoSleepMinutes: Number.isFinite(n) && n >= 1 ? Math.min(240, Math.round(n)) : 30 };
+    }
     store.data.settings = { ...store.data.settings, ...patch };
     saveStore();
     if (patch.theme) {
@@ -2129,6 +2494,10 @@ function registerIpc() {
     }
     if (patch.secureDns !== undefined) applySecureDns();
     if (patch.launchAtLogin !== undefined) applyLoginItem();
+    if (patch.closeToTray !== undefined) {
+      if (patch.closeToTray) ensureTray();
+      else destroyTray();
+    }
     broadcastSettings();
     return store.data.settings;
   });
@@ -2285,6 +2654,10 @@ function registerIpc() {
       if (patch.language && patch.language !== langBefore) Menu.setApplicationMenu(buildMenu());
       if (patch.secureDns !== undefined) applySecureDns();
       if (patch.launchAtLogin !== undefined) applyLoginItem();
+      if (patch.closeToTray !== undefined) {
+        if (patch.closeToTray) ensureTray();
+        else destroyTray();
+      }
       broadcastSettings();
       return { ok: true, count: Object.keys(patch).length, settings: store.data.settings };
     } catch (err) {
@@ -2301,6 +2674,7 @@ function registerIpc() {
     nativeTheme.themeSource = store.data.settings.theme === 'system' ? 'system' : store.data.settings.theme;
     applySecureDns();
     applyLoginItem();
+    destroyTray();
     broadcastSettings();
     return { ok: true, settings: store.data.settings };
   });
@@ -2969,7 +3343,8 @@ function registerIpc() {
           url: String(t.url).slice(0, 2048),
           title: String(t.title || '').slice(0, 300),
           pinned: !!t.pinned,
-          muted: !!t.muted
+          muted: !!t.muted,
+          groupId: typeof t.groupId === 'string' ? t.groupId.slice(0, 40) : ''
         })),
       active: Math.max(0, Number(payload.active) || 0)
     };
@@ -3409,7 +3784,7 @@ function registerIpc() {
     if (id) {
       store.data.downloads = store.data.downloads.filter((d) => d.id !== id);
     } else {
-      store.data.downloads = store.data.downloads.filter((d) => d.state === 'progressing');
+      store.data.downloads = store.data.downloads.filter((d) => d.state === 'progressing' || d.state === 'paused');
     }
     saveStore();
     return store.data.downloads;
@@ -3423,6 +3798,81 @@ function registerIpc() {
 
   ipcMain.handle('downloads:show', (_e, { path: filePath } = {}) => {
     shell.showItemInFolder(filePath || app.getPath('downloads'));
+    return { ok: true };
+  });
+
+  ipcMain.handle('downloads:pause', (_e, { id } = {}) => {
+    const rec = liveDownloads.get(id);
+    if (!rec) return { ok: false };
+    try {
+      rec.entry.paused = true;
+      rec.entry.state = 'paused';
+      rec.entry.speed = 0;
+      rec.entry.eta = 0;
+      rec.item.pause();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    if (rec.remember) saveStore();
+    send('download:progress', {
+      id,
+      received: rec.entry.received,
+      totalBytes: rec.entry.totalBytes,
+      state: 'paused',
+      paused: true,
+      speed: 0,
+      eta: 0
+    });
+    return { ok: true };
+  });
+
+  ipcMain.handle('downloads:resume', (_e, { id } = {}) => {
+    const rec = liveDownloads.get(id);
+    if (!rec) return { ok: false };
+    try {
+      rec.entry.paused = false;
+      rec.entry.state = 'progressing';
+      rec.item.resume();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    send('download:progress', {
+      id,
+      received: rec.entry.received,
+      totalBytes: rec.entry.totalBytes,
+      state: 'progressing',
+      paused: false,
+      speed: Math.round(rec.entry.speed || 0),
+      eta: rec.entry.eta || 0
+    });
+    return { ok: true };
+  });
+
+  ipcMain.handle('downloads:cancel', (_e, { id } = {}) => {
+    const rec = liveDownloads.get(id);
+    if (!rec) return { ok: false };
+    try {
+      rec.item.cancel();
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    return { ok: true };
+  });
+
+  ipcMain.handle('downloads:retry', (_e, { id } = {}) => {
+    const old = store.data.downloads.find((d) => d.id === id);
+    if (!old || !old.url) return { ok: false };
+    if (liveDownloads.has(id)) return { ok: false };
+    store.data.downloads = store.data.downloads.filter((d) => d.id !== id);
+    saveStore();
+    try {
+      const dlSes = session.fromPartition(PARTITION);
+      const wc = webContents.getAllWebContents().find((w) => !w.isDestroyed() && w.session === dlSes);
+      if (wc) wc.downloadURL(old.url);
+      else return { ok: false, error: 'no active tab' };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
     return { ok: true };
   });
 
@@ -3786,6 +4236,214 @@ function registerIpc() {
     win.webContents.setZoomFactor(next);
     return { ok: true, factor: next };
   });
+
+  /* ---------------- 站点权限 ---------------- */
+
+  ipcMain.handle('permissions:list', () => permissionRows());
+
+  ipcMain.handle('permissions:respond', (_e, { id, decision, remember } = {}) => {
+    return { ok: finishPermission(id, decision === 'allow' ? 'allow' : 'deny', remember !== false) };
+  });
+
+  ipcMain.handle('permissions:set', (_e, { host, key, value } = {}) => {
+    const h = String(host || '').toLowerCase().trim();
+    if (!h || !key) return { ok: false, rows: permissionRows() };
+    if (!store.data.sitePermissions[h] || typeof store.data.sitePermissions[h] !== 'object') {
+      store.data.sitePermissions[h] = {};
+    }
+    if (value === 'allow' || value === 'deny') store.data.sitePermissions[h][key] = value;
+    else delete store.data.sitePermissions[h][key];
+    const rest = Object.keys(store.data.sitePermissions[h]).filter((k) => k !== 'updatedAt');
+    if (!rest.length) delete store.data.sitePermissions[h];
+    else store.data.sitePermissions[h].updatedAt = Date.now();
+    saveStore();
+    broadcastPermissions();
+    return { ok: true, rows: permissionRows() };
+  });
+
+  ipcMain.handle('permissions:clear-host', (_e, { host } = {}) => {
+    const h = String(host || '').toLowerCase().trim();
+    if (h) delete store.data.sitePermissions[h];
+    ephemeralPerms.clear();
+    saveStore();
+    broadcastPermissions();
+    return { ok: true, rows: permissionRows() };
+  });
+
+  ipcMain.handle('permissions:clear', () => {
+    store.data.sitePermissions = {};
+    ephemeralPerms.clear();
+    saveStore();
+    broadcastPermissions();
+    return { ok: true, rows: [] };
+  });
+
+  /* ---------------- 系统集成 ---------------- */
+
+  ipcMain.handle('system:status', () => ({
+    isDefaultBrowser: isDefaultBrowser(),
+    launchAtLogin: !!store.data.settings.launchAtLogin,
+    closeToTray: !!store.data.settings.closeToTray,
+    trayActive: !!tray,
+    platform: process.platform,
+    appVersion: app.getVersion(),
+    downloadsPath: app.getPath('downloads')
+  }));
+
+  ipcMain.handle('system:set-default-browser', () => registerDefaultBrowser());
+
+  /* ---------------- 标签页内存 ---------------- */
+
+  ipcMain.handle('tab:memory', (_e, { wcIds = [] } = {}) => {
+    let metrics = [];
+    try { metrics = app.getAppMetrics(); } catch { /* ignore */ }
+    const byPid = new Map();
+    let totalWorking = 0;
+    metrics.forEach((m) => {
+      const ws = ((m.memory && m.memory.workingSetSize) || 0) * 1024;
+      totalWorking += ws;
+      const cur = byPid.get(m.pid) || 0;
+      byPid.set(m.pid, cur + ws);
+    });
+    const tabs = (Array.isArray(wcIds) ? wcIds : []).map((wcId) => {
+      let pid = 0;
+      try {
+        const wc = webContents.fromId(Number(wcId));
+        if (wc && !wc.isDestroyed()) pid = wc.getOSProcessId();
+      } catch { /* ignore */ }
+      return { wcId: Number(wcId), pid, bytes: pid ? (byPid.get(pid) || 0) : 0 };
+    });
+    return { tabs, totalBytes: totalWorking };
+  });
+
+  /* ---------------- 标签分组与工作区 ---------------- */
+
+  ipcMain.handle('workspaces:load', () => store.data.workspaces || { list: [], activeId: '', snapshots: {}, groups: {} });
+
+  ipcMain.handle('workspaces:save', (_e, payload = {}) => {
+    const norm = normalizeWorkspaces(payload);
+    store.data.workspaces = norm;
+    saveStore();
+    return norm;
+  });
+
+  /* ---------------- 截图 OCR / 二维码 ---------------- */
+
+  ipcMain.handle('vision:ocr', async (_e, { path: filePath } = {}) => {
+    if (process.platform !== 'win32') return { ok: false, error: 'unsupported-platform', text: '', lines: [] };
+    if (!filePath || !fs.existsSync(filePath)) return { ok: false, error: 'file-missing', text: '', lines: [] };
+    const script = path.join(__dirname, 'ocr.ps1');
+    if (!fs.existsSync(script)) return { ok: false, error: 'script-missing', text: '', lines: [] };
+    const out = path.join(os.tmpdir(), `aurora-ocr-${uid()}.json`);
+    let input = filePath;
+    let tmpImg = '';
+    try {
+      const img = nativeImage.createFromPath(filePath);
+      if (!img.isEmpty()) {
+        const sz = img.getSize();
+        const maxSide = Math.max(sz.width, sz.height);
+        if (maxSide > 3200) {
+          const ratio = 3200 / maxSide;
+          tmpImg = path.join(os.tmpdir(), `aurora-ocr-src-${uid()}.png`);
+          fs.writeFileSync(tmpImg, img.resize({
+            width: Math.max(1, Math.round(sz.width * ratio)),
+            height: Math.max(1, Math.round(sz.height * ratio)),
+            quality: 'best'
+          }).toPNG());
+          input = tmpImg;
+        }
+      }
+      const result = await new Promise((resolve) => {
+        execFile(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Path', input, '-Out', out],
+          { windowsHide: true, timeout: 25000 },
+          (err) => {
+            if (err) { resolve({ ok: false, error: err.message, text: '', lines: [] }); return; }
+            try {
+              const raw = fs.readFileSync(out, 'utf8').replace(/^\uFEFF/, '');
+              resolve(JSON.parse(raw));
+            } catch (e) {
+              resolve({ ok: false, error: 'parse-failed', text: '', lines: [] });
+            }
+          }
+        );
+      });
+      return result;
+    } finally {
+      try { fs.unlinkSync(out); } catch { /* ignore */ }
+      if (tmpImg) { try { fs.unlinkSync(tmpImg); } catch { /* ignore */ } }
+    }
+  });
+
+  ipcMain.handle('vision:qr', async (_e, { path: filePath } = {}) => {
+    try {
+      if (!filePath || !fs.existsSync(filePath)) return { ok: false, error: 'file-missing' };
+      let img = nativeImage.createFromPath(filePath);
+      if (img.isEmpty()) return { ok: false, error: 'empty-image' };
+      const sz = img.getSize();
+      const maxSide = Math.max(sz.width, sz.height);
+      if (maxSide > 1400) {
+        const ratio = 1400 / maxSide;
+        img = img.resize({ width: Math.max(1, Math.round(sz.width * ratio)), height: Math.max(1, Math.round(sz.height * ratio)), quality: 'best' });
+      }
+      const { width, height } = img.getSize();
+      const bmp = img.getBitmap();
+      const rgba = new Uint8ClampedArray(width * height * 4);
+      for (let i = 0, j = 0; i < bmp.length; i += 4, j += 4) {
+        rgba[j] = bmp[i + 2];
+        rgba[j + 1] = bmp[i + 1];
+        rgba[j + 2] = bmp[i];
+        rgba[j + 3] = bmp[i + 3];
+      }
+      const jsQR = require('jsqr');
+      const res = jsQR(rgba, width, height, { inversionAttempts: 'attemptBoth' });
+      if (res && res.data) return { ok: true, text: res.data };
+      return { ok: false, error: 'not-found' };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'qr-failed' };
+    }
+  });
+
+  /* ---------------- 地址栏搜索联想 ---------------- */
+
+  ipcMain.handle('search:suggest', async (_e, { engine = 'bing', q = '' } = {}) => {
+    const query = String(q || '').trim().slice(0, 64);
+    if (!query) return [];
+    const enc = encodeURIComponent(query);
+    let url;
+    if (engine === 'baidu') url = `https://www.baidu.com/sugrec?prod=pc&wd=${enc}`;
+    else if (engine === 'google') url = `https://suggestqueries.google.com/complete/search?client=firefox&hl=zh-CN&q=${enc}`;
+    else if (engine === 'duckduckgo') url = `https://duckduckgo.com/ac/?q=${enc}&type=list`;
+    else url = `https://api.bing.com/osjson.aspx?query=${enc}`;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 1800);
+    try {
+      const res = await net.fetch(url, {
+        method: 'GET',
+        headers: engine === 'bing'
+          ? { Accept: 'application/json,text/javascript,*/*' }
+          : {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            Accept: 'application/json,text/javascript,*/*'
+          },
+        signal: ac.signal
+      });
+      if (!res.ok) return [];
+      const txt = await res.text();
+      let data;
+      try { data = JSON.parse(txt); } catch { return []; }
+      let list = [];
+      if (engine === 'baidu') list = (data.g || []).map((x) => x && x.q).filter(Boolean);
+      else if (engine === 'duckduckgo') list = Array.isArray(data) ? data.map((x) => x && x.phrase).filter(Boolean) : [];
+      else list = Array.isArray(data) && Array.isArray(data[1]) ? data[1].filter((x) => typeof x === 'string') : [];
+      return [...new Set(list)].slice(0, 8);
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -3824,6 +4482,7 @@ if (!gotLock) {
     registerIpc();
     musicHost = require('./music-main').register({ store, saveStore, log });
     createWindow();
+    if (store.data.settings.closeToTray) ensureTray();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -3834,6 +4493,10 @@ if (!gotLock) {
     log('window-all-closed');
     if (process.platform !== 'darwin') app.quit();
   });
-  app.on('before-quit', () => log('before-quit'));
-  app.on('will-quit', () => log('will-quit'));
+  app.on('before-quit', () => { quitting = true; log('before-quit'); });
+  app.on('will-quit', () => {
+    quitting = true;
+    destroyTray();
+    log('will-quit');
+  });
 }

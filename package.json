@@ -1,7 +1,7 @@
 {
   "name": "aurora-browser",
   "productName": "Aurora Browser",
-  "version": "1.41.0",
+  "version": "1.42.0",
   "description": "Aurora — 极简、安静的桌面浏览器（Chromium 内核）",
   "main": "src/main.js",
   "author": "堇",
@@ -18,5 +18,8 @@
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "electron": "45.5.0",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "jsqr": "^1.4.0"
   }
 }

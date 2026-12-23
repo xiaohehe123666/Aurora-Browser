@@ -50,6 +50,17 @@
   const dawnKnobs = new Map();  // 原生 checkbox id -> { input, knob, rowLabel }
   let dawnChips = null;         // 清除浏览数据多选：{ root, items, inputs }
   let syncTide = null;          // 立即同步的潮汐进度
+  let permissions = [];         // 站点权限列表（1.42.0）
+  const PERM_LABELS = {
+    camera: '摄像头',
+    microphone: '麦克风',
+    geolocation: '位置',
+    notifications: '通知',
+    clipboard: '剪贴板',
+    fullscreen: '全屏',
+    pointerLock: '锁定指针'
+  };
+  const PERM_ORDER = ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard', 'fullscreen', 'pointerLock'];
 
   const ACCENTS = [
     { id: 'aurora', hex: '#0060df', dark: '#0a84ff' },
@@ -443,6 +454,21 @@
 
     if ($('p-startup')) $('p-startup').value = s.restoreSession === false ? 'new' : 'restore';
     if ($('p-launch')) $('p-launch').checked = !!s.launchAtLogin;
+    if ($('p-tray')) $('p-tray').checked = !!s.closeToTray;
+    if ($('p-autosleep')) $('p-autosleep').checked = s.autoSleep !== false;
+    if ($('p-autosleep-min')) {
+      const mins = Math.max(5, Math.min(240, Number(s.autoSleepMinutes) || 30));
+      const val = String(mins);
+      const sel = $('p-autosleep-min');
+      if (![...sel.options].some((o) => o.value === val)) {
+        const o = document.createElement('option');
+        o.value = val;
+        o.textContent = `${mins} 分钟`;
+        sel.appendChild(o);
+      }
+      sel.value = val;
+      sel.disabled = s.autoSleep === false;
+    }
     if ($('p-sidebar')) $('p-sidebar').checked = !!s.sidebar;
     if ($('p-bookmarkbar')) $('p-bookmarkbar').checked = !!s.bookmarkBar;
     if ($('p-ask-download')) $('p-ask-download').checked = !!s.askDownloadPath;
@@ -487,6 +513,7 @@
 
     syncAccountUI();
     syncLegalUI();
+    renderPermissionList(permissions);
 
     const info = state.info || {};
     if ($('p-version')) $('p-version').textContent = `${t('版本')} ${info.appVersion || '—'}`;
@@ -501,6 +528,105 @@
 
     syncDawnControls();
     applySearch();
+  }
+
+  /* ------------------------------ 站点权限 / 系统集成 ------------------------------ */
+
+  async function refreshSystemStatus() {
+    if (!prefs || !prefs.system || !prefs.system.status) return null;
+    let st = null;
+    try { st = await prefs.system.status(); } catch { st = null; }
+    if (!st) return null;
+    const status = $('p-default-status');
+    const btn = $('p-default-browser');
+    if (status) status.textContent = st.isDefaultBrowser ? t('Aurora 已是系统默认浏览器') : t('将 Aurora 设为系统默认的网页浏览器');
+    if (btn) {
+      btn.textContent = st.isDefaultBrowser ? t('已是默认浏览器') : t('设为默认浏览器');
+      btn.disabled = !!st.isDefaultBrowser;
+    }
+    return st;
+  }
+
+  function renderPermissionList(rows) {
+    permissions = Array.isArray(rows) ? rows : [];
+    const host = $('perm-list');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!permissions.length) {
+      host.innerHTML = `<div class="perm-empty">${t('还没有站点保存过权限。当网站请求摄像头、麦克风、位置、通知等权限时，会先弹出授权卡片询问你。')}</div>`;
+      return;
+    }
+    permissions.forEach((row) => {
+      const hostName = row.host || '';
+      const rules = row.rules && typeof row.rules === 'object' ? row.rules : {};
+      const keys = Object.keys(rules).filter((k) => PERM_LABELS[k]).sort((a, b) => PERM_ORDER.indexOf(a) - PERM_ORDER.indexOf(b));
+      if (!keys.length) return;
+      const site = document.createElement('div');
+      site.className = 'perm-site';
+      site.dataset.host = hostName;
+
+      const head = document.createElement('div');
+      head.className = 'perm-site-head';
+      const hostEl = document.createElement('span');
+      hostEl.className = 'perm-host';
+      hostEl.textContent = hostName;
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'perm-clear-host';
+      clearBtn.textContent = t('清除此站点');
+      clearBtn.addEventListener('click', async () => {
+        if (!prefs || !prefs.permissions) return;
+        let res = null;
+        try { res = await prefs.permissions.clearHost({ host: hostName }); } catch { res = null; }
+        if (res && res.rows) renderPermissionList(res.rows);
+        toast(t('已清除该站点权限'));
+      });
+      head.appendChild(hostEl);
+      head.appendChild(clearBtn);
+      site.appendChild(head);
+
+      const rulesEl = document.createElement('div');
+      rulesEl.className = 'perm-rules';
+      keys.forEach((key) => {
+        const line = document.createElement('div');
+        line.className = 'perm-rule-row';
+        const label = document.createElement('span');
+        label.className = 'perm-rule-label';
+        label.textContent = t(PERM_LABELS[key] || key);
+        const pills = document.createElement('div');
+        pills.className = 'perm-pills';
+        const cur = rules[key] === 'allow' || rules[key] === 'deny' ? rules[key] : '';
+        [['allow', t('允许')], ['', t('询问')], ['deny', t('阻止')]].forEach(([val, text]) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'perm-pill' + (cur === val ? ' active' : '');
+          b.dataset.value = val || 'ask';
+          b.textContent = text;
+          b.addEventListener('click', async () => {
+            if (!prefs || !prefs.permissions) return;
+            let res = null;
+            try { res = await prefs.permissions.set({ host: hostName, key, value: val }); } catch { res = null; }
+            if (res && res.ok) {
+              renderPermissionList(res.rows);
+              toast(t('站点权限已更新'));
+            }
+          });
+          pills.appendChild(b);
+        });
+        line.appendChild(label);
+        line.appendChild(pills);
+        rulesEl.appendChild(line);
+      });
+      site.appendChild(rulesEl);
+      host.appendChild(site);
+    });
+  }
+
+  async function refreshPermissions() {
+    if (!prefs || !prefs.permissions) return;
+    let rows = [];
+    try { rows = await prefs.permissions.list(); } catch { rows = []; }
+    renderPermissionList(rows);
   }
 
   /* ------------------------------ 保存设置 ------------------------------ */
@@ -1081,6 +1207,32 @@
   function bind() {
     $('p-startup').addEventListener('change', (e) => set({ restoreSession: e.target.value !== 'new' }));
     $('p-launch').addEventListener('change', (e) => set({ launchAtLogin: e.target.checked }));
+    if ($('p-tray')) $('p-tray').addEventListener('change', (e) => set({ closeToTray: e.target.checked }));
+    if ($('p-autosleep')) $('p-autosleep').addEventListener('change', (e) => set({ autoSleep: e.target.checked }));
+    if ($('p-autosleep-min')) $('p-autosleep-min').addEventListener('change', (e) => set({ autoSleepMinutes: Number(e.target.value) || 30 }));
+    if ($('p-default-browser')) {
+      $('p-default-browser').addEventListener('click', async () => {
+        if (!prefs || !prefs.system) return;
+        const btn = $('p-default-browser');
+        btn.disabled = true;
+        let res = null;
+        try { res = await prefs.system.setDefaultBrowser(); } catch { res = null; }
+        await refreshSystemStatus();
+        if (res && res.isDefault) toast(t('已将 Aurora 设为默认浏览器'));
+        else if (res && res.needManual) toast(t('已打开系统默认应用设置，请在列表里选择 Aurora'));
+        else toast(t('设置失败，请在系统设置中手动选择 Aurora'));
+      });
+    }
+    if ($('p-perm-clear')) {
+      $('p-perm-clear').addEventListener('click', async () => {
+        if (!prefs || !prefs.permissions) return;
+        if (!permissions.length) { toast(t('没有可清除的站点权限')); return; }
+        let res = null;
+        try { res = await prefs.permissions.clear(); } catch { res = null; }
+        renderPermissionList(res && res.rows ? res.rows : []);
+        toast(t('已清除全部站点权限'));
+      });
+    }
     $('p-sidebar').addEventListener('change', (e) => set({ sidebar: e.target.checked }));
     $('p-bookmarkbar').addEventListener('change', (e) => set({ bookmarkBar: e.target.checked }));
     $('p-ask-download').addEventListener('change', (e) => set({ askDownloadPath: e.target.checked }));
@@ -1257,6 +1409,10 @@
     prefs.account.onChanged((payload) => applyAccountPayload(payload));
   }
 
+  if (prefs && prefs.permissions && prefs.permissions.onChanged) {
+    prefs.permissions.onChanged((rows) => renderPermissionList(rows));
+  }
+
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if ((state.settings.theme || 'system') === 'system') applyTheme();
   });
@@ -1267,6 +1423,8 @@
   applyTheme();
   applyI18n();
   bind();
+  refreshSystemStatus();
+  refreshPermissions();
   onScroll();
   placeNavGlider();
   placeAllSegGliders();
@@ -1367,6 +1525,44 @@
       };
     },
     acceptLegal,
-    revokeLegal
+    revokeLegal,
+    // 1.42.0：站点权限与系统集成
+    permissionsState: () => ({
+      count: permissions.length,
+      rows: permissions.map((p) => ({ ...p })),
+      rendered: document.querySelectorAll('#perm-list .perm-site').length,
+      empty: !!document.querySelector('#perm-list .perm-empty'),
+      text: $('perm-list') ? $('perm-list').innerText.replace(/\s+/g, ' ').trim() : '',
+      sectionVisible: !!document.querySelector('#sec-permissions')
+    }),
+    setPermission: async (host, key, value) => {
+      if (!prefs || !prefs.permissions) return null;
+      const res = await prefs.permissions.set({ host, key, value });
+      if (res && res.rows) renderPermissionList(res.rows);
+      return res;
+    },
+    clearPermissions: async () => {
+      if (!prefs || !prefs.permissions) return null;
+      const res = await prefs.permissions.clear();
+      renderPermissionList(res && res.rows ? res.rows : []);
+      return res;
+    },
+    refreshPermissions,
+    refreshSystemStatus,
+    systemState: () => ({
+      statusText: $('p-default-status') ? $('p-default-status').textContent : '',
+      buttonText: $('p-default-browser') ? $('p-default-browser').textContent : '',
+      buttonDisabled: $('p-default-browser') ? $('p-default-browser').disabled : false,
+      tray: $('p-tray') ? $('p-tray').checked : false,
+      autoSleep: $('p-autosleep') ? $('p-autosleep').checked : false,
+      autoSleepMinutes: $('p-autosleep-min') ? $('p-autosleep-min').value : '',
+      autoSleepMinDisabled: $('p-autosleep-min') ? $('p-autosleep-min').disabled : false
+    }),
+    setDefaultBrowser: async () => {
+      if (!prefs || !prefs.system) return null;
+      const res = await prefs.system.setDefaultBrowser();
+      await refreshSystemStatus();
+      return res;
+    }
   };
 })();
