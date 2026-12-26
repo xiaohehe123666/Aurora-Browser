@@ -97,6 +97,19 @@ contextBridge.exposeInMainWorld('aurora', {
     qr: (payload) => ipcRenderer.invoke('vision:qr', payload)
   },
 
+  /* 网页应用（PWA） */
+  pwa: {
+    list: () => ipcRenderer.invoke('pwa:list'),
+    install: (payload) => ipcRenderer.invoke('pwa:install', payload),
+    open: (id) => ipcRenderer.invoke('pwa:open', { id }),
+    remove: (id) => ipcRenderer.invoke('pwa:remove', { id })
+  },
+
+  /* 无痕模式 */
+  private: {
+    clear: () => ipcRenderer.invoke('private:clear')
+  },
+
   /* 地址栏搜索联想 */
   search: {
     suggest: (payload) => ipcRenderer.invoke('search:suggest', payload)

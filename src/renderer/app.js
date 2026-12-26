@@ -21,7 +21,7 @@
   /* 地址栏快捷指令：输入 > 开头的内容即可调用 */
   const QUICK_COMMANDS = [
     { id: 'new-tab', label: '新建标签页', keys: ['new', 'xinjian', 'tab', 'nt'], icon: 'plus', run: () => createTab({}) },
-    { id: 'new-private', label: '新建私密标签页', keys: ['private', 'simi', 'incognito'], icon: 'mask', run: () => createTab({ incognito: true }) },
+    { id: 'new-private', label: '打开无痕模式', keys: ['private', 'incognito', 'wuhen', '无痕', 'simi'], icon: 'mask', run: () => createTab({ incognito: true }) },
     { id: 'settings', label: '打开设置', keys: ['settings', 'shezhi', '设置页'], icon: 'settings', run: () => openSettingsTab() },
     { id: 'tab-search', label: '搜索标签页', keys: ['tabs', 'search', 'sousuo'], icon: 'tabList', run: () => openTabSearch() },
     { id: 'bookmarks', label: '打开书签', keys: ['bookmarks', 'shuqian'], icon: 'book', run: () => openPanel('bookmarks') },
@@ -42,6 +42,9 @@
     { id: 'ocr', label: '截图识字（OCR）', keys: ['ocr', 'shizi', '文字识别'], icon: 'ocr', run: () => startRegionShot(activeTab(), 'ocr') },
     { id: 'qr', label: '截图识别二维码', keys: ['qr', 'erweima', '二维码'], icon: 'qr', run: () => startRegionShot(activeTab(), 'qr') },
     { id: 'adclean', label: '净化当前页面（移除广告）', keys: ['ad', 'adclean', 'guanggao', '广告'], icon: 'adclean', run: () => runAdClean(activeTab()) },
+    { id: 'force-dark', label: '强制深色当前网页', keys: ['darkpage', 'force-dark', 'qiangzhi', '强制深色'], icon: 'moon', run: () => toggleForceDark(activeTab()) },
+    { id: 'pip', label: '视频画中画', keys: ['pip', 'huazhonghua', '画中画'], icon: 'pip', run: () => togglePagePip(activeTab()) },
+    { id: 'install-app', label: '把当前网页安装为应用', keys: ['install', 'pwa', 'app', '应用'], icon: 'app', run: () => installCurrentAsApp(activeTab()) },
     { id: 'update', label: '检查更新', keys: ['update', 'gengxin', '更新'], icon: 'update', run: () => checkUpdateApp(true) }
   ];
 
@@ -60,7 +63,7 @@
       plus: SVG.plus, mask: SVG.mask, settings: SVG.settings, tabList: SVG.tabList, book: SVG.book,
       clock: SVG.clock, down: SVG.down, puzzle: SVG.puzzle, key: SVG.key, note: SVG.note,
       shield: SVG.lock, chip: SVG.chip, sleep: SVG.sleep, play: SVG.play, workspace: SVG.workspace,
-      group: SVG.group, eye: SVG.eye, full: SVG.full, ocr: SVG.ocr, qr: SVG.qr, adclean: SVG.adclean, update: SVG.update
+      group: SVG.group, eye: SVG.eye, moon: SVG.moon, pip: SVG.pip, app: SVG.app, full: SVG.full, ocr: SVG.ocr, qr: SVG.qr, adclean: SVG.adclean, update: SVG.update
     };
     return map[name] || SVG.external;
   }
@@ -113,6 +116,9 @@
     audio: '<svg viewBox="0 0 16 16" fill="none"><path d="M3 6.2h2.3L8.4 3.6v8.8L5.3 9.8H3V6.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.4 6a2.8 2.8 0 0 1 0 4M12 4.4a5 5 0 0 1 0 7.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     muted: '<svg viewBox="0 0 16 16" fill="none"><path d="M3 6.2h2.3L8.4 3.6v8.8L5.3 9.8H3V6.2Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M10.6 6.2 13.8 9.8M13.8 6.2l-3.2 3.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
     reader: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.9 3.3h3.9c.7 0 1.2.5 1.2 1.2v8.1c0-.6-.5-1-1.1-1H2.9V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M13.1 3.3H9.2C8.5 3.3 8 3.8 8 4.5v8.1c0-.6.5-1 1.1-1h4V3.3Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    moon: '<svg viewBox="0 0 16 16" fill="none"><path d="M12.7 9.7A5.3 5.3 0 0 1 6.3 3.3a5.3 5.3 0 1 0 6.4 6.4Z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>',
+    app: '<svg viewBox="0 0 16 16" fill="none"><rect x="2.5" y="3.1" width="11" height="9.8" rx="1.7" stroke="currentColor" stroke-width="1.25"/><path d="M2.7 5.9h10.6M5 3.3v2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M6.6 9.9h2.8M8 8.3v3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    pip: '<svg viewBox="0 0 16 16" fill="none"><rect x="2.3" y="3.4" width="11.4" height="9.2" rx="1.6" stroke="currentColor" stroke-width="1.25"/><rect x="8.2" y="7.9" width="4.3" height="3.3" rx="0.8" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.1"/></svg>',
     adclean: '<svg viewBox="0 0 16 16" fill="none"><rect x="2.4" y="4.2" width="11.2" height="7.6" rx="1.8" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 9.6 6.5 6.4l1.7 3.2M5.3 8.7h2.4M9.5 9.6V6.4h1a1.05 1.05 0 0 1 0 2.1h-1" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.7 13.3 13.3 2.7" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>',
     translate: '<svg viewBox="0 0 16 16" fill="none"><path d="M2.6 4.1h5.1M5.15 4.1v1c0 2.2-1.25 3.95-3 4.9M3.9 6.3c.75 1.45 1.95 2.55 3.55 3.3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 12.6 10.95 6l2.45 6.6M9.35 10.65h3.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     key: '<svg viewBox="0 0 16 16" fill="none"><circle cx="5.2" cy="8" r="2.6" stroke="currentColor" stroke-width="1.3"/><path d="M7.8 8h5.6M11.2 8v2M13.4 8v1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>',
@@ -203,7 +209,8 @@
     groups: [],
     permissions: [],
     workspaces: null,
-    ext: { list: [], store: [], tab: 'installed', cat: 'all', q: '', badges: {}, strip: [], newTab: null, segLang: null }
+    ext: { list: [], store: [], tab: 'installed', cat: 'all', q: '', badges: {}, strip: [], newTab: null, segLang: null },
+    pwa: []
   };
 
   const tabSearch = { open: false, index: 0, items: [] };
@@ -1208,7 +1215,7 @@
     const tab = {
       id: uid(),
       url: target,
-      title: incognito ? '私密标签页' : '新标签页',
+      title: incognito ? '无痕标签页' : '新标签页',
       favicon: null,
       favicons: [],
       loading: false,
@@ -1323,7 +1330,7 @@
 
     const titleEl = tab.el.querySelector('.tab-title');
     const raw = (tab.title && tab.title !== tab.url ? tab.title : displayUrl(tab.url)) || '';
-    const title = (raw === '新标签页' || raw === '私密标签页' || !raw) ? t(raw || '新标签页') : raw;
+    const title = (raw === '新标签页' || raw === '无痕标签页' || raw === '私密标签页' || !raw) ? t(raw === '私密标签页' ? '无痕标签页' : (raw || '新标签页')) : raw;
     titleEl.textContent = title;
     const tipBase = tab.url && tab.url !== NEWTAB ? `${title}\n${tab.url}` : title;
     tab.el.title = tab.sleeping ? `${title}\n${t('已休眠 · 点击唤醒')}` : (grp ? `${title}\n${t('分组')}：${grp.name}` : tipBase);
@@ -1540,6 +1547,9 @@
       tab.el.remove();
     }
     state.tabs.splice(index, 1);
+    if (tab.incognito && !state.tabs.some((x) => x.incognito)) {
+      api.private?.clear?.().catch(() => {});
+    }
     layoutTabs();
     scheduleSessionSave();
     if (!state.split) applySplitLayout();
@@ -1555,6 +1565,12 @@
     } else {
       paintViews();
     }
+  }
+
+  function closeAllPrivateTabs() {
+    const ids = state.tabs.filter((t) => t.incognito).map((t) => t.id);
+    ids.forEach((id) => closeTab(id));
+    if (!ids.length) api.private?.clear?.().catch(() => {});
   }
 
   function reopenTab() {
@@ -2345,27 +2361,90 @@
   function renderTabSearch(q) {
     const list = $('ts-list');
     if (!list) return;
-    const terms = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
-    const hit = state.tabs.filter((tab) => {
-      const hay = `${tab.title || ''} ${tab.url || ''} ${displayUrl(tab.url)}`.toLowerCase();
-      return terms.every((x) => hay.includes(x));
-    });
+    const raw = String(q || '').trim();
+    const cmdMode = raw.startsWith('>');
+    const wsMode = !cmdMode && raw.startsWith('@');
+    const body = (cmdMode || wsMode) ? raw.slice(1).trim() : raw;
+    const terms = body.toLowerCase().split(/\s+/).filter(Boolean);
+    let hit;
+    if (cmdMode) {
+      hit = matchQuickCommands(body).map((cmd) => ({ __cmd: cmd, title: cmd.label, icon: cmd.icon }));
+    } else if (wsMode) {
+      hit = (ws.list || [])
+        .filter((w) => {
+          const hay = `${w.name || ''} ${w.id || ''}`.toLowerCase();
+          return terms.every((x) => hay.includes(x));
+        })
+        .map((w) => ({ __ws: w, title: w.name || '工作区' }));
+    } else {
+      hit = state.tabs.filter((tab) => {
+        const hay = `${tab.title || ''} ${tab.url || ''} ${displayUrl(tab.url)}`.toLowerCase();
+        return terms.every((x) => hay.includes(x));
+      });
+    }
     tabSearch.items = hit;
     if (tabSearch.index >= hit.length) tabSearch.index = Math.max(0, hit.length - 1);
     if (tabSearch.index < 0) tabSearch.index = 0;
 
     const count = $('ts-count');
-    if (count) count.textContent = t('{n} 个标签页', { n: state.tabs.length });
+    if (count) {
+      count.textContent = cmdMode
+        ? t('输入 > 执行命令')
+        : (wsMode ? t('{n} 个工作区', { n: (ws.list || []).length }) : t('{n} 个标签页', { n: state.tabs.length }));
+    }
 
     list.innerHTML = '';
     if (!hit.length) {
-      list.innerHTML = `<div class="ts-empty">${escapeHtml(t('没有匹配的标签页'))}</div>`;
+      const empty = cmdMode ? '没有匹配的命令' : (wsMode ? '没有匹配的工作区' : '没有匹配的标签页');
+      list.innerHTML = `<div class="ts-empty">${escapeHtml(t(empty))}</div>`;
       return;
     }
 
-    hit.forEach((tab, i) => {
+    hit.forEach((item, i) => {
       const row = document.createElement('div');
       row.className = 'ts-row' + (i === tabSearch.index ? ' active' : '');
+
+      if (item.__cmd) {
+        const ico = document.createElement('div');
+        ico.className = 'ts-ico blank';
+        ico.innerHTML = quickCommandIcon(item.icon);
+        row.appendChild(ico);
+        const main = document.createElement('div');
+        main.className = 'ts-main';
+        main.innerHTML = `<div class="ts-title">${escapeHtml(item.title)}</div><div class="ts-url">${escapeHtml('> ' + item.__cmd.id)}</div>`;
+        row.appendChild(main);
+        row.addEventListener('mousemove', () => {
+          if (tabSearch.index !== i) { tabSearch.index = i; markTabSearchActive(); }
+        });
+        row.addEventListener('click', () => chooseTabSearch(item));
+        list.appendChild(row);
+        return;
+      }
+
+      if (item.__ws) {
+        const ico = document.createElement('div');
+        ico.className = 'ts-ico blank';
+        ico.innerHTML = SVG.workspace;
+        row.appendChild(ico);
+        const main = document.createElement('div');
+        main.className = 'ts-main';
+        main.innerHTML = `<div class="ts-title">${escapeHtml(item.title)}</div><div class="ts-url">${escapeHtml('@ 切换工作区')}</div>`;
+        row.appendChild(main);
+        if (item.__ws.id === ws.activeId) {
+          const tag = document.createElement('span');
+          tag.className = 'ts-tag';
+          tag.textContent = t('当前');
+          row.appendChild(tag);
+        }
+        row.addEventListener('mousemove', () => {
+          if (tabSearch.index !== i) { tabSearch.index = i; markTabSearchActive(); }
+        });
+        row.addEventListener('click', () => chooseTabSearch(item));
+        list.appendChild(row);
+        return;
+      }
+
+      const tab = item;
       row.title = tab.url && tab.url !== NEWTAB ? `${tab.title || ''}\n${tab.url}` : (tab.title || '');
 
       let ico;
@@ -2414,9 +2493,12 @@
     });
   }
 
-  function chooseTabSearch(tab) {
+  function chooseTabSearch(item) {
     closeTabSearch();
-    if (tab) activateTab(tab.id);
+    if (!item) return;
+    if (item.__cmd) { item.__cmd.run(); return; }
+    if (item.__ws) { switchWorkspace(item.__ws.id); return; }
+    activateTab(item.id);
   }
 
   function initTabSearch() {
@@ -2728,6 +2810,8 @@
       tab.url = e.url;
       tab.error = null;
       tab.adcleanOn = false;
+      tab.darkCssKey = '';
+      tab.darkHost = '';
       tab.translated = false;
       tab.translateLang = '';
       tab.translateSrc = '';
@@ -2762,11 +2846,13 @@
       scheduleSessionSave();
       autoAdClean(tab);
       pwdAttach(tab);
+      if (darkHostOf(tab) !== (tab.darkHost || '')) applyForceDark(tab);
     });
 
     view.addEventListener('did-finish-load', () => {
       autoAdClean(tab);
       pwdAttach(tab);
+      applyForceDark(tab);
     });
 
     view.addEventListener('page-title-updated', (e) => {
@@ -3333,6 +3419,16 @@
     const tab = activeTab();
     if (!tab) return;
 
+    const privBtn = $('btn-private');
+    if (privBtn) privBtn.classList.toggle('on', !!tab.incognito);
+    const ib = $('incog-bar');
+    if (ib) {
+      ib.hidden = !tab.incognito;
+      const cnt = state.tabs.filter((x) => x.incognito).length;
+      const c = $('incog-count');
+      if (c) c.textContent = cnt > 1 ? `${cnt} 个无痕标签页` : '';
+    }
+
     const focused = document.activeElement === els.addr;
     if (!focused) els.addr.value = displayUrl(tab.url);
 
@@ -3342,7 +3438,7 @@
       els.security.title = t('地图');
     } else if (tab.incognito) {
       els.security.className = 'omni-security private';
-      els.security.title = t('私密标签页 · 不会记录历史');
+      els.security.title = t('无痕模式 · 不记录历史、Cookie 与缓存');
     } else if (/^https:/i.test(tab.url)) {
       els.security.className = 'omni-security secure';
       els.security.title = t('连接安全');
@@ -3364,6 +3460,18 @@
       rb.hidden = !canRead;
       rb.classList.toggle('on', reading);
       rb.setAttribute('aria-pressed', reading ? 'true' : 'false');
+    }
+
+    /* 强制深色：普通网页可用，按站点记住；开启时月亮高亮 */
+    const db = $('btn-dark');
+    if (db) {
+      const canDark = !isStart && !tab.pdf && !tab.map && /^https?:/i.test(tab.url || '');
+      const darkOn = canDark && isForceDark(tab);
+      db.hidden = !canDark;
+      db.classList.toggle('on', darkOn);
+      db.setAttribute('aria-pressed', darkOn ? 'true' : 'false');
+      db.title = darkOn ? '恢复原网页配色' : '强制深色网页（按站点记住）';
+      db.dataset.tt = db.title;
     }
 
     /* 广告净化：普通网页可用；正在手动选择元素或本页清理过广告时高亮 */
@@ -3512,7 +3620,8 @@
   function scheduleRemoteSuggest(raw) {
     clearTimeout(suggestTimer);
     const value = String(raw || '').trim();
-    if (!value || value.startsWith('>') || isLikelyUrl(value) || value.length < 2) {
+    const priv = !!activeTab()?.incognito;
+    if (!value || value.startsWith('>') || isLikelyUrl(value) || value.length < 2 || priv) {
       suggestSeq += 1;
       lastSuggestQuery = '';
       remoteSuggests = [];
@@ -3574,6 +3683,7 @@
       if (matches.length >= 2) break;
     }
     for (const h of state.history) {
+      if (activeTab()?.incognito) break;
       if (matches.length >= 4) break;
       if (h.url.toLowerCase().includes(lower) || (h.title || '').toLowerCase().includes(lower)) {
         if (matches.some((m) => m.url === h.url)) continue;
@@ -3582,7 +3692,7 @@
     }
     suggestItems.push(...matches);
 
-    if (lastSuggestQuery === value && remoteSuggests.length) {
+    if (lastSuggestQuery === value && remoteSuggests.length && !activeTab()?.incognito) {
       remoteSuggests.slice(0, 5).forEach((s) => {
         if (suggestItems.some((m) => m.title === s)) return;
         suggestItems.push({ title: s, sub: t('搜索建议'), url: searchUrl(s), icon: 'suggest', badge: t('搜索') });
@@ -6278,7 +6388,7 @@
       );
       const items = [
       { id: 'new-tab', label: '新建标签页', acc: 'Ctrl+T', icon: SVG.plus, action: () => createTab({}) },
-      { id: 'new-private', label: '新建私密标签页', acc: 'Ctrl+Shift+P', icon: SVG.mask, action: () => createTab({ incognito: true }) },
+      { id: 'new-private', label: '打开无痕模式', acc: 'Ctrl+Shift+N', icon: SVG.mask, action: () => createTab({ incognito: true }) },
       { sep: true },
       {
         id: 'bookmarks',
@@ -6314,6 +6424,8 @@
       { id: 'ink', label: ink.on ? '退出批画' : '批画', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on) },
       { id: 'split', label: state.split ? '退出分屏' : '分屏', acc: 'Ctrl+Shift+S', icon: SVG.split, action: toggleSplit },
       { id: 'reader', label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab) },
+      { id: 'force-dark', label: isForceDark(tab) ? '恢复原网页配色' : '强制深色网页', acc: 'Ctrl+Alt+D', icon: SVG.moon, action: () => toggleForceDark(tab) },
+      { id: 'install-app', label: '安装为应用…', icon: SVG.app, action: () => installCurrentAsApp(tab) },
       { id: 'translate', label: tab && tab.translated ? '显示原文' : '翻译网页', acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) },
       { id: 'translate-lang', label: `翻译语言 · ${langLabel(translateTargetLang())}`, icon: SVG.globe, sub: translateLangMenuItems() },
       { id: 'shot-region', label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) },
@@ -6336,6 +6448,14 @@
           { id: 'music', label: '音乐', icon: SVG.music, action: () => openMusicTab() },
           { sep: true },
           { id: 'sidebar', label: '侧边标签栏', acc: state.settings.sidebar ? '已开启' : '已关闭', icon: SVG.sidebar, action: () => saveSettings({ sidebar: !state.settings.sidebar }) },
+          {
+            id: 'apps',
+            label: '已安装应用',
+            icon: SVG.app,
+            sub: (state.pwa || []).length
+              ? state.pwa.map((a) => ({ id: `pwa-${a.id}`, label: a.name || a.url, action: () => openPwaApp(a.id) }))
+              : [{ id: 'pwa-none', label: '暂无已安装应用', disabled: true }]
+          },
           { id: 'extensions', label: '插件与主题', acc: 'Ctrl+Shift+X', icon: SVG.puzzle, action: () => { state.ext.tab = 'installed'; openPanel('extensions'); } },
           { sep: true },
           { id: 'guide', label: '使用指南', icon: SVG.help, action: () => openGuideTab() },
@@ -6378,6 +6498,9 @@
       { label: tab.translated ? '显示原文' : `翻译为${langLabel(translateTargetLang())}`, acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab), disabled: isStart },
       { label: '翻译语言…', icon: SVG.globe, action: () => openTranslatePopover($('btn-pagemenu')), disabled: isStart },
       { label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab), disabled: isStart },
+      { label: isForceDark(tab) ? '恢复原网页配色' : '强制深色网页', acc: 'Ctrl+Alt+D', icon: SVG.moon, action: () => toggleForceDark(tab), disabled: isStart },
+      { label: '视频画中画', icon: SVG.pip, action: () => togglePagePip(tab), disabled: isStart },
+      { label: '安装为应用…', icon: SVG.app, action: () => installCurrentAsApp(tab), disabled: isStart },
       { label: ink.on ? '退出批画' : '批画本页', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on), disabled: isStart },
       { label: adclean.picking ? '取消选择元素' : '净化页面（移除广告）', icon: SVG.adclean, action: () => runAdClean(tab), disabled: isStart },
       { label: '点击选择要移除的元素', action: () => startAdPick(tab), disabled: isStart },
@@ -6717,6 +6840,159 @@
     const text = findBar.querySelector('#find-input').value;
     if (!tab?.view || !text) return;
     viewCall(tab, 'findInPage', text, { forward: !back, findNext: true });
+  }
+
+  /* ------------------------------ 网页强制深色 ------------------------------ */
+
+  const FORCE_DARK_CSS = `
+    html { filter: invert(0.92) hue-rotate(180deg) !important; background: #fff !important; }
+    html img, html video, html canvas, html picture, html svg image,
+    html [style*="background-image"] { filter: invert(0.92) hue-rotate(180deg) !important; }
+  `;
+
+  function darkHostOf(tab) {
+    if (!tab || !/^https?:/i.test(tab.url || '')) return '';
+    return safeHost(tab.url);
+  }
+
+  function isForceDark(tab) {
+    const host = darkHostOf(tab);
+    if (!host) return false;
+    const map = state.settings.forceDarkSites || {};
+    return map[host] === true;
+  }
+
+  async function applyForceDark(tab) {
+    if (!tab || !tab.view) return false;
+    if (tab.darkCssKey) {
+      try { await tab.view.removeInsertedCSS(tab.darkCssKey); } catch { /* page already navigated */ }
+      tab.darkCssKey = '';
+    }
+    const host = darkHostOf(tab);
+    tab.darkHost = host;
+    if (!host || !isForceDark(tab)) {
+      if (tab.id === state.activeId) updateChrome();
+      return false;
+    }
+    try {
+      tab.darkCssKey = await tab.view.insertCSS(FORCE_DARK_CSS);
+    } catch {
+      tab.darkCssKey = '';
+    }
+    if (tab.id === state.activeId) updateChrome();
+    return !!tab.darkCssKey;
+  }
+
+  async function toggleForceDark(tab) {
+    if (!tab || !tab.view || !/^https?:/i.test(tab.url || '')) {
+      showToast('当前页面不支持强制深色');
+      return false;
+    }
+    const host = safeHost(tab.url);
+    if (!host) return false;
+    const map = { ...(state.settings.forceDarkSites || {}) };
+    const next = !(map[host] === true);
+    if (next) map[host] = true;
+    else delete map[host];
+    await saveSettings({ forceDarkSites: map });
+    await applyForceDark(tab);
+    showToast(next ? `已为 ${host} 开启强制深色` : `已恢复 ${host} 原网页配色`);
+    return next;
+  }
+
+  /* ------------------------------ 视频画中画 ------------------------------ */
+
+  const PIP_CODE = `(async () => {
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        return { ok: true, action: 'exit' };
+      }
+      const vids = [...document.querySelectorAll('video')].filter((v) => {
+        const r = v.getBoundingClientRect();
+        return v.readyState > 0 && (v.videoWidth > 0 || v.videoHeight > 0) && r.width > 40 && r.height > 40;
+      });
+      if (!vids.length) return { ok: false, reason: 'none' };
+      const v = vids.find((x) => !x.paused && !x.ended)
+        || vids.sort((a, b) => (b.clientWidth * b.clientHeight) - (a.clientWidth * a.clientHeight))[0];
+      if (v.disablePictureInPicture) return { ok: false, reason: 'disabled' };
+      await v.requestPictureInPicture();
+      return { ok: true, action: 'enter' };
+    } catch (err) {
+      return { ok: false, reason: String((err && err.message) || err || 'error') };
+    }
+  })()`;
+
+  async function togglePagePip(tab) {
+    if (!tab || !tab.view || tab.pdf || tab.map) {
+      showToast('当前页面无法使用画中画');
+      return false;
+    }
+    let res = null;
+    try {
+      res = await tab.view.executeJavaScript(PIP_CODE, true);
+    } catch (err) {
+      res = { ok: false, reason: String((err && err.message) || err) };
+    }
+    if (!res || !res.ok) {
+      const reason = res && res.reason;
+      showToast(reason === 'none'
+        ? '页面里没有找到可播放的视频'
+        : (reason === 'disabled' ? '这个视频不支持画中画' : '这个视频暂时无法进入画中画'));
+      return false;
+    }
+    showToast(res.action === 'exit' ? '已退出画中画' : '已进入画中画');
+    return true;
+  }
+
+  /* ------------------------------ 网页应用（PWA） ------------------------------ */
+
+  function pwaDefaultName(tab) {
+    const title = String((tab && tab.title) || '').replace(/\s*[-–—|·]\s*[^-–—|·]{1,24}$/, '').trim();
+    if (title && title !== tab.url) return title.slice(0, 40);
+    return safeHost(tab && tab.url) || 'Aurora 应用';
+  }
+
+  async function installPwaFromTab(tab, inputName) {
+    if (!tab || !/^https?:/i.test(tab.url || '')) return { ok: false, error: '仅支持 http / https 网页' };
+    const url = tab.url;
+    const name = inputName || pwaDefaultName(tab);
+    const icon = tab.icoSrc && /^data:image\//i.test(tab.icoSrc) ? tab.icoSrc : '';
+    const res = await api.pwa.install({ name, url, icon }).catch(() => null);
+    if (!res || !res.ok) return res || { ok: false, error: '安装应用失败' };
+    state.pwa = Array.isArray(state.pwa) ? state.pwa : [];
+    state.pwa.unshift(res.app);
+    return res;
+  }
+
+  async function installCurrentAsApp(tab) {
+    if (!tab || !/^https?:/i.test(tab.url || '')) {
+      showToast('只能把 http / https 网页安装为应用');
+      return false;
+    }
+    const name = pwaDefaultName(tab);
+    openNameDialog({
+      title: '安装为应用',
+      hint: '将作为独立窗口打开，并在桌面创建快捷方式',
+      value: name,
+      placeholder: '应用名称',
+      confirmText: '安装',
+      onOk: async (inputName) => {
+        const res = await installPwaFromTab(tab, inputName || name);
+        if (!res || !res.ok) {
+          showToast((res && res.error) || '安装应用失败');
+          return;
+        }
+        showToast(res.shortcut ? `已安装「${res.app.name}」，桌面快捷方式已创建` : `已安装「${res.app.name}」`);
+      }
+    });
+    return true;
+  }
+
+  async function openPwaApp(id) {
+    const res = await api.pwa.open(id).catch(() => null);
+    if (!res || !res.ok) showToast('应用不存在或无法打开');
+    return !!(res && res.ok);
   }
 
   /* ------------------------------ 阅读模式 ------------------------------ */
@@ -8363,6 +8639,7 @@
       case 'translate-lang': openTranslatePopover($('btn-translate-more')); break;
       case 'check-update': checkUpdateApp(true); break;
       case 'reader': toggleReader(tab); break;
+      case 'toggle-force-dark': toggleForceDark(tab); break;
       case 'toggle-split': toggleSplit(); break;
       case 'toggle-ink': setInk(!ink.on); break;
       case 'ink-undo': inkUndo(); break;
@@ -8412,6 +8689,8 @@
     });
 
     $('btn-new-tab').addEventListener('click', () => createTab({}));
+    $('btn-private')?.addEventListener('click', () => createTab({ incognito: true }));
+    $('incog-close-all')?.addEventListener('click', closeAllPrivateTabs);
     $('btn-back').addEventListener('click', () => viewCall(activeTab(), 'goBack'));
     $('btn-forward').addEventListener('click', () => viewCall(activeTab(), 'goForward'));
     $('btn-reload').addEventListener('click', () => {
@@ -8423,6 +8702,7 @@
 
     $('btn-star').addEventListener('click', toggleBookmark);
     $('btn-reader').addEventListener('click', () => toggleReader(activeTab()));
+    if ($('btn-dark')) $('btn-dark').addEventListener('click', () => toggleForceDark(activeTab()));
     if ($('btn-translate')) {
       $('btn-translate').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -8935,6 +9215,7 @@
     state.history = data.history || [];
     state.downloads = data.downloads || [];
     notes.items = data.notes || [];
+    state.pwa = Array.isArray(data.pwa) ? data.pwa : [];
     state.zoomMap = data.zoomBySite || {};
     state.info = data;
     state.prefs = { preload: data.prefsPreload || '' };
@@ -9423,6 +9704,39 @@
         sleeping: state.tabs.filter((t) => t.sleeping).length,
         tabs: state.tabs.map((t, i) => ({ i, title: t.title, sleeping: !!t.sleeping, active: t.id === state.activeId, lastActiveAt: t.lastActiveAt, hasView: !!t.view, wcId: t.wcId || null }))
       }),
+      incognitoState: () => {
+        const at = activeTab();
+        const bar = $('incog-bar');
+        return {
+          active: !!at?.incognito,
+          count: state.tabs.filter((t) => t.incognito).length,
+          banner: !!bar && !bar.hidden,
+          bannerText: bar ? bar.innerText : '',
+          buttonOn: !!$('btn-private') && $('btn-private').classList.contains('on'),
+          securityClass: els.security ? els.security.className : '',
+          securityTitle: els.security ? els.security.title : '',
+          tabs: state.tabs.map((t) => ({ title: t.title, incognito: !!t.incognito, active: t.id === state.activeId }))
+        };
+      },
+      openIncognito: () => { createTab({ incognito: true }); return true; },
+      closeAllIncognito: () => { closeAllPrivateTabs(); return true; },
+      forceDarkState: () => {
+        const t = activeTab();
+        const btn = $('btn-dark');
+        return {
+          host: darkHostOf(t),
+          on: isForceDark(t),
+          cssKey: !!(t && t.darkCssKey),
+          btnHidden: btn ? btn.hidden : null,
+          btnOn: !!(btn && btn.classList.contains('on')),
+          map: { ...(state.settings.forceDarkSites || {}) }
+        };
+      },
+      togglePageForceDark: () => toggleForceDark(activeTab()),
+      pipPage: () => togglePagePip(activeTab()),
+      pwaState: () => ({ apps: (state.pwa || []).map((a) => ({ id: a.id, name: a.name, url: a.url })) }),
+      pwaInstallActive: (name) => installPwaFromTab(activeTab(), name || ''),
+      pwaOpen: (id) => openPwaApp(id),
       sleepTabAt: (i) => { const t = state.tabs[Number(i)]; return t ? sleepTab(t, { auto: false }) : false; },
       sleepOtherTabs: () => sleepOtherTabs(),
       wakeTabAt: (i) => { const t = state.tabs[Number(i)]; return t ? wakeTab(t) : false; },

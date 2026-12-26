@@ -581,6 +581,45 @@ cases['settings-general'] = {
   })()`
 };
 
+cases['incognito'] = {
+  name: '142-incognito',
+  eval: `(async () => {
+    ${PRE}
+    const out = {};
+    let step = 'start';
+    try {
+      await sleep(1000);
+      step = 'normal';
+      A.open(${JSON.stringify(WEB + '/normal')}); await sleep(1100);
+      out.normalLocal = await A.pageEval("(()=>{ localStorage.setItem('aurora-test-local','normal'); return localStorage.getItem('aurora-test-local'); })()");
+      out.before = A.incognitoState();
+      step = 'open-private';
+      A.openIncognito(); await sleep(400);
+      out.afterOpen = A.incognitoState();
+      A.open(${JSON.stringify(WEB + '/incognito-only')}); await sleep(1100);
+      out.page = A.incognitoState();
+      out.tabs1 = A.tabsState().map((t) => ({ title: t.title, url: t.url, incognito: !!t.incognito, active: t.active }));
+      out.privateLocalBefore = await A.pageEval("localStorage.getItem('aurora-test-local')");
+      out.privateLocal = await A.pageEval("(()=>{ localStorage.setItem('aurora-test-local','private'); return localStorage.getItem('aurora-test-local'); })()");
+      step = 'second';
+      A.openIncognito(); await sleep(350);
+      out.two = A.incognitoState();
+      step = 'close-all';
+      A.closeAllIncognito(); await sleep(700);
+      out.afterClose = A.incognitoState();
+      out.normalLocalAfter = await A.pageEval("localStorage.getItem('aurora-test-local')");
+      out.tabsAfter = A.tabsState().map((t) => ({ title: t.title, url: t.url, incognito: !!t.incognito, active: t.active }));
+      step = 'final';
+      A.openIncognito(); await sleep(350);
+      A.open(${JSON.stringify(WEB + '/incognito-visual')}); await sleep(1000);
+      out.final = A.incognitoState();
+      return JSON.stringify(out);
+    } catch (e) {
+      return JSON.stringify({ dbg: step, err: String(e && e.stack || e), out });
+    }
+  })()`
+};
+
 /* ---------------- 校验 ---------------- */
 const checks = [];
 const check = (name, cond, info) => {
@@ -590,7 +629,7 @@ const check = (name, cond, info) => {
 
 fs.mkdirSync(outDir, { recursive: true });
 const which = process.argv[2] || 'all';
-const order = ['core', 'perm', 'download', 'vision-ocr', 'vision-qr', 'suggest-cmd', 'suggest-remote', 'settings-perm', 'settings-general'];
+const order = ['core', 'perm', 'download', 'vision-ocr', 'vision-qr', 'suggest-cmd', 'suggest-remote', 'settings-perm', 'settings-general', 'incognito'];
 const list = which === 'all' ? order : [which];
 const results = {};
 
@@ -679,6 +718,14 @@ for (const key of list) {
     check('常规分区新增：关闭到托盘 / 默认浏览器 / 自动休眠 / 休眠等待时间', rows.some((r) => r.label.includes('最小化到托盘')) && rows.some((r) => r.label.includes('默认浏览器')) && rows.some((r) => r.label.includes('自动休眠后台标签页')) && rows.some((r) => r.label.includes('自动休眠等待时间')), rows);
     const sys1 = d.sys1 ? JSON.parse(d.sys1) : {};
     check('常规分区开关状态反馈与主进程一致', sys1.tray === true && sys1.autoSleep === true && sys1.autoSleepMinutes === '15' && d.mainSys && d.mainSys.trayActive === true, { sys1, mainSys: d.mainSys });
+  } else if (key === 'incognito') {
+    check('普通标签下无痕提示条隐藏、按钮不高亮', d.before && d.before.active === false && d.before.banner === false && d.before.buttonOn === false && d.before.securityClass.indexOf('private') < 0, d.before);
+    check('进入无痕模式：新建无痕标签页、显示提示条并高亮按钮', d.afterOpen && d.afterOpen.active === true && d.afterOpen.banner === true && d.afterOpen.buttonOn === true && d.afterOpen.securityClass.indexOf('private') >= 0 && /无痕模式/.test(d.afterOpen.bannerText || '') && d.afterOpen.tabs.some((t) => t.incognito && t.title === '无痕标签页'), d.afterOpen);
+    check('无痕页面不读取普通会话 localStorage（会话隔离）', d.privateLocalBefore === null && d.privateLocal === 'private' && d.normalLocal === 'normal', { before: d.privateLocalBefore, priv: d.privateLocal, normal: d.normalLocal });
+    check('多个无痕标签时提示条显示数量', d.two && d.two.count === 2 && /2 个无痕标签页/.test(d.two.bannerText || ''), d.two);
+    check('关闭全部无痕标签：退出无痕模式，保留普通标签且 localStorage 未受影响', d.afterClose && d.afterClose.active === false && d.afterClose.count === 0 && d.afterClose.banner === false && d.normalLocalAfter === 'normal' && d.tabsAfter && d.tabsAfter.some((t) => !t.incognito && t.active), { afterClose: d.afterClose, tabs: d.tabsAfter });
+    check('最终截图：无痕模式提示条与按钮高亮可见', d.final && d.final.active === true && d.final.banner === true && d.final.buttonOn === true, d.final);
+    check('无痕访问不写入历史记录（store 不含 /incognito-only）', !(store && Array.isArray(store.history) && store.history.some((h) => String(h.url || '').includes('/incognito-only'))), store && store.history && store.history.map((h) => h.url));
   }
 }
 

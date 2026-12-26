@@ -53,6 +53,7 @@ let msLoginPending = null;
 let store = null;
 let saveTimer = null;
 let tray = null;
+const pwaWindows = new Map();
 let quitting = false;
 /** 正在进行的下载：id -> { item, entry, ses } */
 const liveDownloads = new Map();
@@ -155,6 +156,7 @@ const DEFAULT_SETTINGS = {
   secureDns: 'off',         // 安全 DNS：off | cloudflare | alidns | dnspod
   savePasswords: true,      // 自动填充并提示保存密码（本机加密保存）
   translateTarget: 'zh-CN', // 网页翻译目标语言
+  forceDarkSites: {},       // 强制深色网页：host -> true/false
   legalAcceptedAt: 0        // 「协议与规范」确认时间（0 = 未确认）
 };
 
@@ -263,6 +265,7 @@ function loadStore() {
       downloads: [],
       notes: [],
       calendar: [],
+      pwa: [],
       session: { tabs: [], active: 0 },
       zoomBySite: {},
       passwords: [],
@@ -288,6 +291,9 @@ function loadStore() {
   });
   data.notes = Array.isArray(data.notes) ? data.notes : [];
   data.calendar = Array.isArray(data.calendar) ? data.calendar.slice(0, 2000) : [];
+  data.pwa = Array.isArray(data.pwa)
+    ? data.pwa.filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && /^https?:\/\//i.test(p.url || '')).slice(0, 200)
+    : [];
   data.session = data.session && Array.isArray(data.session.tabs)
     ? { tabs: data.session.tabs.slice(0, 40), active: Number(data.session.active) || 0 }
     : { tabs: [], active: 0 };
@@ -855,6 +861,95 @@ function send(channel, payload) {
 /* 窗口                                                                */
 /* ------------------------------------------------------------------ */
 
+function pwaList() {
+  if (!store || !store.data) return [];
+  if (!Array.isArray(store.data.pwa)) store.data.pwa = [];
+  return store.data.pwa;
+}
+
+function pwaFromArgv(argv) {
+  const arg = (argv || []).find((a) => /^--aurora-pwa=/i.test(a));
+  return arg ? arg.slice('--aurora-pwa='.length).replace(/^"|"$/g, '') : '';
+}
+
+function createPwaShortcut(item) {
+  if (process.platform !== 'win32' || process.env.AURORA_NO_DESKTOP_SHORTCUT === '1') return false;
+  try {
+    const dir = app.getPath('desktop');
+    if (!fs.existsSync(dir)) return false;
+    const safe = String(item.name || 'Aurora App').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 40) || 'Aurora App';
+    const lnk = path.join(dir, `${safe}.lnk`);
+    const args = app.isPackaged
+      ? `--aurora-pwa=${item.id}`
+      : `"${app.getAppPath()}" --aurora-pwa=${item.id}`;
+    shell.writeShortcutLink(lnk, {
+      target: process.execPath,
+      args,
+      description: item.name || 'Aurora 网页应用',
+      icon: path.join(__dirname, '..', 'assets', 'icon-256.png'),
+      iconIndex: 0,
+      appUserModelId: 'com.aurora.browser'
+    });
+    return true;
+  } catch (err) {
+    log('pwa shortcut failed', err.message);
+    return false;
+  }
+}
+
+function openPwaWindow(id) {
+  const item = pwaList().find((x) => x.id === id);
+  if (!item) return null;
+  const existing = pwaWindows.get(id);
+  if (existing && !existing.isDestroyed()) {
+    if (existing.isMinimized()) existing.restore();
+    existing.show();
+    existing.focus();
+    return existing;
+  }
+  const dark = store.data.settings.theme === 'dark'
+    || (store.data.settings.theme === 'system' && nativeTheme.shouldUseDarkColors);
+  const appWin = new BrowserWindow({
+    width: 1120,
+    height: 760,
+    minWidth: 480,
+    minHeight: 360,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: dark ? '#1c1b22' : '#ffffff',
+    icon: path.join(__dirname, '..', 'assets', 'icon-256.png'),
+    title: item.name || 'Aurora 网页应用',
+    webPreferences: {
+      partition: PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  });
+  pwaWindows.set(id, appWin);
+  appWin.setMenu(null);
+  appWin.on('page-title-updated', (e) => e.preventDefault());
+  appWin.on('closed', () => pwaWindows.delete(id));
+  appWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      appWin.loadURL(url);
+    } else if (/^(mailto|tel):/i.test(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+  appWin.webContents.on('will-navigate', (event, url) => {
+    if (!/^(https?|about):/i.test(url)) {
+      event.preventDefault();
+      if (/^(mailto|tel):/i.test(url)) shell.openExternal(url).catch(() => {});
+    }
+  });
+  appWin.once('ready-to-show', () => appWin.show());
+  appWin.loadURL(item.url).catch((err) => log('pwa load failed', err.message));
+  return appWin;
+}
+
 function createWindow() {
   const shot = process.env.AURORA_SHOT; // 开发用：截图后自动退出
   const work = screen.getPrimaryDisplay().workAreaSize;
@@ -1009,7 +1104,7 @@ function buildMenu() {
       label: m('file', '文件'),
       submenu: [
         item(m('newTab', '新建标签页'), 'CommandOrControl+T', 'new-tab'),
-        item(m('newPrivate', '新建私密标签页'), 'CommandOrControl+Shift+P', 'new-private-tab'),
+        item(m('newPrivate', '新建无痕标签页'), 'CommandOrControl+Shift+P', 'new-private-tab'),
         item(m('closeTab', '关闭标签页'), 'CommandOrControl+W', 'close-tab'),
         item(m('reopenTab', '恢复关闭的标签页'), 'CommandOrControl+Shift+T', 'reopen-tab'),
         item(m('print', '打印页面'), 'CommandOrControl+P', 'print'),
@@ -1095,6 +1190,7 @@ function normalizeShortcut(input) {
   if (alt && !ctrl && key === 'arrowleft') return 'back';
   if (alt && !ctrl && key === 'arrowright') return 'forward';
   if (ctrl && alt && key === 'r') return 'reader';
+  if (ctrl && alt && key === 'd') return 'toggle-force-dark';
   if (ctrl && alt && key === 't') return 'translate';
   if (ctrl && alt && key === 's') return 'screenshot-region';
 
@@ -1117,6 +1213,7 @@ function normalizeShortcut(input) {
         return 'open-downloads';
       case ',': return 'open-settings';
       case 'f': return 'find';
+      case 'n': return shift ? 'new-private-tab' : null;
       case 'p': return shift ? 'new-private-tab' : 'print';
       case 'o': return shift ? 'open-bookmarks' : null;
       case 'i': return shift ? 'devtools' : null;
@@ -3274,6 +3371,46 @@ function registerIpc() {
     }
   });
 
+  ipcMain.handle('pwa:list', () => ({ ok: true, apps: pwaList() }));
+
+  ipcMain.handle('pwa:install', async (_e, { name, url, icon } = {}) => {
+    let cleanUrl = '';
+    try {
+      const u = new URL(String(url || ''));
+      if (!/^https?:$/i.test(u.protocol)) return { ok: false, error: '仅支持 http / https 网页' };
+      cleanUrl = u.toString();
+    } catch {
+      return { ok: false, error: '无效的网页地址' };
+    }
+    const cleanName = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 60) || new URL(cleanUrl).hostname;
+    const safeIcon = typeof icon === 'string' && /^data:image\//i.test(icon) ? icon.slice(0, 200000) : '';
+    const item = {
+      id: `pwa_${uid()}`,
+      name: cleanName,
+      url: cleanUrl,
+      icon: safeIcon,
+      createdAt: Date.now()
+    };
+    pwaList().unshift(item);
+    if (store.data.pwa.length > 200) store.data.pwa.length = 200;
+    saveStore();
+    const shortcut = createPwaShortcut(item);
+    return { ok: true, app: item, shortcut };
+  });
+
+  ipcMain.handle('pwa:open', (_e, { id } = {}) => ({ ok: !!openPwaWindow(String(id || '')) }));
+
+  ipcMain.handle('pwa:remove', (_e, { id } = {}) => {
+    const i = pwaList().findIndex((x) => x.id === id);
+    if (i < 0) return { ok: false };
+    pwaList().splice(i, 1);
+    saveStore();
+    const w = pwaWindows.get(id);
+    if (w && !w.isDestroyed()) w.close();
+    pwaWindows.delete(id);
+    return { ok: true };
+  });
+
   ipcMain.handle('app:set-language', (_e, code) => {
     if (code && store.data.settings.language !== code) {
       store.data.settings.language = code;
@@ -4278,6 +4415,19 @@ function registerIpc() {
     return { ok: true, rows: [] };
   });
 
+  ipcMain.handle('private:clear', async () => {
+    try {
+      if (privateSes) {
+        await privateSes.clearStorageData();
+        await privateSes.clearCache();
+      }
+      ephemeralPerms.clear();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   /* ---------------- 系统集成 ---------------- */
 
   ipcMain.handle('system:status', () => ({
@@ -4455,6 +4605,8 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', (_e, argv) => {
+    const pwaId = pwaFromArgv(argv);
+    if (pwaId && openPwaWindow(pwaId)) return;
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
@@ -4481,7 +4633,8 @@ if (!gotLock) {
     Menu.setApplicationMenu(buildMenu());
     registerIpc();
     musicHost = require('./music-main').register({ store, saveStore, log });
-    createWindow();
+    const bootPwa = pwaFromArgv(process.argv);
+    if (!(bootPwa && openPwaWindow(bootPwa))) createWindow();
     if (store.data.settings.closeToTray) ensureTray();
 
     app.on('activate', () => {
