@@ -180,6 +180,10 @@ function detectLang() {
   }
   if (sys.startsWith('ja')) return 'ja';
   if (sys.startsWith('ko')) return 'ko';
+  if (sys.startsWith('fr')) return 'fr';
+  if (sys.startsWith('de')) return 'de';
+  if (sys.startsWith('es')) return 'es';
+  if (sys.startsWith('ru')) return 'ru';
   return 'en';
 }
 
@@ -2742,7 +2746,7 @@ function registerIpc() {
       if ('defaultZoom' in patch && !(patch.defaultZoom >= 0.5 && patch.defaultZoom <= 2.2)) delete patch.defaultZoom;
       if ('secureDns' in patch && !['off', 'cloudflare', 'alidns', 'dnspod'].includes(patch.secureDns)) delete patch.secureDns;
       if ('theme' in patch && !['light', 'dark', 'system'].includes(patch.theme)) delete patch.theme;
-      if ('language' in patch && !['zh-CN', 'zh-TW', 'en', 'ja', 'ko'].includes(patch.language)) delete patch.language;
+      if ('language' in patch && !['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'fr', 'de', 'es', 'ru'].includes(patch.language)) delete patch.language;
 
       const langBefore = store.data.settings.language;
       store.data.settings = { ...store.data.settings, ...patch };

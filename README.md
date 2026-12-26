@@ -4,7 +4,7 @@
 
 **Aurora** 是一款为桌面而生的浏览器：Electron / Chromium 内核，界面纯色、安静、没有任何多余的东西，但真正每天会用的功能一个不少——标签随手拖着排、 Word / Excel / PPT / PDF 拖进来就能改、音乐就在旁边放。
 
-[![Version](https://img.shields.io/badge/version-1.43.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.43.1-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#下载安装)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -38,6 +38,7 @@
 - **顺手的页面缩放**：火狐式步进缩放（− / 百分比 / ＋）收进三条横杠主菜单，支持 `Ctrl + 滚轮`，50% – 220%，可按网站记住比例。
 - **DawnUI 设置中心**：发丝线分隔、纯色色块、头像可以自己换、浅色 / 深色一键切换。
 - **更多**：多引擎搜索、常用网站、历史记录、书签、扩展管理与扩展弹窗、多语言、隐私与安全、键盘快捷键、备份与重置。
+- **界面多语言**：主菜单「更多 → 界面语言」可在 简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 9 种界面语言之间即时切换，设置页语言列表同步更新。
 
 | 音乐播放器 | 内置文档编辑 | 设置（DawnUI） |
 | --- | --- | --- |
@@ -51,8 +52,8 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.43.0.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.43.0.exe` | 免安装便携版，双击即可运行 |
+| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.43.1.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
+| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.43.1.exe` | 免安装便携版，双击即可运行 |
 | Android | `Aurora-Browser-1.14.0-android.apk` | Android 版安装包（独立版本号） |
 
 官网：<https://aurorab.cc.cd>
@@ -105,6 +106,7 @@ docs/screenshots/    界面截图
 
 | 版本 | 内容 |
 | --- | --- |
+| **1.43.1** | 主菜单精简为 14 项常用入口，分屏、批画、阅读模式、强制深色网页、安装为应用、网页翻译语言、截图识字、截图识别二维码等 22 项收进「更多」子菜单，并修复多级子菜单悬停误关；新增「更多 → 界面语言」，支持 简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 共 9 种界面语言；补齐 323 条缺失界面文案，人工修正菜单与缩放控件关键译文 |
 | **1.43.0** | 无痕模式（独立内存会话、无痕提示条、`Ctrl + Shift + N`、关闭全部无痕标签并清理会话）；网页强制深色（月亮按钮 / `Ctrl + Alt + D`，按站点记住，跨页恢复，图片视频不变色）；网页安装为应用（独立窗口 + 桌面快捷方式 + 已安装应用列表）；视频画中画；标签搜索升级为命令面板（`Ctrl + Shift + A`，`>` 命令、`@` 工作区） |
 | **1.42.1** | 主菜单精简：内存与性能、站点权限、密码库、笔记、日历、地图、音乐、侧边标签栏、插件与主题、使用指南、关于、检查更新等次级功能收纳进「更多」子菜单，主菜单只保留常用入口 |
 | **1.42.0** | 下载管理器升级（实时速度 / 剩余时间 / 暂停 / 继续 / 取消 / 重试）；标签页休眠与内存管理（自动休眠、内存面板、一键释放）；站点权限管理与授权卡片；系统集成（默认浏览器、开机自启、关闭到托盘）；标签分组与工作区；截图 OCR 文字识别与二维码识别；地址栏远程搜索联想与 `>` 快捷指令。本版新增功能图标统一重绘为极简原生线条风格 |

@@ -1,7 +1,7 @@
 {
   "name": "aurora-browser",
   "productName": "Aurora Browser",
-  "version": "1.43.0",
+  "version": "1.43.1",
   "description": "Aurora — 极简、安静的桌面浏览器（Chromium 内核）",
   "main": "src/main.js",
   "author": "堇",

@@ -270,6 +270,15 @@
     sel.value = state.settings.language || 'zh-CN';
   }
 
+  function interfaceLangMenuItems() {
+    const cur = state.settings.language || 'zh-CN';
+    return LOCALES.meta.map((m) => ({
+      id: 'uil-' + m.code,
+      label: `${m.code === cur ? '✓ ' : ''}${m.label}`,
+      action: () => saveSettings({ language: m.code })
+    }));
+  }
+
   function applyLang() {
     const code = state.settings.language || 'zh-CN';
     document.documentElement.lang = localeOf(code);
@@ -6252,9 +6261,27 @@
   /* ------------------------------ 菜单 ------------------------------ */
 
   function closeMenus() {
+    cancelSubClose();
     document.querySelectorAll('.menu-pop, .am-sub').forEach((m) => m.remove());
-    document.querySelectorAll('.app-menu .am-item.open').forEach((el) => el.classList.remove('open'));
+    document.querySelectorAll('.app-menu .am-item.open, .am-sub .am-item.open').forEach((el) => el.classList.remove('open'));
     if (translate.pop) closeTranslatePopover();
+  }
+
+  let subCloseTimer = 0;
+
+  function cancelSubClose() {
+    if (subCloseTimer) {
+      clearTimeout(subCloseTimer);
+      subCloseTimer = 0;
+    }
+  }
+
+  function scheduleSubClose(level) {
+    cancelSubClose();
+    subCloseTimer = setTimeout(() => {
+      subCloseTimer = 0;
+      closeSubMenusAbove(level);
+    }, 160);
   }
 
   function menuItemHtml(it) {
@@ -6305,24 +6332,58 @@
 
   /* ---- Firefox 风格应用菜单：图标行 + 分组 + 右侧子菜单 ---- */
 
-  function closeSubMenus() {
-    document.querySelectorAll('.am-sub').forEach((m) => m.remove());
-    document.querySelectorAll('.app-menu .am-item.open').forEach((el) => el.classList.remove('open'));
+  function closeSubMenusAbove(level = 0) {
+    document.querySelectorAll('.am-sub').forEach((m) => {
+      if (Number(m.dataset.level || 1) > level) m.remove();
+    });
+    document.querySelectorAll('.app-menu .am-item.open, .am-sub .am-item.open').forEach((el) => {
+      const sub = el.closest('.am-sub');
+      const lv = sub ? Number(sub.dataset.level || 1) : 0;
+      if (lv >= level) el.classList.remove('open');
+    });
   }
 
   function openAppSub(row, items) {
-    closeSubMenus();
+    cancelSubClose();
+    const parentSub = row.closest('.am-sub');
+    const parentLevel = parentSub ? Number(parentSub.dataset.level || 1) : 0;
+    const level = parentLevel + 1;
+    document.querySelectorAll('.am-sub').forEach((m) => {
+      if (Number(m.dataset.level || 1) >= level) m.remove();
+    });
+    document.querySelectorAll('.app-menu .am-item.open, .am-sub .am-item.open').forEach((el) => {
+      const sub = el.closest('.am-sub');
+      const lv = sub ? Number(sub.dataset.level || 1) : 0;
+      if (lv >= parentLevel) el.classList.remove('open');
+    });
     row.classList.add('open');
     const sub = document.createElement('div');
     sub.className = 'am-sub';
+    sub.dataset.level = String(level);
+    sub.style.zIndex = String(95 + level);
     sub.setAttribute('role', 'menu');
+    sub.addEventListener('mouseenter', cancelSubClose);
     items.forEach((it) => sub.appendChild(buildAppRow(it, true)));
     document.body.appendChild(sub);
     const r = row.getBoundingClientRect();
     const w = sub.offsetWidth;
     const h = sub.offsetHeight;
     let left = r.right - 2;
-    if (left + w > window.innerWidth - 8) left = Math.max(8, r.left - w + 2);
+    let side = 'right';
+    // 父级子菜单在左侧展开时，下一级继续向左展开，避免盖住主菜单
+    if (parentSub && parentSub.dataset.side === 'left') {
+      left = r.left - w + 2;
+      side = 'left';
+      if (left < 8) {
+        left = r.right - 2;
+        side = 'right';
+      }
+    }
+    if (side === 'right' && left + w > window.innerWidth - 8) {
+      left = Math.max(8, r.left - w + 2);
+      side = 'left';
+    }
+    sub.dataset.side = side;
     let top = r.top - 5;
     if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - h - 8);
     sub.style.left = `${left}px`;
@@ -6349,7 +6410,10 @@
       row.addEventListener('mouseenter', () => openAppSub(row, it.sub));
       row.addEventListener('click', (e) => { e.stopPropagation(); openAppSub(row, it.sub); });
     } else {
-      row.addEventListener('mouseenter', () => { if (!inSub) closeSubMenus(); });
+      row.addEventListener('mouseenter', () => {
+        const sub = row.closest('.am-sub');
+        scheduleSubClose(sub ? Number(sub.dataset.level || 1) : 0);
+      });
       row.addEventListener('click', (e) => {
         e.stopPropagation();
         closeMenus();
@@ -6421,16 +6485,8 @@
       { id: 'groups', label: '标签分组', icon: SVG.group, sub: groupMenuItems() },
       { sep: true },
       { id: 'tab-search', label: '搜索标签页', acc: 'Ctrl+Shift+A', icon: SVG.tabList, action: openTabSearch },
-      { id: 'ink', label: ink.on ? '退出批画' : '批画', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on) },
-      { id: 'split', label: state.split ? '退出分屏' : '分屏', acc: 'Ctrl+Shift+S', icon: SVG.split, action: toggleSplit },
-      { id: 'reader', label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab) },
-      { id: 'force-dark', label: isForceDark(tab) ? '恢复原网页配色' : '强制深色网页', acc: 'Ctrl+Alt+D', icon: SVG.moon, action: () => toggleForceDark(tab) },
-      { id: 'install-app', label: '安装为应用…', icon: SVG.app, action: () => installCurrentAsApp(tab) },
       { id: 'translate', label: tab && tab.translated ? '显示原文' : '翻译网页', acc: 'Ctrl+Alt+T', icon: SVG.translate, action: () => toggleTranslate(tab) },
-      { id: 'translate-lang', label: `翻译语言 · ${langLabel(translateTargetLang())}`, icon: SVG.globe, sub: translateLangMenuItems() },
       { id: 'shot-region', label: '截取区域…', acc: 'Ctrl+Alt+S', icon: SVG.shotRegion, action: () => startRegionShot(tab) },
-      { id: 'shot-ocr', label: '截图识字（OCR）…', icon: SVG.ocr, action: () => startRegionShot(tab, 'ocr') },
-      { id: 'shot-qr', label: '截图识别二维码…', icon: SVG.qr, action: () => startRegionShot(tab, 'qr') },
       { node: () => buildZoomRow(tab) },
       { sep: true },
       { id: 'settings', label: '设置', acc: 'Ctrl+,', icon: SVG.settings, action: () => openSettingsTab() },
@@ -6447,6 +6503,15 @@
           { id: 'map', label: '地图', icon: SVG.map, action: () => openMapTab() },
           { id: 'music', label: '音乐', icon: SVG.music, action: () => openMusicTab() },
           { sep: true },
+          { id: 'split', label: state.split ? '退出分屏' : '分屏', acc: 'Ctrl+Shift+S', icon: SVG.split, action: toggleSplit },
+          { id: 'ink', label: ink.on ? '退出批画' : '批画', acc: 'Ctrl+Shift+K', icon: SVG.pen, action: () => setInk(!ink.on) },
+          { id: 'reader', label: reader.open ? '退出阅读模式' : '阅读模式', acc: 'Ctrl+Alt+R', icon: SVG.reader, action: () => toggleReader(tab) },
+          { id: 'force-dark', label: isForceDark(tab) ? '恢复原网页配色' : '强制深色网页', acc: 'Ctrl+Alt+D', icon: SVG.moon, action: () => toggleForceDark(tab) },
+          { id: 'install-app', label: '安装为应用…', icon: SVG.app, action: () => installCurrentAsApp(tab) },
+          { id: 'translate-lang', label: '网页翻译语言', icon: SVG.translate, sub: translateLangMenuItems() },
+          { id: 'shot-ocr', label: '截图识字（OCR）…', icon: SVG.ocr, action: () => startRegionShot(tab, 'ocr') },
+          { id: 'shot-qr', label: '截图识别二维码…', icon: SVG.qr, action: () => startRegionShot(tab, 'qr') },
+          { sep: true },
           { id: 'sidebar', label: '侧边标签栏', acc: state.settings.sidebar ? '已开启' : '已关闭', icon: SVG.sidebar, action: () => saveSettings({ sidebar: !state.settings.sidebar }) },
           {
             id: 'apps',
@@ -6457,6 +6522,7 @@
               : [{ id: 'pwa-none', label: '暂无已安装应用', disabled: true }]
           },
           { id: 'extensions', label: '插件与主题', acc: 'Ctrl+Shift+X', icon: SVG.puzzle, action: () => { state.ext.tab = 'installed'; openPanel('extensions'); } },
+          { id: 'ui-lang', label: '界面语言', icon: SVG.globe, sub: interfaceLangMenuItems() },
           { sep: true },
           { id: 'guide', label: '使用指南', icon: SVG.help, action: () => openGuideTab() },
           { id: 'about', label: '关于 Aurora', acc: state.info.appVersion ? `v${state.info.appVersion}` : '', icon: SVG.info, action: () => openSettingsTab('about') },
@@ -6773,13 +6839,13 @@
     const row = document.createElement('div');
     row.className = 'am-zoom' + (canZoom ? '' : ' disabled');
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', '页面缩放');
+    row.setAttribute('aria-label', t('页面缩放'));
     row.innerHTML = `<span class="am-ico">${SVG.zoomIn}</span>
-      <span class="am-label">页面缩放</span>
+      <span class="am-label">${escapeHtml(t('页面缩放'))}</span>
       <span class="am-zstep">
-        <button type="button" class="am-zbtn" data-z="out" title="缩小 (Ctrl + -)" aria-label="缩小">−</button>
-        <button type="button" class="am-zval" data-z="reset" title="点击恢复 100%">100%</button>
-        <button type="button" class="am-zbtn" data-z="in" title="放大 (Ctrl + =)" aria-label="放大">+</button>
+        <button type="button" class="am-zbtn" data-z="out" title="${escapeHtml(t('缩小 (Ctrl + -)'))}" aria-label="${escapeHtml(t('缩小'))}">−</button>
+        <button type="button" class="am-zval" data-z="reset" title="${escapeHtml(t('点击恢复 100%'))}">100%</button>
+        <button type="button" class="am-zbtn" data-z="in" title="${escapeHtml(t('放大 (Ctrl + =)'))}" aria-label="${escapeHtml(t('放大'))}">+</button>
       </span>`;
     const pctBtn = row.querySelector('.am-zval');
     const outBtn = row.querySelector('[data-z="out"]');
@@ -6787,7 +6853,7 @@
     const paint = () => {
       const f = canZoom ? zoomOf(tab) : 1;
       pctBtn.textContent = `${Math.round(f * 100)}%`;
-      pctBtn.title = Math.abs(f - defaultZoomFactor()) > 0.01 ? '点击恢复 100%' : '当前为默认缩放';
+      pctBtn.title = Math.abs(f - defaultZoomFactor()) > 0.01 ? t('点击恢复 100%') : t('当前为默认缩放');
       outBtn.disabled = !canZoom || f <= 0.501;
       inBtn.disabled = !canZoom || f >= 2.199;
       pctBtn.disabled = !canZoom;
