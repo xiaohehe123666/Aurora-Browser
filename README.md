@@ -1,126 +1,128 @@
 # Aurora Browser
 
-> 把浏览，还给浏览本身。
+English | [简体中文](README.zh-CN.md)
 
-**Aurora** 是一款为桌面而生的浏览器：Electron / Chromium 内核，界面纯色、安静、没有任何多余的东西，但真正每天会用的功能一个不少——标签随手拖着排、 Word / Excel / PPT / PDF 拖进来就能改、音乐就在旁边放。
+> Browsing, back to browsing itself.
+
+**Aurora** is a desktop-first browser built on Electron / Chromium: a quiet, solid-color interface with nothing unnecessary, yet with all the features you actually use every day — drag tabs to reorder them, drop in a Word / Excel / PPT / PDF file to edit it, and play music right beside the page.
 
 [![Version](https://img.shields.io/badge/version-1.43.1-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#下载安装)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#download)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
 
-![Aurora 新标签页](docs/screenshots/newtab.png)
+![Aurora new tab](docs/screenshots/newtab.png)
 
-## 特性
+## Features
 
-- **标签页拖动重排**：按住标签拖动，悬浮标签带着阴影跟手，相邻标签平滑让位；松手后以 FLIP 动画滑入新位置，顺序自动记住。横向标签栏和侧边竖排标签栏都支持，固定标签会待在固定区。
-- **真实网站图标**：自动抓取网站真实图标并缓存，标签页、历史记录、书签、快捷入口统一显示。
-- **文档拖进来就改**：Word（.docx）、Excel（.xlsx）、PPT（.pptx）、PDF 双击或拖进窗口直接以标签页打开，像内置了一套 WPS。改字、改表格、改幻灯片、做标注，改完直接保存原文件，全程不用跳出浏览器。
-- **原生音乐播放器**：本地曲库、在线搜索、滚动歌词、播放队列；支持**网易云音乐**与**QQ 音乐**，手机扫码登录，顶栏直接显示头像和昵称，两个账号互不影响，凭证只存在本机。
-- **音乐沉浸模式**：全屏高级播放器，背景随专辑封面高斯模糊，黑胶旋转、均衡条律动、歌词与播放控制一屏呈现，纯色克制无多余装饰。
-- **无痕模式**：工具栏面具按钮、主菜单或 `Ctrl + Shift + N` 一键开启；独立内存会话，不记录历史、不保存 Cookie / 缓存 / 表单数据，不写入下载记录；顶部无痕提示条可一键关闭全部无痕标签并清理会话。
-- **网页强制深色**：地址栏月亮按钮、页面菜单或 `Ctrl + Alt + D` 一键把白底网页转为深色，按站点记住并跨页自动恢复；图片与视频保持原色。
-- **安装为应用（PWA）**：页面菜单或主菜单「安装为应用…」，为网页生成独立应用窗口与桌面快捷方式，之后从「更多 → 已安装应用」直接打开。
-- **视频画中画**：页面菜单「视频画中画」或地址栏 `>pip`，自动识别页面视频并悬浮播放，再点一次退出。
-- **命令面板**：`Ctrl + Shift + A` 默认搜索标签页，输入 `>` 执行快捷命令，输入 `@` 切换工作区。
-- **广告净化**：自动识别页面广告并隐藏（横幅 / 信息流 / 广告联盟 iframe 等），不误伤正文；识别不到时点一下进入手动点选，点哪删哪，规则按站点记住。
-- **下载管理器升级**：下载面板展示实时进度、速度与剩余时间，支持暂停、继续、取消与重试；完成后可直接打开文件或在文件夹中显示。
-- **标签休眠与内存管理**：后台标签可手动休眠或按空闲时间自动休眠，释放视图与内存，点击即恢复原页面；「内存与性能」面板实时显示总内存与各标签占用，支持一键休眠其他标签或唤醒全部。
-- **站点权限管理**：摄像头、麦克风、地理位置、通知、剪贴板等权限请求会弹出原生风格授权卡片，可记住或仅本次允许；设置中心集中管理各站点权限，支持修改与清除。
-- **系统集成**：可设为默认浏览器、开机自启，并支持关闭窗口后最小化到系统托盘常驻，托盘菜单可快速打开窗口、新建标签页或退出。
-- **标签分组与工作区**：标签可按颜色分组并显示分组圆点，主菜单可管理分组；工作区保存各自独立的标签页、活动标签与分组，切换工作区立即恢复对应现场。
-- **截图 OCR 与二维码识别**：框选屏幕区域即可调用 Windows OCR 提取中英文文字并复制，或识别图片中的二维码并一键打开链接 / 复制内容。
-- **地址栏联想与快捷指令**：地址栏输入即显示本地书签 / 历史与搜索引擎远程建议；输入 `>` 可使用「新建标签页、设置、历史、下载、内存、休眠、工作区、分组、深色、浅色、OCR、QR、权限、更新」等快捷指令。
-- **密码库**：登录后右上角弹出保存浮层，密码用系统级加密保存在本机（明文不落盘）；再次访问同站自动填充。侧栏「密码」面板可搜索、显示、复制、删除、清空，支持「永不保存此站」。
-- **网页翻译（多语言）**：地址栏文A按钮或 `Ctrl + Alt + T` 一键翻译，标题、正文、占位符、页面标题一并翻译，再点还原原文。点按钮旁小箭头或右键可打开语言浮层，支持简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 等 16 种目标语言；已译页面切换语言直接重译，切回用过的语言秒出缓存；源语言与目标一致时自动反向翻译。主菜单与页面操作菜单同样有「翻译语言」入口。
-- **截图增强**：截取可见区域、截取整页，以及 `Ctrl + Alt + S` 框选区域截图（实时尺寸提示、Esc 取消）；图片自动保存到下载文件夹并同步写入剪贴板。
-- **自动更新**：启动后静默检查 GitHub Release，有新版本时弹出更新窗口展示版本说明、下载进度，一键下载安装包并「重启并安装」；主菜单可随时手动检查更新。
-- **顺手的页面缩放**：火狐式步进缩放（− / 百分比 / ＋）收进三条横杠主菜单，支持 `Ctrl + 滚轮`，50% – 220%，可按网站记住比例。
-- **DawnUI 设置中心**：发丝线分隔、纯色色块、头像可以自己换、浅色 / 深色一键切换。
-- **更多**：多引擎搜索、常用网站、历史记录、书签、扩展管理与扩展弹窗、多语言、隐私与安全、键盘快捷键、备份与重置。
-- **界面多语言**：主菜单「更多 → 界面语言」可在 简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 9 种界面语言之间即时切换，设置页语言列表同步更新。
+- **Drag to reorder tabs**: drag a tab and it follows the cursor with a shadow while neighboring tabs smoothly make room; release and it glides into place with a FLIP animation, with the order remembered automatically. Works in both the horizontal tab strip and the vertical sidebar tab strip, and pinned tabs stay in the pinned area.
+- **Real website icons**: real site favicons are fetched and cached automatically, and appear consistently in tabs, history, bookmarks and speed-dial tiles.
+- **Edit documents right in the browser**: double-click or drag Word (.docx), Excel (.xlsx), PPT (.pptx) and PDF files into the window to open them in a tab, almost like a built-in office suite. Edit text, spreadsheets, slides or annotations and save directly back to the original file without leaving the browser.
+- **Native music player**: local library, online search, synced lyrics and a play queue; supports **NetEase Cloud Music** and **QQ Music** with QR-code sign-in from your phone. Both accounts show their own avatar and name in the top bar and stay independent; credentials are stored only on this device.
+- **Immersive music mode**: a full-screen player with a blurred album-art background, a spinning vinyl record, animated equalizer bars, lyrics and playback controls all on one screen — restrained solid colors with no unnecessary decoration.
+- **Incognito mode**: open with the toolbar mask button, the main menu or `Ctrl + Shift + N`. Uses an isolated in-memory session that does not record history or save cookies, cache, form data or download history; the incognito bar at the top can close all incognito tabs and clear the session in one click.
+- **Force dark mode on web pages**: use the address-bar moon button, the page menu or `Ctrl + Alt + D` to turn bright pages dark in one click. Remembered per site and restored automatically across pages; images and videos keep their original colors.
+- **Install as app (PWA)**: use “Install as app…” in the page menu or main menu to give a website its own app window and desktop shortcut; open it later from More → Installed apps.
+- **Video picture-in-picture**: use “Picture-in-picture” in the page menu or `>pip` in the address bar to detect the page video and float it; click again to exit.
+- **Command palette**: `Ctrl + Shift + A` searches tabs by default; type `>` for quick commands and `@` to switch workspaces.
+- **Ad clean-up**: automatically detects and hides page ads (banners, in-feed ads, ad-network iframes, etc.) without touching article content; if nothing is detected, click once to enter manual element picking — click what should be removed. Rules are remembered per site.
+- **Upgraded download manager**: the downloads panel shows live progress, speed and time remaining, with pause, resume, cancel and retry; open the file or reveal it in its folder when finished.
+- **Tab sleeping and memory management**: background tabs can be put to sleep manually or automatically after a period of inactivity, releasing views and memory, and restore on click. The Memory & performance panel shows total memory and per-tab usage in real time, with one-click sleep-others and wake-all actions.
+- **Site permissions**: permission requests for camera, microphone, location, notifications, clipboard and more show a native-style prompt card where you can remember the choice or allow it just once. Site permissions can be reviewed, changed or cleared in Settings.
+- **System integration**: set Aurora as the default browser, launch it at startup, and minimize it to the system tray on close; the tray menu can open the window, open a new tab or quit.
+- **Tab groups and workspaces**: group tabs by color with a colored group dot, and manage groups from the main menu. Each workspace keeps its own tabs, active tab and groups; switching a workspace restores that exact setup immediately.
+- **Screenshot OCR and QR scanning**: select a screen region to extract Chinese/English text with Windows OCR and copy it, or scan a QR code in an image to open its link or copy its content.
+- **Address-bar suggestions and quick commands**: typing in the address bar shows local bookmarks / history plus remote search suggestions; type `>` to run quick commands such as New tab, Settings, History, Downloads, Memory, Sleep, Workspaces, Groups, Dark, Light, OCR, QR, Permissions and Update.
+- **Password manager**: after signing in, a save prompt appears in the top-right corner, and passwords are stored on this device with OS-level encryption (never written to disk in plain text); revisiting a site fills them automatically. The Passwords panel can search, reveal, copy, delete and clear entries, and supports “Never save for this site”.
+- **Page translation (multilingual)**: use the address-bar translate button or `Ctrl + Alt + T` to translate titles, body text, placeholders and the page title in one click, and click again to restore the original. Use the small arrow beside the button or right-click to open the language popover, with 16 target languages including Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian. Switching language on an already-translated page retranslates it directly, and switching back to a previously used language is served instantly from cache; when the source and target languages match, translation runs in reverse automatically. The main menu and page actions menu also have a “Translation language” entry.
+- **Enhanced screenshots**: capture the visible area, capture the full page, or press `Ctrl + Alt + S` to select a region (with live size hints; Esc to cancel). Images are saved to Downloads and copied to the clipboard.
+- **Automatic updates**: silently checks GitHub Releases at launch and shows an update window with release notes and download progress when a new version is available; download and click “Restart and install” in one click. Check manually from the main menu at any time.
+- **Effortless page zoom**: Firefox-style stepped zoom (− / percentage / +) lives in the three-line main menu, supports `Ctrl + scroll wheel`, ranges from 50% to 220%, and can be remembered per site.
+- **DawnUI settings center**: hairline dividers, solid color blocks, a customizable avatar and one-click light / dark switching.
+- **And more**: multi-engine search, speed dial, history, bookmarks, extension management and extension popups, languages, privacy and security, keyboard shortcuts, backup and reset.
+- **Multilingual interface**: switch instantly between 9 interface languages — Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian — from More → Interface language in the main menu; the language list in Settings stays in sync.
 
-| 音乐播放器 | 内置文档编辑 | 设置（DawnUI） |
+| Music player | Built-in document editor | Settings (DawnUI) |
 | --- | --- | --- |
-| ![音乐](docs/screenshots/music.png) | ![文档](docs/screenshots/office.png) | ![设置](docs/screenshots/settings.png) |
+| ![Music](docs/screenshots/music.png) | ![Documents](docs/screenshots/office.png) | ![Settings](docs/screenshots/settings.png) |
 
-![网页翻译 · 多语言切换](docs/screenshots/translate.png)
+![Page translation · language switching](docs/screenshots/translate.png)
 
-## 下载安装
+## Download
 
-前往 [Releases](https://github.com/xiaohehe123666/Aurora-Browser/releases/latest) 下载：
+Get the latest build from [Releases](https://github.com/xiaohehe123666/Aurora-Browser/releases/latest):
 
-| 平台 | 文件 | 说明 |
+| Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.43.1.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.43.1.exe` | 免安装便携版，双击即可运行 |
-| Android | `Aurora-Browser-1.14.0-android.apk` | Android 版安装包（独立版本号） |
+| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.43.1.exe` | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
+| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.43.1.exe` | Portable build — just double-click to run |
+| Android | `Aurora-Browser-1.14.0-android.apk` | Android build (separate version number) |
 
-官网：<https://aurorab.cc.cd>
+Website: <https://aurorab.cc.cd>
 
-## 快速开始
+## Quick start
 
-需要 Node.js 18+ 与 npm。
+Requires Node.js 18+ and npm.
 
 ```bash
 git clone https://github.com/xiaohehe123666/Aurora-Browser.git
 cd Aurora-Browser
 npm install
-npm start            # 开发模式运行
-npm run build        # 生成免安装版：dist/Aurora Browser-win32-x64/Aurora Browser.exe
-npx electron-builder --win nsis   # 生成安装包：dist/installer/Aurora-Browser-Setup-<version>.exe
+npm start            # run in development mode
+npm run build        # create the portable folder: dist/Aurora Browser-win32-x64/Aurora Browser.exe
+npx electron-builder --win nsis   # build the installer: dist/installer/Aurora-Browser-Setup-<version>.exe
 ```
 
-## 项目结构
+## Project structure
 
 ```
 src/
-  main.js            主进程：窗口、标签页、协议、IPC
-  preload.js         网页预加载脚本
-  prefs-preload.js   设置页预加载脚本
-  music-main.js      音乐模块主进程（本地曲库 / 网易云 / QQ 音乐）
-  extensions.js      扩展管理
-  ext-popup.js       扩展弹窗
-  locales.js         多语言文案
-  renderer/          界面层（原生 HTML / CSS / JS，无框架）
+  main.js            Main process: windows, tabs, protocols, IPC
+  preload.js         Web page preload script
+  prefs-preload.js   Settings preload script
+  music-main.js      Music main process (local library / NetEase Cloud Music / QQ Music)
+  extensions.js      Extension management
+  ext-popup.js       Extension popup
+  locales.js         Localized strings
+  renderer/          UI layer (vanilla HTML / CSS / JS, no framework)
     index.html  app.js  styles.css
-    music/             音乐播放页
-    office/            内置 Word / Excel / PPT 渲染与编辑
-    pdf/               内置 PDF 阅读与标注
-    settings/          DawnUI 设置中心
-    guide/             新手指南
-    map/               地图页
-assets/              应用图标、文件类型图标、DawnUI 资源等
-tools/               构建与界面自测脚本
-electron-builder.yml NSIS 安装包配置
-docs/screenshots/    界面截图
+    music/             Music player page
+    office/            Built-in Word / Excel / PPT viewer and editor
+    pdf/               Built-in PDF reader and annotator
+    settings/          DawnUI settings center
+    guide/             Getting-started guide
+    map/               Map page
+assets/              App icons, file-type icons, DawnUI resources, etc.
+tools/               Build and UI self-test scripts
+electron-builder.yml NSIS installer configuration
+docs/screenshots/    UI screenshots
 ```
 
-## 技术栈
+## Tech stack
 
-- [Electron](https://www.electronjs.org/) 45（Chromium）· 原生 JavaScript / HTML / CSS，不使用前端框架与构建工具
-- 文档编辑：内置 office / pdf 渲染器（纯前端）
-- 打包：[electron-builder](https://www.electron.build/)（NSIS）与 @electron/packager
+- [Electron](https://www.electronjs.org/) 45 (Chromium) · vanilla JavaScript / HTML / CSS, no frontend framework or build tooling
+- Document editing: built-in office / pdf renderers (pure frontend)
+- Packaging: [electron-builder](https://www.electron.build/) (NSIS) and @electron/packager
 
-## 更新日志
+## Changelog
 
-| 版本 | 内容 |
+| Version | Highlights |
 | --- | --- |
-| **1.43.1** | 主菜单精简为 14 项常用入口，分屏、批画、阅读模式、强制深色网页、安装为应用、网页翻译语言、截图识字、截图识别二维码等 22 项收进「更多」子菜单，并修复多级子菜单悬停误关；新增「更多 → 界面语言」，支持 简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 共 9 种界面语言；补齐 323 条缺失界面文案，人工修正菜单与缩放控件关键译文 |
-| **1.43.0** | 无痕模式（独立内存会话、无痕提示条、`Ctrl + Shift + N`、关闭全部无痕标签并清理会话）；网页强制深色（月亮按钮 / `Ctrl + Alt + D`，按站点记住，跨页恢复，图片视频不变色）；网页安装为应用（独立窗口 + 桌面快捷方式 + 已安装应用列表）；视频画中画；标签搜索升级为命令面板（`Ctrl + Shift + A`，`>` 命令、`@` 工作区） |
-| **1.42.1** | 主菜单精简：内存与性能、站点权限、密码库、笔记、日历、地图、音乐、侧边标签栏、插件与主题、使用指南、关于、检查更新等次级功能收纳进「更多」子菜单，主菜单只保留常用入口 |
-| **1.42.0** | 下载管理器升级（实时速度 / 剩余时间 / 暂停 / 继续 / 取消 / 重试）；标签页休眠与内存管理（自动休眠、内存面板、一键释放）；站点权限管理与授权卡片；系统集成（默认浏览器、开机自启、关闭到托盘）；标签分组与工作区；截图 OCR 文字识别与二维码识别；地址栏远程搜索联想与 `>` 快捷指令。本版新增功能图标统一重绘为极简原生线条风格 |
-| **1.41.0** | 翻译系统支持多语言切换：16 种目标语言浮层（按钮小箭头 / 右键 / 主菜单 / 页面操作菜单），已译页面直接重译，切回命中缓存，源语言与目标一致自动反向，页面标题同步翻译；翻译内核升级（语种投票识别、重试、MyMemory 长句分段兜底、LRU 缓存、零宽字符清理） |
-| 1.40.0 | 密码保存与自动填充、网页翻译、截图增强（整页 / 区域 / 剪贴板）、自动更新（GitHub Release 检查 + 一键下载安装） |
-| 1.39.0 | 广告净化：自动识别并隐藏广告，识别不到时手动点选元素移除，规则按站点记住 |
-| 1.38.0 | 音乐沉浸模式：全屏高级播放器，专辑封面高斯模糊背景、黑胶旋转、均衡条律动 |
-| 1.37.0 | 音乐登录支持 QQ 音乐扫码，网易云与 QQ 音乐双账号各自显示头像与昵称 |
-| 1.36.0 | 标签页拖动重排：跟手悬浮 + 相邻让位 + FLIP 落位动画，横向 / 侧边竖排均支持 |
-| 1.35.0 | 页面缩放收进三条横杠：火狐式步进缩放、Ctrl + 滚轮、按站点记忆 |
-| 1.34.0 | 原生音乐播放器：本地曲库、歌词、播放队列，网易云与 QQ 音乐在线搜索播放 |
-| 1.33.0 | 音乐播放器重构为 Aurora 原生风格，纯色界面，浅色 / 深色适配 |
-| 1.30.0 | DawnUI 设置中心、自定义头像、Word / Excel / PPT / PDF 内置编辑与极简风文件图标 |
+| **1.43.1** | Main menu trimmed to 14 everyday entries; 22 secondary items — Split view, Draw, Reader view, Force dark mode, Install as app, Page translation language, Text recognition (OCR), QR scan from screenshot, etc. — moved into the More submenu, and the nested submenu hover-close bug is fixed. Added More → Interface language with 9 UI languages: Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian. Filled 323 missing UI strings and corrected key menu and zoom-control translations |
+| **1.43.0** | Incognito mode (isolated in-memory session, incognito bar, `Ctrl + Shift + N`, close all incognito tabs and clear session); force dark mode on web pages (moon button / `Ctrl + Alt + D`, remembered per site, restored across pages, images and videos unchanged); install a website as an app (dedicated window + desktop shortcut + Installed apps list); video picture-in-picture; tab search upgraded to a command palette (`Ctrl + Shift + A`, `>` commands, `@` workspaces) |
+| **1.42.1** | Main menu cleanup: Memory & performance, Site permissions, Password manager, Notes, Calendar, Map, Music, Vertical tabs, Extensions & themes, User guide, About and Check for updates moved into the More submenu, leaving only everyday entries in the main menu |
+| **1.42.0** | Upgraded download manager (live speed / time remaining / pause / resume / cancel / retry); tab sleeping and memory management (auto-sleep, memory panel, one-click release); site permissions and permission cards; system integration (default browser, launch at startup, minimize to tray); tab groups and workspaces; screenshot OCR and QR recognition; remote address-bar search suggestions and `>` quick commands. New feature icons redrawn in a minimal native line style |
+| **1.41.0** | Translation system with language switching: 16 target languages in a popover (button arrow / right-click / main menu / page actions menu), retranslate already-translated pages directly, cached instant results when switching back, automatic reverse translation when source and target match, and translated page titles; upgraded translation engine (language voting, retries, MyMemory long-sentence fallback, LRU cache, zero-width character cleanup) |
+| 1.40.0 | Password saving and autofill, page translation, enhanced screenshots (full page / region / clipboard), automatic updates (GitHub Release check + one-click download and install) |
+| 1.39.0 | Ad clean-up: automatically detect and hide ads, with manual element picking when nothing is detected; rules remembered per site |
+| 1.38.0 | Immersive music mode: full-screen player with Gaussian-blurred album-art background, spinning vinyl record and animated equalizer bars |
+| 1.37.0 | QQ Music QR-code sign-in; separate avatars and names for both NetEase Cloud Music and QQ Music accounts |
+| 1.36.0 | Drag to reorder tabs: following hover, neighbor reflow and FLIP landing animation in both horizontal and vertical strips |
+| 1.35.0 | Page zoom moved into the three-line menu: Firefox-style stepped zoom, Ctrl + scroll wheel and per-site memory |
+| 1.34.0 | Native music player: local library, lyrics, play queue and online search/playback for NetEase Cloud Music and QQ Music |
+| 1.33.0 | Music player rebuilt in Aurora's native style with solid-color UI and light / dark support |
+| 1.30.0 | DawnUI settings center, custom avatar, built-in Word / Excel / PPT / PDF editing and minimal file-type icons |
 
-## 许可证
+## License
 
-本项目基于 [MIT License](LICENSE) 开源，Copyright © 2026 堇。
+Open source under the [MIT License](LICENSE), Copyright © 2026 堇.
