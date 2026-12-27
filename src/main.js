@@ -7,7 +7,8 @@
 
 const {
   app, BrowserWindow, ipcMain, session, shell, Menu, dialog, nativeTheme, screen,
-  protocol, net, webContents, clipboard, ClipboardItem, nativeImage, safeStorage, Tray
+  protocol, net, webContents, clipboard, ClipboardItem, nativeImage, safeStorage, Tray,
+  desktopCapturer
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -38,7 +39,34 @@ if (process.env.AURORA_USERDATA && (!app.isPackaged || process.env.AURORA_SHOT))
   app.setPath('userData', path.resolve(process.env.AURORA_USERDATA));
 }
 
-const PARTITION = 'persist:aurora';
+/* ------------------------------ 多用户配置档 ------------------------------ */
+/** 配置档注册表（各配置档拥有独立的 Cookie/会话、书签、历史、密码库与设置文件） */
+function profileRegistryFile() {
+  return path.join(app.getPath('userData'), 'aurora-profiles.json');
+}
+function loadProfileRegistry() {
+  let reg = null;
+  try { reg = JSON.parse(fs.readFileSync(profileRegistryFile(), 'utf8')); } catch { reg = null; }
+  const list = Array.isArray(reg && reg.list)
+    ? reg.list
+      .filter((p) => p && typeof p.id === 'string' && /^[a-z0-9_-]{1,40}$/i.test(p.id))
+      .map((p) => ({ id: p.id, name: String(p.name || '配置档').slice(0, 30), createdAt: Number(p.createdAt) || 0 }))
+    : [];
+  if (!list.some((p) => p.id === 'default')) list.unshift({ id: 'default', name: '默认配置档', createdAt: 0 });
+  const active = reg && typeof reg.active === 'string' && list.some((p) => p.id === reg.active) ? reg.active : 'default';
+  return { active, list };
+}
+let profileRegistry = loadProfileRegistry();
+function saveProfileRegistry() {
+  try {
+    fs.writeFileSync(profileRegistryFile(), JSON.stringify(profileRegistry, null, 2), 'utf8');
+  } catch (err) {
+    log('profiles save failed', err && err.message);
+  }
+}
+const ACTIVE_PROFILE = profileRegistry.active;
+const PARTITION = ACTIVE_PROFILE === 'default' ? 'persist:aurora' : `persist:aurora-${ACTIVE_PROFILE}`;
+const ACCOUNT_PARTITION = ACTIVE_PROFILE === 'default' ? 'persist:aurora-account' : `persist:aurora-account-${ACTIVE_PROFILE}`;
 const PRIVATE_PARTITION = 'aurora-private';
 const NEWTAB = 'aurora://newtab';
 const APP_NAME = 'Aurora';
@@ -157,8 +185,43 @@ const DEFAULT_SETTINGS = {
   savePasswords: true,      // 自动填充并提示保存密码（本机加密保存）
   translateTarget: 'zh-CN', // 网页翻译目标语言
   forceDarkSites: {},       // 强制深色网页：host -> true/false
-  legalAcceptedAt: 0        // 「协议与规范」确认时间（0 = 未确认）
+  legalAcceptedAt: 0,       // 「协议与规范」确认时间（0 = 未确认）
+  trackerBlock: true,       // 跟踪防护：拦截常见广告/统计/追踪域名
+  httpsOnly: false,         // HTTPS-Only：主文档尽量升级为 https
+  clearOnExit: false,       // 退出时清除缓存与 Cookie
+  clearHistoryOnExit: false, // 退出时一并清除历史记录
+  proxyMode: 'system',      // system | direct | fixed
+  proxyRules: '',           // 固定代理：例如 http=127.0.0.1:7890;https=127.0.0.1:7890
+  proxyBypassList: '',      // 不使用代理的地址，逗号分隔
+  mouseGestures: true,      // 鼠标手势
+  superDrag: true,          // 超级拖拽
+  selectionTools: true,     // 划词工具条
+  ttsRate: 1,               // 网页朗读语速
+  aiEndpoint: 'https://api.openai.com/v1/chat/completions',
+  aiKey: '',
+  aiModel: 'gpt-4o-mini'
 };
+
+/** 跟踪防护域名库（后缀匹配，拦截子资源，不影响主文档导航） */
+const TRACKER_DOMAINS = [
+  'doubleclick.net', 'google-analytics.com', 'googletagmanager.com', 'googlesyndication.com',
+  'googleadservices.com', 'google-analytics.cn', 'connect.facebook.net',
+  'scorecardresearch.com', 'adnxs.com', 'taboola.com', 'outbrain.com', 'criteo.com', 'criteo.net',
+  'hotjar.com', 'clarity.ms', 'adsrvr.org', 'amazon-adsystem.com', 'quantserve.com', 'pubmatic.com',
+  'rubiconproject.com', 'casalemedia.com', 'openx.net', 'yieldmo.com', 'sharethrough.com',
+  'adform.net', 'smartadserver.com', 'bluekai.com', 'demdex.net', 'omtrdc.net', 'everesttech.net',
+  '2o7.net', 'krxd.net', 'mathtag.com', 'simpli.fi', 'bidswitch.net', 'contextweb.com', 'zqtk.net',
+  'adsafeprotected.com', 'moatads.com', 'indexww.com', 'lijit.com', '3lift.com', 'agkn.com'
+];
+
+/** 页面媒体嗅探缓存：wcId -> Map(url -> item) */
+const mediaMap = new Map();
+let trackerBlocked = 0;
+let cleanupDone = false;
+/** 鼠标手势刚结束时短暂抑制右键菜单：wcId -> 截止时间戳 */
+const gestureSuppress = new Map();
+/** 录屏：用户在界面里选中的屏幕/窗口来源 id */
+let pendingRecordSourceId = '';
 
 /** 安全 DNS（DoH）解析服务地址 */
 const DNS_PROVIDERS = {
@@ -168,7 +231,9 @@ const DNS_PROVIDERS = {
 };
 
 function dataFile() {
-  return path.join(app.getPath('userData'), 'aurora-data.json');
+  return ACTIVE_PROFILE === 'default'
+    ? path.join(app.getPath('userData'), 'aurora-data.json')
+    : path.join(app.getPath('userData'), `aurora-data-${ACTIVE_PROFILE}.json`);
 }
 
 /** 首次启动跟随系统语言 */
@@ -268,6 +333,7 @@ function loadStore() {
       history: [],
       downloads: [],
       notes: [],
+      readLater: [],
       calendar: [],
       pwa: [],
       session: { tabs: [], active: 0 },
@@ -294,6 +360,9 @@ function loadStore() {
     if (d) { d.speed = 0; d.eta = 0; }
   });
   data.notes = Array.isArray(data.notes) ? data.notes : [];
+  data.readLater = Array.isArray(data.readLater)
+    ? data.readLater.filter((r) => r && typeof r === 'object' && typeof r.url === 'string' && /^https?:\/\//i.test(r.url)).slice(0, 500)
+    : [];
   data.calendar = Array.isArray(data.calendar) ? data.calendar.slice(0, 2000) : [];
   data.pwa = Array.isArray(data.pwa)
     ? data.pwa.filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && /^https?:\/\//i.test(p.url || '')).slice(0, 200)
@@ -394,7 +463,7 @@ const MIME = {
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.wasm': 'application/wasm',
+    '.wasm': 'application/wasm',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -536,16 +605,19 @@ function setupSession() {
   configureSession(ses);
   attachDownloads(ses, true);
   attachPdfSniffer(ses);
+  attachMediaSniffer(ses);
 
   // 私密标签页使用内存会话：关闭后不留 Cookie、缓存与历史
   privateSes = session.fromPartition(PRIVATE_PARTITION);
   configureSession(privateSes);
   attachDownloads(privateSes, false);
   attachPdfSniffer(privateSes);
+  attachMediaSniffer(privateSes);
 
   // Microsoft 账户登录使用独立持久会话：与日常浏览隔离，解绑时清除
-  accountSes = session.fromPartition('persist:aurora-account');
+  accountSes = session.fromPartition(ACCOUNT_PARTITION);
   configureSession(accountSes);
+  applyProxy().catch(() => {});
 }
 
 /* ------------------------------------------------------------------ */
@@ -714,6 +786,31 @@ function configureSession(s) {
     return checkSitePermission(wc, permission, requestingOrigin, details);
   });
 
+  // 跟踪防护 + HTTPS-Only
+  try {
+    s.webRequest.onBeforeRequest((details, callback) => {
+      const st = store && store.data && store.data.settings;
+      if (!st) return callback({});
+      const url = details.url || '';
+      if (/^http:\/\//i.test(url) && st.httpsOnly && details.resourceType === 'mainFrame') {
+        let host = '';
+        try { host = new URL(url).hostname; } catch { /* ignore */ }
+        if (host && !/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|.*\.local$)/i.test(host)) {
+          return callback({ redirectURL: url.replace(/^http:/i, 'https:') });
+        }
+      }
+      if (st.trackerBlock !== false && details.resourceType !== 'mainFrame') {
+        let host = '';
+        try { host = new URL(url).hostname.toLowerCase(); } catch { /* ignore */ }
+        if (host && TRACKER_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) {
+          trackerBlocked += 1;
+          return callback({ cancel: true });
+        }
+      }
+      return callback({});
+    });
+  } catch { /* ignore */ }
+
   // 「请勿跟踪」：开关打开时给所有请求加上 DNT: 1
   try {
     s.webRequest.onBeforeSendHeaders((details, callback) => {
@@ -724,6 +821,220 @@ function configureSession(s) {
       callback({ requestHeaders });
     });
   } catch { /* ignore */ }
+}
+
+/* ------------------------------ 代理设置 ------------------------------ */
+async function applyProxy() {
+  const st = (store && store.data && store.data.settings) || {};
+  const mode = st.proxyMode || 'system';
+  const rules = String(st.proxyRules || '').trim();
+  let cfg;
+  if (mode === 'direct') cfg = { mode: 'direct' };
+  else if (mode === 'fixed' && rules) {
+    const bypass = [String(st.proxyBypassList || '').trim(), '<local>'].filter(Boolean).join(';');
+    cfg = { mode: 'fixed_servers', proxyRules: rules, proxyBypassList: bypass };
+  } else cfg = { mode: 'system' };
+  for (const s of [ses, privateSes, accountSes]) {
+    if (!s) continue;
+    try {
+      await s.setProxy(cfg);
+      if (typeof s.closeAllConnections === 'function') s.closeAllConnections();
+    } catch (err) {
+      log('applyProxy failed', err && err.message);
+    }
+  }
+}
+
+/* ------------------------------ 网页媒体嗅探 ------------------------------ */
+function attachMediaSniffer(s) {
+  try {
+    s.webRequest.onResponseStarted({ urls: ['http://*/*', 'https://*/*'] }, (details) => {
+      if (details.webContentsId == null && details.webContents == null && details.tabId == null) return;
+      const headers = details.responseHeaders || {};
+      const ct = (headerVal(headers, 'content-type') || '').toLowerCase();
+      const url = details.url || '';
+      const ext = /\.(m3u8|mp4|webm|flv|mov|mkv|mp3|m4a|aac|ogg|wav)(?:$|[?#])/i.test(url);
+      const isMediaType = /^(video\/|audio\/)/.test(ct) || /mpegurl|x-mpegurl|dash\+xml/.test(ct);
+      if (!isMediaType && !(ext && /^(media|xhr|other|fetch)$/.test(details.resourceType || 'other'))) return;
+      if (/^(image\/|text\/css|text\/javascript|application\/javascript|font\/)/.test(ct) && !ext) return;
+      const len = Number(headerVal(headers, 'content-length') || 0) || 0;
+      let wcId = details.webContentsId;
+      if (wcId == null && details.webContents) {
+        try { wcId = details.webContents.id; } catch { /* ignore */ }
+      }
+      if (wcId == null) return;
+      let bucket = mediaMap.get(wcId);
+      if (!bucket) { bucket = new Map(); mediaMap.set(wcId, bucket); }
+      if (bucket.size > 60) return; // 单页最多记 60 条，防止长视频站内存膨胀
+      let mime = /mpegurl/i.test(ct) ? 'application/x-mpegURL' : (ct.split(';')[0] || '');
+      if (!mime) {
+        if (/\.mp4/i.test(url)) mime = 'video/mp4';
+        else if (/\.m3u8/i.test(url)) mime = 'application/x-mpegURL';
+        else if (/\.webm/i.test(url)) mime = 'video/webm';
+        else if (/\.mp3/i.test(url)) mime = 'audio/mpeg';
+      }
+      const prev = bucket.get(url);
+      let referer = '';
+      try { referer = details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : ''; } catch { referer = ''; }
+      const item = {
+        url,
+        mime,
+        size: len || (prev && prev.size) || 0,
+        kind: /audio\//.test(mime) && !/mpegurl/i.test(mime) ? 'audio' : 'video',
+        hls: /mpegurl/i.test(mime) || /\.m3u8(?:$|[?#])/i.test(url),
+        referer: referer || (prev && prev.referer) || '',
+        ts: Date.now()
+      };
+      bucket.set(url, item);
+      send('media:found', { wcId, item });
+    });
+  } catch (err) {
+    log('attachMediaSniffer failed', err && err.message);
+  }
+}
+
+/* ------------------------------ M3U8 (HLS) 下载器 ------------------------------ */
+const hlsDownloads = new Map();
+
+async function fetchText(url, headers = {}, redirects = 5) {
+  const res = await net.fetch(url, { redirect: 'follow', headers });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
+async function downloadHls(entry) {
+  const id = entry.id;
+  const refHeaders = entry.referer ? { Referer: entry.referer } : {};
+  const dir = path.join(app.getPath('downloads'), 'Aurora-Video');
+  try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ignore */ }
+  const safe = String(entry.name || 'video').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60) || 'video';
+  const out = uniquePath(path.join(dir, `${safe}.ts`));
+  const emit = (patch) => send('media:progress', { id, url: entry.url, done: false, path: out, ...patch });
+  let totalBytes = 0;
+  let totalSegments = 0;
+  let doneSegments = 0;
+  let lastEmit = 0;
+
+  const resolveUrl = (base, rel) => { try { return new URL(rel, base).href; } catch { return rel; } };
+
+  const pickVariant = async (text, baseUrl) => {
+    if (!/#EXT-X-STREAM-INF/i.test(text)) return { text, baseUrl };
+    const lines = text.split(/\r?\n/);
+    let best = null;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!/^#EXT-X-STREAM-INF/i.test(line)) continue;
+      const bwMatch = line.match(/BANDWIDTH=(\d+)/i);
+      const bw = bwMatch ? Number(bwMatch[1]) : 0;
+      let next = '';
+      for (let j = i + 1; j < lines.length; j++) {
+        if (lines[j].trim()) { next = lines[j].trim(); break; }
+      }
+      if (!next) continue;
+      if (!best || bw >= best.bw) best = { bw, url: resolveUrl(baseUrl, next) };
+    }
+    if (!best) return { text, baseUrl };
+    const res = await net.fetch(best.url, { redirect: 'follow', headers: refHeaders });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return { text: await res.text(), baseUrl: best.url };
+  };
+
+  try {
+    const rootText = await fetchText(entry.url, refHeaders);
+    const { text, baseUrl } = await pickVariant(rootText, entry.url);
+    if (/#EXT-X-KEY:(?!METHOD=NONE)/i.test(text)) throw new Error('加密的流媒体暂不支持自动下载');
+    if (!/#EXTINF/i.test(text)) throw new Error('未找到媒体分片');
+    const keyMethod = text.match(/#EXT-X-MAP:URI="([^"]+)"/i);
+    const initSeg = keyMethod ? resolveUrl(baseUrl, keyMethod[1]) : '';
+    const segs = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line.startsWith('#')) {
+        const m = line.match(/#EXT-X-STREAM-INF/i);
+        if (m) { /* 已选完清晰度，忽略 */ }
+        continue;
+      }
+      if (/^https?:\/\//i.test(line) || !/^#EXT-X-STREAM-INF/i.test(line)) segs.push(resolveUrl(baseUrl, line));
+    }
+    const cleanSegs = segs.filter((u) => /^https?:\/\//i.test(u));
+    if (!cleanSegs.length) throw new Error('未找到可下载的分片');
+    const total = cleanSegs.length;
+    const fh = fs.openSync(out, 'w');
+    try {
+      if (initSeg) {
+        const r = await net.fetch(initSeg, { redirect: 'follow', headers: refHeaders });
+        if (r.ok) {
+          const b = Buffer.from(await r.arrayBuffer());
+          fs.writeSync(fh, b);
+          totalBytes += b.length;
+        }
+      }
+      // 并发 8 路拉取、按顺序写入，兼顾速度与顺序
+      const CONCURRENCY = 8;
+      const buffers = new Array(total).fill(null);
+      let nextFetch = 0;
+      const worker = async () => {
+        while (nextFetch < total) {
+          const idx = nextFetch++;
+          let lastErr = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              const r = await net.fetch(cleanSegs[idx], { redirect: 'follow', headers: refHeaders });
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              buffers[idx] = Buffer.from(await r.arrayBuffer());
+              lastErr = null;
+              break;
+            } catch (err) { lastErr = err; await new Promise((r) => setTimeout(r, 250 * (attempt + 1))); }
+          }
+          if (lastErr) throw lastErr;
+          totalSegments += 1; doneSegments += 1;
+          const flush = () => {
+            while (nextWrite < total && buffers[nextWrite]) {
+              fs.writeSync(fh, buffers[nextWrite]);
+              totalBytes += buffers[nextWrite].length;
+              buffers[nextWrite] = null;
+              nextWrite += 1;
+            }
+          };
+          flush();
+          const now = Date.now();
+          if (now - lastEmit > 400 || doneSegments === total) {
+            lastEmit = now;
+            emit({ received: doneSegments, total: total, segments: total });
+          }
+        }
+      };
+      let nextWrite = 0;
+      const workers = [];
+      for (let i = 0; i < Math.min(CONCURRENCY, total); i++) workers.push(worker());
+      await Promise.all(workers);
+      // 串行落盘剩余缓存
+      while (nextWrite < total) {
+        if (buffers[nextWrite]) {
+          fs.writeSync(fh, buffers[nextWrite]);
+          totalBytes += buffers[nextWrite].length;
+          buffers[nextWrite] = null;
+          nextWrite += 1;
+        } else {
+          await new Promise((r) => setTimeout(r, 30));
+        }
+      }
+    } finally {
+      try { fs.closeSync(fh); } catch { /* ignore */ }
+    }
+    entry.state = 'done';
+    emit({ received: total, total, done: true, path: out, bytes: totalBytes });
+    return { ok: true, path: out };
+  } catch (err) {
+    entry.state = 'error';
+    try { if (fs.existsSync(out)) fs.unlinkSync(out); } catch { /* ignore */ }
+    const msg = String(err && err.message || err);
+    send('media:progress', { id, url: entry.url, done: true, error: msg });
+    return { ok: false, error: msg };
+  } finally {
+    hlsDownloads.delete(id);
+  }
 }
 
 function attachDownloads(s, remember) {
@@ -1323,9 +1634,11 @@ function setupGuest(contents) {
     log('guest did-finish-load', contents.getURL());
   });
 
-  // 页面右键菜单：拦截原生菜单，由界面自绘
+  // 页面右键菜单：拦截原生菜单，由界面自绘（拖拽手势刚结束时不再弹出）
   contents.on('context-menu', (event, params) => {
     event.preventDefault?.();
+    const until = gestureSuppress.get(contents.id) || 0;
+    if (Date.now() < until) return;
     send('context-menu', {
       wcId: contents.id,
       x: params.x,
@@ -1339,6 +1652,11 @@ function setupGuest(contents) {
       misspelledWord: params.misspelledWord || '',
       dictionarySuggestions: Array.isArray(params.dictionarySuggestions) ? params.dictionarySuggestions.slice(0, 6) : []
     });
+  });
+
+  contents.on('destroyed', () => {
+    mediaMap.delete(contents.id);
+    gestureSuppress.delete(contents.id);
   });
 }
 
@@ -2385,6 +2703,31 @@ function pickUpdateAsset(assets) {
 
 function registerIpc() {
 
+  // 网页内容里按下左键 → 收起宿主自绘菜单
+  ipcMain.on('guest:dismiss-popup', () => send('popup:close'));
+
+  // 页面 preload 启动时同步取一次功能开关（划词 / 手势 / 拖拽）
+  ipcMain.on('guest:config', (e) => {
+    const st = (store && store.data && store.data.settings) || {};
+    e.returnValue = {
+      selectionTools: st.selectionTools !== false,
+      mouseGestures: st.mouseGestures !== false,
+      superDrag: st.superDrag !== false,
+      ttsRate: Number(st.ttsRate) || 1
+    };
+  });
+  ipcMain.on('guest:gesture-done', (e) => {
+    let wc = null;
+    try { wc = e.sender; } catch { /* ignore */ }
+    if (wc) gestureSuppress.set(wc.id, Date.now() + 400);
+  });
+  ipcMain.on('guest:gesture-start', (e) => {
+    try { gestureSuppress.set(e.sender.id, Date.now() + 60000); } catch { /* ignore */ }
+  });
+  ipcMain.on('guest:gesture-cancel', (e) => {
+    try { gestureSuppress.set(e.sender.id, 0); } catch { /* ignore */ }
+  });
+
   // 窗口控制
   ipcMain.on('win:minimize', () => win && win.minimize());
   ipcMain.on('win:maximize', () => {
@@ -2405,9 +2748,12 @@ function registerIpc() {
     history: store.data.history.slice(0, 400),
     downloads: store.data.downloads,
     notes: store.data.notes,
+    readLater: store.data.readLater || [],
     calendar: store.data.calendar,
     session: store.data.session,
     zoomBySite: store.data.zoomBySite,
+    partition: PARTITION,
+    profile: { id: ACTIVE_PROFILE, name: (profileRegistry.list.find((p) => p.id === ACTIVE_PROFILE) || {}).name || '默认配置档' },
     platform: process.platform,
     appVersion: app.getVersion(),
     chromeVersion: process.versions.chrome,
@@ -2549,6 +2895,7 @@ function registerIpc() {
       settings: store.data.settings,
       account: publicAccount(),
       sync: publicSync(),
+      profile: { id: ACTIVE_PROFILE, name: (profileRegistry.list.find((p) => p.id === ACTIVE_PROFILE) || {}).name || '默认配置档' },
       info: {
         appVersion: app.getVersion(),
         chrome: process.versions.chrome,
@@ -2566,7 +2913,7 @@ function registerIpc() {
 
   ipcMain.handle('prefs:load', () => prefsPayload());
 
-  // 设置页发起的界面动作（打开使用指南 / 地图）
+  // 设置页发起的界面动作（打开使用指南 / 地图 / 隐藏彩蛋页）
   ipcMain.on('prefs:command', (_e, name) => {
     if (name === 'open-guide' || name === 'open-map') send('command', name);
     if (name === 'open-data-folder') {
@@ -2594,6 +2941,9 @@ function registerIpc() {
       Menu.setApplicationMenu(buildMenu());
     }
     if (patch.secureDns !== undefined) applySecureDns();
+    if (patch.proxyMode !== undefined || patch.proxyRules !== undefined || patch.proxyBypassList !== undefined) {
+      applyProxy().catch(() => {});
+    }
     if (patch.launchAtLogin !== undefined) applyLoginItem();
     if (patch.closeToTray !== undefined) {
       if (patch.closeToTray) ensureTray();
@@ -4598,6 +4948,236 @@ function registerIpc() {
       clearTimeout(timer);
     }
   });
+
+  /* ---------------- 稍后读 / 阅读清单 ---------------- */
+
+  ipcMain.handle('readlater:list', () => store.data.readLater || []);
+
+  ipcMain.handle('readlater:add', (_e, item = {}) => {
+    const url = String(item.url || '').trim();
+    if (!/^https?:\/\//i.test(url)) return { ok: false, error: '仅支持保存网页地址' };
+    const list = store.data.readLater || (store.data.readLater = []);
+    const exist = list.find((x) => x.url === url);
+    if (exist) {
+      if (item.title && !exist.title) exist.title = String(item.title).slice(0, 200);
+      if (item.excerpt && !exist.excerpt) exist.excerpt = String(item.excerpt).slice(0, 400);
+      saveStore();
+      return { ok: true, item: exist, duplicated: true };
+    }
+    const entry = {
+      id: uid(),
+      url,
+      title: String(item.title || '').slice(0, 200) || url,
+      excerpt: String(item.excerpt || '').slice(0, 400),
+      addedAt: Date.now(),
+      read: false
+    };
+    list.unshift(entry);
+    store.data.readLater = list.slice(0, 500);
+    saveStore();
+    send('readlater:changed', store.data.readLater);
+    return { ok: true, item: entry };
+  });
+
+  ipcMain.handle('readlater:remove', (_e, { id, url } = {}) => {
+    const list = store.data.readLater || [];
+    store.data.readLater = list.filter((x) => !(x.id === id || (url && x.url === url)));
+    saveStore();
+    send('readlater:changed', store.data.readLater);
+    return { ok: true, list: store.data.readLater };
+  });
+
+  ipcMain.handle('readlater:mark', (_e, { id, read } = {}) => {
+    const hit = (store.data.readLater || []).find((x) => x.id === id);
+    if (hit) { hit.read = !!read; saveStore(); send('readlater:changed', store.data.readLater); }
+    return { ok: !!hit, list: store.data.readLater || [] };
+  });
+
+  ipcMain.handle('readlater:clear', () => {
+    store.data.readLater = [];
+    saveStore();
+    send('readlater:changed', []);
+    return { ok: true };
+  });
+
+  /* ---------------- AI 侧栏 ---------------- */
+
+  ipcMain.handle('ai:chat', async (_e, { messages = [], timeoutMs = 60000 } = {}) => {
+    const st = store.data.settings || {};
+    const endpoint = String(st.aiEndpoint || '').trim();
+    const key = String(st.aiKey || '').trim();
+    const model = String(st.aiModel || 'gpt-4o-mini').trim() || 'gpt-4o-mini';
+    if (!endpoint || !/^https?:\/\//i.test(endpoint)) return { ok: false, error: '请先在右侧配置接口地址（OpenAI 兼容的 /chat/completions 接口）' };
+    if (!key) return { ok: false, error: '请先填写 API Key' };
+    if (!Array.isArray(messages) || !messages.length) return { ok: false, error: '没有可发送的内容' };
+    const clean = messages
+      .filter((m) => m && typeof m.content === 'string')
+      .slice(-16)
+      .map((m) => ({ role: m.role === 'assistant' ? 'assistant' : (m.role === 'system' ? 'system' : 'user'), content: m.content.slice(0, 16000) }));
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), Math.min(180000, Math.max(5000, Number(timeoutMs) || 60000)));
+    try {
+      const res = await net.fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, messages: clean, temperature: 0.4, stream: false }),
+        signal: ac.signal
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        let detail = text.slice(0, 300);
+        try { const j = JSON.parse(text); detail = (j.error && (j.error.message || j.error)) || detail; } catch { /* ignore */ }
+        return { ok: false, error: `接口返回 ${res.status}：${typeof detail === 'string' ? detail : JSON.stringify(detail)}` };
+      }
+      let data;
+      try { data = JSON.parse(text); } catch { return { ok: false, error: '接口返回的不是 JSON，请检查接口地址是否为 /chat/completions' }; }
+      const msg = data && Array.isArray(data.choices) && data.choices[0] && data.choices[0].message;
+      let content = msg && (typeof msg.content === 'string' ? msg.content : (Array.isArray(msg.content) ? msg.content.map((x) => x.text || '').join('') : ''));
+      if (!content) return { ok: false, error: '接口没有返回文本内容' };
+      return { ok: true, text: content.trim(), model: data.model || model, usage: data.usage || null };
+    } catch (err) {
+      const aborted = err && (err.name === 'AbortError' || /abort/i.test(String(err.message)));
+      return { ok: false, error: aborted ? '请求超时，请检查网络或接口地址' : `请求失败：${err && err.message ? err.message : err}` };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  /* ---------------- 另存为 PDF ---------------- */
+
+  ipcMain.handle('tab:print-pdf', async (_e, { wcId, title } = {}) => {
+    let wc = null;
+    try { wc = webContents.fromId(Number(wcId)); } catch { wc = null; }
+    if (!wc || wc.isDestroyed()) return { ok: false, error: '找不到当前页面' };
+    try {
+      let safe = String(title || 'page').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 60) || 'page';
+      const defaultPath = uniquePath(path.join(app.getPath('downloads'), `${safe}.pdf`));
+      const picked = await dialog.showSaveDialog(win || undefined, {
+        title: '另存为 PDF',
+        defaultPath,
+        filters: [{ name: 'PDF 文档', extensions: ['pdf'] }]
+      });
+      if (picked.canceled || !picked.filePath) return { ok: false, canceled: true };
+      const pdf = await wc.printToPDF({ printBackground: true, pageSize: 'A4', landscape: false });
+      fs.writeFileSync(picked.filePath, pdf);
+      return { ok: true, path: picked.filePath };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
+
+  /* ---------------- 网页媒体嗅探与下载 ---------------- */
+
+  ipcMain.handle('media:list', (_e, { wcId } = {}) => {
+    const bucket = mediaMap.get(Number(wcId));
+    if (!bucket) return [];
+    return [...bucket.values()].sort((a, b) => b.ts - a.ts);
+  });
+
+  ipcMain.handle('media:clear', (_e, { wcId } = {}) => {
+    if (wcId != null) mediaMap.delete(Number(wcId));
+    else mediaMap.clear();
+    return { ok: true };
+  });
+
+  ipcMain.handle('media:download-hls', async (_e, { url, name, referer } = {}) => {
+    if (!/^https?:\/\//i.test(String(url || ''))) return { ok: false, error: '无效地址' };
+    const id = uid();
+    const entry = { id, url, name: String(name || 'video').slice(0, 80), referer: String(referer || ''), state: 'running', startedAt: Date.now() };
+    hlsDownloads.set(id, entry);
+    send('media:progress', { id, url, done: false, received: 0, total: 0 });
+    downloadHls(entry).catch((err) => log('hls download fail', err && err.message));
+    return { ok: true, id };
+  });
+
+  /* ---------------- 录屏 ---------------- */
+
+  ipcMain.handle('record:select', (_e, { id } = {}) => {
+    pendingRecordSourceId = String(id || '');
+    return { ok: !!pendingRecordSourceId };
+  });
+
+  ipcMain.handle('record:sources', async () => {
+    try {
+      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
+      return sources.map((s) => ({
+        id: s.id,
+        name: s.name || (s.id.startsWith('screen') ? '整个屏幕' : '窗口'),
+        screen: s.id.startsWith('screen'),
+        thumbnail: (s.thumbnail && !s.thumbnail.isEmpty()) ? s.thumbnail.toDataURL() : ''
+      }));
+    } catch (err) {
+      return [];
+    }
+  });
+
+  ipcMain.handle('record:save', async (_e, payload = {}) => {
+    try {
+      const data = payload.data;
+      const buf = Buffer.isBuffer(data) ? data : Buffer.from(data instanceof ArrayBuffer ? new Uint8Array(data) : (data && data.buffer ? new Uint8Array(data.buffer) : new Uint8Array()));
+      if (!buf.length) return { ok: false, error: '录制内容为空' };
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      const out = uniquePath(path.join(app.getPath('downloads'), `Aurora-录屏-${stamp}.webm`));
+      fs.writeFileSync(out, buf);
+      return { ok: true, path: out };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
+
+  /* ---------------- 隐私统计 ---------------- */
+
+  ipcMain.handle('privacy:stats', () => ({ trackerBlocked }));
+
+  /* ---------------- 多用户配置档 ---------------- */
+
+  ipcMain.handle('profiles:list', () => ({ active: ACTIVE_PROFILE, list: profileRegistry.list }));
+
+  ipcMain.handle('profiles:create', (_e, { name } = {}) => {
+    const label = String(name || '').trim().slice(0, 24);
+    if (!label) return { ok: false, error: '请填写配置档名称' };
+    if (profileRegistry.list.length >= 12) return { ok: false, error: '最多 12 个配置档' };
+    const id = `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    profileRegistry.list.push({ id, name: label, createdAt: Date.now() });
+    saveProfileRegistry();
+    return { ok: true, active: ACTIVE_PROFILE, list: profileRegistry.list };
+  });
+
+  ipcMain.handle('profiles:switch', (_e, { id } = {}) => {
+    if (!profileRegistry.list.some((p) => p.id === id)) return { ok: false, error: '配置档不存在' };
+    if (id === ACTIVE_PROFILE) return { ok: true, same: true };
+    profileRegistry.active = id;
+    saveProfileRegistry();
+    if (process.env.AURORA_NO_RELAUNCH) return { ok: true, restarted: false };
+    setTimeout(() => {
+      quitting = true;
+      app.relaunch({ args: process.argv.slice(1) });
+      app.exit(0);
+    }, 120);
+    return { ok: true, restarted: true };
+  });
+
+  ipcMain.handle('profiles:delete', async (_e, { id } = {}) => {
+    if (!id || id === 'default') return { ok: false, error: '默认配置档不能删除' };
+    if (id === ACTIVE_PROFILE) return { ok: false, error: '不能删除当前正在使用的配置档' };
+    const before = profileRegistry.list.length;
+    profileRegistry.list = profileRegistry.list.filter((p) => p.id !== id);
+    if (profileRegistry.list.length === before) return { ok: false, error: '配置档不存在' };
+    saveProfileRegistry();
+    // 删除该配置档的数据文件与独立会话分区
+    try {
+      const f = path.join(app.getPath('userData'), `aurora-data-${id}.json`);
+      if (fs.existsSync(f)) fs.unlinkSync(f);
+    } catch { /* ignore */ }
+    try {
+      const p = session.fromPartition(`persist:aurora-${id}`);
+      await p.clearStorageData();
+      await p.clearCache();
+    } catch { /* ignore */ }
+    return { ok: true, active: ACTIVE_PROFILE, list: profileRegistry.list };
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -4625,6 +5205,21 @@ if (!gotLock) {
     applySecureDns();
     applyLoginItem();
     setupSession();
+    // 录屏：用界面里选中的屏幕/窗口响应 getDisplayMedia
+    try {
+      session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
+        try {
+          const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+          const hit = sources.find((s) => s.id === pendingRecordSourceId) || sources[0];
+          if (hit) callback({ video: hit });
+          else callback({});
+        } catch {
+          callback({});
+        } finally {
+          pendingRecordSourceId = '';
+        }
+      });
+    } catch { /* 旧版本 Electron 不支持时退回默认行为 */ }
     registerPdfProtocol();
     await extensions.init(ses);
     nativeTheme.themeSource =
@@ -4650,7 +5245,42 @@ if (!gotLock) {
     log('window-all-closed');
     if (process.platform !== 'darwin') app.quit();
   });
-  app.on('before-quit', () => { quitting = true; log('before-quit'); });
+  // 退出时自动清理：缓存 / Cookie / 历史（异步完成后再真正退出）
+  let cleanupPending = false;
+  app.on('before-quit', (e) => {
+    if (cleanupDone || cleanupPending) { quitting = true; log('before-quit'); return; }
+    const st = (store && store.data && store.data.settings) || {};
+    if (!st.clearOnExit && !st.clearHistoryOnExit) {
+      quitting = true;
+      log('before-quit');
+      return;
+    }
+    e.preventDefault();
+    cleanupPending = true;
+    (async () => {
+      try {
+        if (st.clearOnExit) {
+          for (const s of [ses, privateSes, accountSes]) {
+            if (!s) continue;
+            try { await s.clearCache(); } catch { /* ignore */ }
+            try {
+              await s.clearStorageData({ storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage', 'websql', 'shadercache'] });
+            } catch { /* ignore */ }
+          }
+        }
+        if (st.clearHistoryOnExit) {
+          store.data.history = [];
+          store.data.session = { tabs: [], active: 0 };
+          saveStore();
+          await new Promise((r) => setTimeout(r, 320));
+        }
+      } catch { /* ignore */ }
+      cleanupDone = true;
+      quitting = true;
+      log('before-quit (cleaned)');
+      app.quit();
+    })();
+  });
   app.on('will-quit', () => {
     quitting = true;
     destroyTray();

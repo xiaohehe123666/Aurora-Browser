@@ -502,6 +502,8 @@
             <button data-panel="downloads" data-t="下载">下载</button>
             <button data-panel="notes" data-t="笔记">笔记</button>
             <button data-panel="passwords" data-t="密码">密码</button>
+            <button data-panel="readlater" data-t="稍后读">稍后读</button>
+            <button data-panel="media" data-t="媒体">媒体</button>
             <button data-panel="extensions" data-t="插件">插件</button>
             <button data-panel="settings" class="panel-tab-icon" data-tt="设置" title="设置" aria-label="设置">
               <svg viewBox="0 0 16 16" fill="none"><path d="M2.6 5.2h10.8M2.6 10.8h10.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6.2" cy="5.2" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="9.8" cy="10.8" r="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
@@ -628,8 +630,34 @@
             </div>
             <div class="list" id="pwd-list"></div>
             <div class="panel-foot">
+              <button class="btn ghost" id="pwd-gen" data-t="生成密码">生成密码</button>
               <button class="btn ghost" id="pwd-reset-never" data-t="恢复保存提示">恢复保存提示</button>
               <button class="btn ghost danger-text" id="pwd-clear" data-t="清空全部密码">清空全部密码</button>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="readlater" hidden>
+            <div class="panel-search">
+              <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <input id="rl-search" type="text" spellcheck="false" autocomplete="off" data-tp="搜索稍后读" placeholder="搜索稍后读" />
+            </div>
+            <div class="list" id="rl-list"></div>
+            <div class="panel-foot">
+              <button class="btn ghost" id="rl-add-current" data-t="收藏当前页">收藏当前页</button>
+              <button class="btn ghost danger-text" id="rl-clear" data-t="清空清单">清空清单</button>
+            </div>
+          </div>
+
+          <div class="panel-view" data-view="media" hidden>
+            <div class="panel-search">
+              <svg viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="m10.5 10.5 2.7 2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <input id="media-search" type="text" spellcheck="false" autocomplete="off" data-tp="筛选媒体地址" placeholder="筛选媒体地址" />
+            </div>
+            <div class="media-hint" id="media-hint">播放页面里的视频或音乐后，这里会列出嗅探到的媒体地址，可直接下载；m3u8 流会自动合并为 .ts 文件保存到“下载/Aurora-Video”。</div>
+            <div class="list" id="media-list"></div>
+            <div class="panel-foot">
+              <button class="btn ghost" id="media-refresh" data-t="重新嗅探">重新嗅探</button>
+              <button class="btn ghost danger-text" id="media-clear" data-t="清空列表">清空列表</button>
             </div>
           </div>
 
@@ -827,6 +855,96 @@
               </section>
             </div>
           </div>
+        </div>
+      </aside>
+
+      <!-- 划词工具条 -->
+      <div class="sel-bar" id="sel-bar" hidden></div>
+
+      <!-- 网页朗读控制条 -->
+      <div class="tts-bar" id="tts-bar" hidden>
+        <span class="tts-dot" aria-hidden="true"></span>
+        <span class="tts-label" id="tts-label">正在朗读</span>
+        <button class="tts-btn" id="tts-pause" data-t="暂停">暂停</button>
+        <button class="tts-btn" id="tts-stop" data-t="停止">停止</button>
+      </div>
+
+      <!-- 录屏控制条 -->
+      <div class="rec-bar" id="rec-bar" hidden>
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span class="rec-time" id="rec-time">00:00</span>
+        <button class="rec-btn" id="rec-stop" data-t="停止并保存">停止并保存</button>
+      </div>
+
+      <!-- 标签悬停预览 -->
+      <div class="tab-preview" id="tab-preview" hidden aria-hidden="true">
+        <img class="tp-img" id="tab-preview-img" alt="" />
+        <div class="tp-title" id="tab-preview-title"></div>
+        <div class="tp-url" id="tab-preview-url"></div>
+      </div>
+
+      <!-- 录屏来源选择 -->
+      <div class="aur-modal" id="rec-modal" hidden>
+        <div class="aur-modal-card rec-card">
+          <div class="aur-modal-head"><span data-t="选择录制范围">选择录制范围</span><button class="aur-modal-x" id="rec-cancel" aria-label="关闭">×</button></div>
+          <div class="rec-sources" id="rec-sources"></div>
+        </div>
+      </div>
+
+      <!-- 密码生成器 -->
+      <div class="aur-modal" id="pwdgen-modal" hidden>
+        <div class="aur-modal-card pwdgen-card">
+          <div class="aur-modal-head"><span data-t="生成密码">生成密码</span><button class="aur-modal-x" id="pwdgen-close" aria-label="关闭">×</button></div>
+          <div class="pwdgen-out">
+            <input id="pwdgen-value" type="text" readonly spellcheck="false" aria-label="生成的密码" />
+            <button class="btn ghost sm" id="pwdgen-copy" data-t="复制">复制</button>
+          </div>
+          <div class="pwdgen-row">
+            <label for="pwdgen-len" data-t="长度">长度 <b id="pwdgen-len-label">16</b></label>
+            <input id="pwdgen-len" type="range" min="8" max="64" value="16" />
+          </div>
+          <div class="pwdgen-opts">
+            <label><input type="checkbox" id="pwdgen-upper" checked /> <span data-t="大写 A-Z">大写 A-Z</span></label>
+            <label><input type="checkbox" id="pwdgen-lower" checked /> <span data-t="小写 a-z">小写 a-z</span></label>
+            <label><input type="checkbox" id="pwdgen-number" checked /> <span data-t="数字 0-9">数字 0-9</span></label>
+            <label><input type="checkbox" id="pwdgen-symbol" checked /> <span data-t="符号 !@#">符号 !@#</span></label>
+          </div>
+          <div class="pwdgen-foot">
+            <button class="btn ghost sm" id="pwdgen-regen" data-t="重新生成">重新生成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI 侧栏 -->
+      <aside class="ai-panel" id="ai-panel" hidden aria-label="AI 助手">
+        <div class="ai-head">
+          <span class="ai-title">AI 助手</span>
+          <div class="ai-head-actions">
+            <button class="ai-icon-btn" id="ai-settings-toggle" data-tt="接口设置" title="接口设置" aria-label="接口设置">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M2.6 5.2h10.8M2.6 10.8h10.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="6.2" cy="5.2" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="9.8" cy="10.8" r="1.5" stroke="currentColor" stroke-width="1.3"/></svg>
+            </button>
+            <button class="ai-icon-btn" id="ai-clear" data-tt="清空对话" title="清空对话" aria-label="清空对话">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M3 4.5h10M6.2 4.5V3.2h3.6v1.3M4.4 4.5l.6 8.3h6l.6-8.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="ai-icon-btn" id="ai-close" data-tt="关闭" title="关闭" aria-label="关闭">
+              <svg viewBox="0 0 16 16" fill="none"><path d="M4.6 4.6l6.8 6.8M11.4 4.6l-6.8 6.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="ai-config" id="ai-config" hidden>
+          <label class="ai-field"><span data-t="接口地址">接口地址</span><input id="ai-endpoint" type="text" spellcheck="false" autocomplete="off" placeholder="https://api.openai.com/v1/chat/completions" /></label>
+          <label class="ai-field"><span data-t="API Key">API Key</span><input id="ai-key" type="password" spellcheck="false" autocomplete="off" placeholder="sk-..." /></label>
+          <label class="ai-field"><span data-t="模型">模型</span><input id="ai-model" type="text" spellcheck="false" autocomplete="off" placeholder="gpt-4o-mini" /></label>
+          <div class="ai-config-foot"><button class="btn primary sm" id="ai-config-save" data-t="保存">保存</button><span class="ai-config-hint" data-t="支持任意 OpenAI 兼容的 /chat/completions 接口">支持任意 OpenAI 兼容接口</span></div>
+        </div>
+        <div class="ai-actions">
+          <button class="btn ghost sm" id="ai-summarize" data-t="总结当前页面">总结当前页面</button>
+          <button class="btn ghost sm" id="ai-translate" data-t="翻译当前正文">翻译当前正文</button>
+        </div>
+        <div class="ai-msgs" id="ai-msgs"></div>
+        <div class="ai-input">
+          <textarea id="ai-input" rows="2" data-tp="就当前页面提问…" placeholder="就当前页面提问…"></textarea>
+          <button class="btn primary sm" id="ai-send" data-t="发送">发送</button>
         </div>
       </aside>
 

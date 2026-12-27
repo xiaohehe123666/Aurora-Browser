@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 **Aurora** is a desktop-first browser built on Electron / Chromium: a quiet, solid-color interface with nothing unnecessary, yet with all the features you actually use every day — drag tabs to reorder them, drop in a Word / Excel / PPT / PDF file to edit it, and play music right beside the page.
 
-[![Version](https://img.shields.io/badge/version-1.43.1-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.44.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#download)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -40,6 +40,16 @@ English | [简体中文](README.zh-CN.md)
 - **Effortless page zoom**: Firefox-style stepped zoom (− / percentage / +) lives in the three-line main menu, supports `Ctrl + scroll wheel`, ranges from 50% to 220%, and can be remembered per site.
 - **DawnUI settings center**: hairline dividers, solid color blocks, a customizable avatar and one-click light / dark switching.
 - **And more**: multi-engine search, speed dial, history, bookmarks, extension management and extension popups, languages, privacy and security, keyboard shortcuts, backup and reset.
+- **Selection toolbar & read aloud**: select text on any web page to get a compact toolbar (copy, read aloud, search, translate, highlight, save to Read Later, note); the built-in TTS bar can pause, resume and stop.
+- **Read Later**: save pages or selections to a reading list from the selection toolbar, page menu or main menu → More → Read Later; mark items as read or remove them.
+- **AI sidebar**: an optional right-side assistant with any OpenAI-compatible `/chat/completions` endpoint and your own API key — one-click summarize the current page, translate its body text, or ask follow-up questions. The key stays in local settings and page text is only sent when you click.
+- **Mouse gestures & super drag**: hold the right button and drag L/R/U/D (UD refresh, LR close tab, RL new tab, RD/LU reopen closed tab); drag a link or selected text to open it or search it in a new tab.
+- **Tab hover previews**: hover a tab to see a live thumbnail, title and address.
+- **Web media sniffer & download**: the Media panel lists video/audio streams sniffed on the current page and hands direct links to the download manager; unencrypted m3u8 (HLS) streams are fetched and merged into a single `.ts` file under `Downloads/Aurora-Video`.
+- **Screen recorder**: record a screen or window to WebM (up to 30 fps) and save straight to Downloads with a floating timer bar.
+- **Tracker blocking, HTTPS-Only & clear on exit**: block common ad/analytics/tracker domains, auto-upgrade http page loads to HTTPS, and optionally clear cookies/cache or history when Aurora quits.
+- **Proxy settings & password generator**: follow system proxy, connect directly or set manual HTTP/HTTPS/SOCKS rules with a bypass list; generate strong random passwords (8–64 chars, per-class toggles) from the Passwords panel.
+- **Save page as PDF & multiple profiles**: export the current web page to a PDF file from the page menu; create up to 12 profiles with independent bookmarks, history, passwords, cookies and settings, and switch with one click (restarts Aurora).
 - **Multilingual interface**: switch instantly between 9 interface languages — Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian — from More → Interface language in the main menu; the language list in Settings stays in sync.
 
 | Music player | Built-in document editor | Settings (DawnUI) |
@@ -54,8 +64,8 @@ Get the latest build from [Releases](https://github.com/xiaohehe123666/Aurora-Br
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.43.1.exe` | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.43.1.exe` | Portable build — just double-click to run |
+| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.44.0.exe` | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
+| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.44.0.exe` | Portable build — just double-click to run |
 | Android | `Aurora-Browser-1.14.0-android.apk` | Android build (separate version number) |
 
 Website: <https://aurorab.cc.cd>
@@ -108,6 +118,7 @@ docs/screenshots/    UI screenshots
 
 | Version | Highlights |
 | --- | --- |
+| **1.44.0** | Selection toolbar (copy / read aloud / search / translate / highlight / Read Later / note); web-page read aloud bar with pause-resume-stop; Read Later panel and quick commands; optional AI sidebar (OpenAI-compatible endpoint, summarize page, translate body, Q&A); mouse gestures (right-drag L/R/U/D/UD/LR/RL/RD/LU) and super drag for links & selected text; tab hover previews with live thumbnails; web media sniffer with HLS (.m3u8) merger to .ts; screen recorder (screen/window → WebM); tracker blocking, HTTPS-Only and clear-on-exit switches; system/direct/manual proxy settings; secure password generator; Save page as PDF; up to 12 profiles with isolated data and one-click switch (relaunches). |
 | **1.43.1** | Main menu trimmed to 14 everyday entries; 22 secondary items — Split view, Draw, Reader view, Force dark mode, Install as app, Page translation language, Text recognition (OCR), QR scan from screenshot, etc. — moved into the More submenu, and the nested submenu hover-close bug is fixed. Added More → Interface language with 9 UI languages: Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian. Filled 323 missing UI strings and corrected key menu and zoom-control translations |
 | **1.43.0** | Incognito mode (isolated in-memory session, incognito bar, `Ctrl + Shift + N`, close all incognito tabs and clear session); force dark mode on web pages (moon button / `Ctrl + Alt + D`, remembered per site, restored across pages, images and videos unchanged); install a website as an app (dedicated window + desktop shortcut + Installed apps list); video picture-in-picture; tab search upgraded to a command palette (`Ctrl + Shift + A`, `>` commands, `@` workspaces) |
 | **1.42.1** | Main menu cleanup: Memory & performance, Site permissions, Password manager, Notes, Calendar, Map, Music, Vertical tabs, Extensions & themes, User guide, About and Check for updates moved into the More submenu, leaving only everyday entries in the main menu |

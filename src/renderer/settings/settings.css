@@ -1279,3 +1279,40 @@ html[data-theme="dark"] .dwn-seg-ind {
 .perm-pill.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(10, 10, 16, 0.12); font-weight: 600; }
 .perm-pill.active[data-value="allow"] { color: var(--accent); }
 .perm-pill.active[data-value="deny"] { color: var(--danger); }
+
+/* 1.44.0 设置页新增控件 */
+.set-input {
+  height: 32px;
+  padding: 0 10px;
+  min-width: 200px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.set-input:focus { border-color: var(--accent); background: var(--field-focus); box-shadow: 0 0 0 2px var(--ring); }
+.proxy-fields { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.proxy-fields[hidden] { display: none; }
+.proxy-fields .set-input { width: 100%; }
+.prof-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.prof-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+}
+.prof-row.active { border-color: var(--accent); }
+.prof-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.prof-name { font-weight: 600; font-size: 13px; }
+.prof-badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; color: var(--accent); border: 1px solid var(--accent); }
+.prof-id { font-size: 11.5px; color: var(--text-3); }
+.prof-ctl { display: flex; gap: 6px; flex-shrink: 0; }
+.prof-empty { padding: 10px 0; color: var(--text-3); font-size: 12.5px; }
+.prof-create { display: flex; gap: 8px; align-items: center; }

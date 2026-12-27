@@ -1566,3 +1566,158 @@
     }
   };
 })();
+
+/* ==========================================================================
+   1.44.0 新增：跟踪防护 / HTTPS-Only / 退出清理 / 代理 / 多用户配置档
+   ========================================================================== */
+(() => {
+  const p = window.auroraPrefs;
+  if (!p) return;
+  const q = (id) => document.getElementById(id);
+  const flash = (btn, text) => {
+    if (!btn) return;
+    const old = btn.textContent;
+    btn.textContent = text;
+    setTimeout(() => { btn.textContent = old; }, 1600);
+  };
+  const toggleProxyFields = () => {
+    const mode = q('p-proxy-mode') ? q('p-proxy-mode').value : 'system';
+    const box = q('p-proxy-fields');
+    if (box) box.hidden = mode !== 'fixed';
+  };
+  const refreshStats = async () => {
+    try {
+      const st = await p.privacy.stats();
+      const hint = q('p-tracker-hint');
+      if (hint && st && st.trackerBlocked > 0) {
+        hint.textContent = `本次运行已拦截 ${st.trackerBlocked} 个追踪请求（不影响主页面打开）`;
+      }
+    } catch { /* ignore */ }
+  };
+  const applySettings = (s) => {
+    if (!s) return;
+    if (q('p-tracker')) q('p-tracker').checked = s.trackerBlock !== false;
+    if (q('p-https')) q('p-https').checked = !!s.httpsOnly;
+    if (q('p-clear-exit')) q('p-clear-exit').checked = !!s.clearOnExit;
+    if (q('p-clear-history-exit')) q('p-clear-history-exit').checked = !!s.clearHistoryOnExit;
+    if (q('p-proxy-mode')) q('p-proxy-mode').value = ['system', 'direct', 'fixed'].includes(s.proxyMode) ? s.proxyMode : 'system';
+    if (q('p-proxy-rules')) q('p-proxy-rules').value = s.proxyRules || '';
+    if (q('p-proxy-bypass')) q('p-proxy-bypass').value = s.proxyBypassList || '';
+    toggleProxyFields();
+  };
+  const saveOne = async (patch) => { try { await p.set(patch); } catch { /* ignore */ } };
+
+  const bindSwitches = () => {
+    if (q('p-tracker')) q('p-tracker').addEventListener('change', (e) => saveOne({ trackerBlock: e.target.checked }));
+    if (q('p-https')) q('p-https').addEventListener('change', (e) => saveOne({ httpsOnly: e.target.checked }));
+    if (q('p-clear-exit')) q('p-clear-exit').addEventListener('change', (e) => saveOne({ clearOnExit: e.target.checked }));
+    if (q('p-clear-history-exit')) q('p-clear-history-exit').addEventListener('change', (e) => saveOne({ clearHistoryOnExit: e.target.checked }));
+    if (q('p-proxy-mode')) q('p-proxy-mode').addEventListener('change', () => {
+      toggleProxyFields();
+      if (q('p-proxy-mode').value !== 'fixed') {
+        saveOne({ proxyMode: q('p-proxy-mode').value, proxyRules: q('p-proxy-rules') ? q('p-proxy-rules').value : '', proxyBypassList: q('p-proxy-bypass') ? q('p-proxy-bypass').value : '' });
+      }
+    });
+    if (q('p-proxy-save')) q('p-proxy-save').addEventListener('click', async () => {
+      const mode = q('p-proxy-mode') ? q('p-proxy-mode').value : 'system';
+      const rules = q('p-proxy-rules') ? q('p-proxy-rules').value.trim() : '';
+      const bypass = q('p-proxy-bypass') ? q('p-proxy-bypass').value.trim() : '';
+      if (mode === 'fixed' && !rules) { flash(q('p-proxy-save'), '请填写代理规则'); return; }
+      await saveOne({ proxyMode: mode, proxyRules: rules, proxyBypassList: bypass });
+      flash(q('p-proxy-save'), '已保存');
+    });
+  };
+
+  /* ---- 多用户配置档 ---- */
+  const renderProfiles = async () => {
+    const box = q('prof-list');
+    if (!box || !p.profiles) return;
+    let res = null;
+    try { res = await p.profiles.list(); } catch { res = null; }
+    box.innerHTML = '';
+    if (!res || !Array.isArray(res.list)) {
+      box.innerHTML = '<div class="prof-empty">暂无配置档信息</div>';
+      return;
+    }
+    res.list.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'prof-row' + (item.id === res.active ? ' active' : '');
+      const left = document.createElement('div');
+      left.className = 'prof-main';
+      left.innerHTML = `<span class="prof-name"></span>${item.id === res.active ? '<span class="prof-badge">当前</span>' : ''}<span class="prof-id"></span>`;
+      left.querySelector('.prof-name').textContent = item.name || item.id;
+      left.querySelector('.prof-id').textContent = item.id === 'default' ? '默认数据' : `独立空间 · ${item.id}`;
+      row.appendChild(left);
+      const ctl = document.createElement('div');
+      ctl.className = 'prof-ctl';
+      if (item.id !== res.active) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.className = 'btn';
+        sw.textContent = '切换并重启';
+        sw.addEventListener('click', async () => {
+          sw.disabled = true;
+          sw.textContent = '正在重启…';
+          let r = null;
+          try { r = await p.profiles.switch({ id: item.id }); } catch { r = null; }
+          if (!r || !r.ok) { sw.disabled = false; sw.textContent = '切换并重启'; flash(sw, (r && r.error) || '切换失败'); }
+        });
+        ctl.appendChild(sw);
+      }
+      if (item.id !== 'default') {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn danger';
+        del.textContent = item.id === res.active ? '当前使用中' : '删除';
+        del.disabled = item.id === res.active;
+        del.addEventListener('click', async () => {
+          if (!window.confirm(`删除配置档“${item.name || item.id}”？它的书签、历史、密码与 Cookie 将一并清除，且无法恢复。`)) return;
+          let r = null;
+          try { r = await p.profiles.remove({ id: item.id }); } catch { r = null; }
+          if (r && r.ok) renderProfiles();
+          else flash(del, (r && r.error) || '删除失败');
+        });
+        ctl.appendChild(del);
+      }
+      row.appendChild(ctl);
+      box.appendChild(row);
+    });
+  };
+
+  const bindProfiles = () => {
+    if (!q('prof-add')) return;
+    q('prof-add').addEventListener('click', async () => {
+      const input = q('prof-name');
+      const name = input ? input.value.trim() : '';
+      if (!name) { flash(q('prof-add'), '请填写名称'); return; }
+      let r = null;
+      try { r = await p.profiles.create({ name }); } catch { r = null; }
+      if (r && r.ok) {
+        if (input) input.value = '';
+        flash(q('prof-add'), '已创建');
+        renderProfiles();
+      } else {
+        flash(q('prof-add'), (r && r.error) || '创建失败');
+      }
+    });
+    if (q('prof-name')) q('prof-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') q('prof-add').click(); });
+    renderProfiles();
+  };
+
+  const start = async () => {
+    bindSwitches();
+    bindProfiles();
+    if (p.load) {
+      try {
+        const payload = await p.load();
+        if (payload && payload.settings) applySettings(payload.settings);
+      } catch { /* ignore */ }
+    } else if (p.initial && p.initial.settings) {
+      applySettings(p.initial.settings);
+    }
+    refreshStats();
+    setInterval(refreshStats, 4000);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

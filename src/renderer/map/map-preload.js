@@ -7,6 +7,12 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+window.addEventListener('mousedown', (e) => {
+  if (e.button === 0) {
+    try { ipcRenderer.send('guest:dismiss-popup'); } catch { /* ignore */ }
+  }
+}, true);
+
 contextBridge.exposeInMainWorld('auroraMap', {
   config: () => ipcRenderer.invoke('map:config'),
   setProvider: (id) => ipcRenderer.invoke('map:set-provider', id),

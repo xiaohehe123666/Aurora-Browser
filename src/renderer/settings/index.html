@@ -64,6 +64,10 @@
       <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.3 13 4v3.7c0 3-2.1 5.1-5 6-2.9-.9-5-3-5-6V4l5-1.7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="m5.8 8 1.5 1.5 2.9-2.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span data-t="隐私与安全">隐私与安全</span>
     </a>
+    <a class="nav-item" href="#sec-profiles" data-sec="profiles">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="5.6" cy="5.6" r="2.2" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 12.8c.4-2 1.8-3.2 3.4-3.2s3 1.2 3.4 3.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="11" cy="5.2" r="1.7" stroke="currentColor" stroke-width="1.2"/><path d="M9.6 8.8c1.9-.5 3.7.7 4.2 2.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      <span data-t="多用户配置档">多用户配置档</span>
+    </a>
     <a class="nav-item" href="#sec-permissions" data-sec="permissions">
       <svg viewBox="0 0 16 16" fill="none"><rect x="3" y="6.8" width="10" height="6.6" rx="1.6" stroke="currentColor" stroke-width="1.3"/><path d="M5.4 6.8V5.2a2.6 2.6 0 0 1 5.2 0v1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="10.1" r="1" fill="currentColor"/></svg>
       <span data-t="站点权限">站点权限</span>
@@ -564,6 +568,60 @@
               </select>
             </div>
           </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="跟踪防护">跟踪防护</span>
+              <span class="row-hint" id="p-tracker-hint" data-t="拦截常见广告、统计与追踪脚本（不影响主页面打开）">拦截常见广告、统计与追踪脚本（不影响主页面打开）</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-tracker" checked /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="仅 HTTPS 模式">仅 HTTPS 模式</span>
+              <span class="row-hint" data-t="打开 http 网页时自动升级为 https（本地地址除外）">打开 http 网页时自动升级为 https（本地地址除外）</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-https" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="退出时清除 Cookie 与缓存">退出时清除 Cookie 与缓存</span>
+              <span class="row-hint" data-t="关闭 Aurora 时自动清理本机会话数据">关闭 Aurora 时自动清理本机会话数据</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-clear-exit" /><span></span></label>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="退出时清除历史记录">退出时清除历史记录</span>
+              <span class="row-hint" data-t="关闭 Aurora 时清空浏览历史与上次会话">关闭 Aurora 时清空浏览历史与上次会话</span>
+            </div>
+            <div class="row-ctl">
+              <label class="switch"><input type="checkbox" id="p-clear-history-exit" /><span></span></label>
+            </div>
+          </div>
+          <div class="row row-col">
+            <div class="row-text">
+              <span class="row-label" data-t="代理设置">代理设置</span>
+              <span class="row-hint" data-t="使用系统代理、直接连接或手动指定代理规则（支持 http/https/socks5）">使用系统代理、直接连接或手动指定代理规则（支持 http/https/socks5）</span>
+            </div>
+            <div class="row-ctl row-ctl-col">
+              <select class="select" id="p-proxy-mode">
+                <option value="system" data-t="跟随系统代理">跟随系统代理</option>
+                <option value="direct" data-t="直接连接（不使用代理）">直接连接（不使用代理）</option>
+                <option value="fixed" data-t="手动配置代理">手动配置代理</option>
+              </select>
+              <div class="proxy-fields" id="p-proxy-fields" hidden>
+                <input class="set-input" id="p-proxy-rules" type="text" spellcheck="false" autocomplete="off" placeholder="http=127.0.0.1:7890;https=127.0.0.1:7890" data-tp="http=127.0.0.1:7890;https=127.0.0.1:7890" />
+                <input class="set-input" id="p-proxy-bypass" type="text" spellcheck="false" autocomplete="off" placeholder="不走代理的地址（逗号分隔），如 *.qq.com,localhost" data-tp="不走代理的地址（逗号分隔）" />
+              </div>
+              <button class="btn" type="button" id="p-proxy-save" data-t="保存代理设置">保存代理设置</button>
+            </div>
+          </div>
           <div class="row row-col">
             <div class="row-text">
               <span class="row-label" data-t="清除浏览数据">清除浏览数据</span>
@@ -576,6 +634,32 @@
                 <label class="chk"><input type="checkbox" id="p-clr-cache" checked /><span data-t="缓存">缓存</span></label>
               </div>
               <button class="btn danger" type="button" id="p-clear" data-t="清除浏览数据">清除浏览数据</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 多用户配置档 -->
+      <section class="sec" id="sec-profiles" data-sec="profiles">
+        <h2 data-t="多用户配置档">多用户配置档</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="每个配置档拥有独立的书签、历史、密码库、Cookie 与设置">每个配置档拥有独立的书签、历史、密码库、Cookie 与设置</span>
+              <span class="row-hint" data-t="切换配置档会自动重启浏览器；删除配置档会同时清除它的数据">切换配置档会自动重启浏览器；删除配置档会同时清除它的数据</span>
+            </div>
+          </div>
+          <div class="row row-col">
+            <div class="prof-list" id="prof-list"></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label" data-t="新建配置档">新建配置档</span>
+              <span class="row-hint" data-t="最多 12 个，例如“工作”“学习”“家人”">最多 12 个，例如“工作”“学习”“家人”</span>
+            </div>
+            <div class="row-ctl prof-create">
+              <input class="set-input" id="prof-name" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="配置档名称" data-tp="配置档名称" />
+              <button class="btn primary" type="button" id="prof-add" data-t="新建">新建</button>
             </div>
           </div>
         </div>

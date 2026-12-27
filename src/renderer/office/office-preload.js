@@ -8,6 +8,12 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+window.addEventListener('mousedown', (e) => {
+  if (e.button === 0) {
+    try { ipcRenderer.send('guest:dismiss-popup'); } catch { /* ignore */ }
+  }
+}, true);
+
 contextBridge.exposeInMainWorld('auroraOffice', {
   fetchDoc: (src) => ipcRenderer.invoke('office:fetch', { src }),
   save: (payload) => ipcRenderer.invoke('office:save', payload),

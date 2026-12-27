@@ -7,6 +7,12 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
+window.addEventListener('mousedown', (e) => {
+  if (e.button === 0) {
+    try { ipcRenderer.send('guest:dismiss-popup'); } catch { /* ignore */ }
+  }
+}, true);
+
 contextBridge.exposeInMainWorld('auroraPdf', {
   fetchPdf: (url) => ipcRenderer.invoke('pdf:fetch', { url }),
   save: (url, name) => ipcRenderer.invoke('pdf:save', { url, name }),

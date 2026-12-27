@@ -26,7 +26,10 @@ const INBOUND = [
   'update:progress',
   'permission:ask',
   'permission:resolved',
-  'permissions:changed'
+  'permissions:changed',
+  'media:found',
+  'media:progress',
+  'readlater:changed'
 ];
 
 contextBridge.exposeInMainWorld('aurora', {
@@ -73,7 +76,46 @@ contextBridge.exposeInMainWorld('aurora', {
   tab: {
     capture: (payload) => ipcRenderer.invoke('tab:capture', payload),
     replaceMisspelling: (payload) => ipcRenderer.send('tab:replace-misspelling', payload),
-    memory: (payload) => ipcRenderer.invoke('tab:memory', payload)
+    memory: (payload) => ipcRenderer.invoke('tab:memory', payload),
+    savePdf: (payload) => ipcRenderer.invoke('tab:print-pdf', payload)
+  },
+
+  /* 稍后读 / 阅读清单 */
+  readLater: {
+    list: () => ipcRenderer.invoke('readlater:list'),
+    add: (payload) => ipcRenderer.invoke('readlater:add', payload),
+    remove: (payload) => ipcRenderer.invoke('readlater:remove', payload),
+    mark: (payload) => ipcRenderer.invoke('readlater:mark', payload),
+    clear: () => ipcRenderer.invoke('readlater:clear')
+  },
+
+  /* AI 侧栏（OpenAI 兼容接口） */
+  ai: {
+    chat: (payload) => ipcRenderer.invoke('ai:chat', payload)
+  },
+
+  /* 网页媒体嗅探与下载 */
+  media: {
+    list: (payload) => ipcRenderer.invoke('media:list', payload),
+    clear: (payload) => ipcRenderer.invoke('media:clear', payload),
+    downloadHls: (payload) => ipcRenderer.invoke('media:download-hls', payload)
+  },
+
+  /* 录屏 */
+  record: {
+    sources: () => ipcRenderer.invoke('record:sources'),
+    save: (payload) => ipcRenderer.invoke('record:save', payload)
+  },
+
+  /* 隐私与配置档 */
+  privacy: {
+    stats: () => ipcRenderer.invoke('privacy:stats')
+  },
+  profiles: {
+    list: () => ipcRenderer.invoke('profiles:list'),
+    create: (payload) => ipcRenderer.invoke('profiles:create', payload),
+    switch: (payload) => ipcRenderer.invoke('profiles:switch', payload),
+    remove: (payload) => ipcRenderer.invoke('profiles:delete', payload)
   },
 
   /* 站点权限 */
