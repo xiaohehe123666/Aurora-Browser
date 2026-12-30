@@ -6,7 +6,7 @@
 
 **Aurora** 是一款为桌面而生的浏览器：Electron / Chromium 内核，界面纯色、安静、没有任何多余的东西，但真正每天会用的功能一个不少——标签随手拖着排、 Word / Excel / PPT / PDF 拖进来就能改、音乐就在旁边放。
 
-[![Version](https://img.shields.io/badge/version-1.44.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.44.1-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#下载安装)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -64,8 +64,8 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.44.0.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.44.0.exe` | 免安装便携版，双击即可运行 |
+| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.44.1.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
+| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.44.1.exe` | 免安装便携版，双击即可运行 |
 | Android | `Aurora-Browser-1.14.0-android.apk` | Android 版安装包（独立版本号） |
 
 官网：<https://aurorab.cc.cd>
@@ -118,6 +118,7 @@ docs/screenshots/    界面截图
 
 | 版本 | 内容 |
 | --- | --- |
+| **1.44.1** | 修复自动广告净化把视频播放器状态类名（d-showing、d-interrupting、ds-enabled 等）误判为广告、导致 YouTube 等视频站播放器和标题评论区被隐藏的问题；自动扫描跳过包含视频/音频的容器、常见播放器、页面主体和过大的布局容器，真实广告位与手动点选移除保持不变 |
 | **1.44.0** | 划词工具条（复制 / 朗读 / 搜索 / 翻译 / 高亮 / 稍后读 / 笔记）；网页朗读（可暂停、继续、停止）；稍后读面板与快捷指令；可选 AI 侧栏（OpenAI 兼容接口：总结当前页面、翻译正文、自由提问）；鼠标手势（右键拖动 L/R/U/D/UD/LR/RL/RD/LU）与超级拖拽（链接、选中文字）；标签悬停预览（实时缩略图）；网页媒体嗅探与 HLS（.m3u8）自动合并下载为 .ts；录屏（屏幕/窗口 → WebM，带计时控制条）；跟踪防护、HTTPS-Only 与退出自动清理；系统/直连/手动代理设置；随机密码生成器；网页另存为 PDF；最多 12 个多用户配置档（独立数据与 Cookie，一键切换并重启） |
 | **1.43.1** | 主菜单精简为 14 项常用入口，分屏、批画、阅读模式、强制深色网页、安装为应用、网页翻译语言、截图识字、截图识别二维码等 22 项收进「更多」子菜单，并修复多级子菜单悬停误关；新增「更多 → 界面语言」，支持 简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 共 9 种界面语言；补齐 323 条缺失界面文案，人工修正菜单与缩放控件关键译文 |
 | **1.43.0** | 无痕模式（独立内存会话、无痕提示条、`Ctrl + Shift + N`、关闭全部无痕标签并清理会话）；网页强制深色（月亮按钮 / `Ctrl + Alt + D`，按站点记住，跨页恢复，图片视频不变色）；网页安装为应用（独立窗口 + 桌面快捷方式 + 已安装应用列表）；视频画中画；标签搜索升级为命令面板（`Ctrl + Shift + A`，`>` 命令、`@` 工作区） |

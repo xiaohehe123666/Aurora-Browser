@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 **Aurora** is a desktop-first browser built on Electron / Chromium: a quiet, solid-color interface with nothing unnecessary, yet with all the features you actually use every day — drag tabs to reorder them, drop in a Word / Excel / PPT / PDF file to edit it, and play music right beside the page.
 
-[![Version](https://img.shields.io/badge/version-1.44.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.44.1-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#download)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -64,8 +64,8 @@ Get the latest build from [Releases](https://github.com/xiaohehe123666/Aurora-Br
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.44.0.exe` | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.44.0.exe` | Portable build — just double-click to run |
+| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.44.1.exe` | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
+| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.44.1.exe` | Portable build — just double-click to run |
 | Android | `Aurora-Browser-1.14.0-android.apk` | Android build (separate version number) |
 
 Website: <https://aurorab.cc.cd>
@@ -118,6 +118,7 @@ docs/screenshots/    UI screenshots
 
 | Version | Highlights |
 | --- | --- |
+| **1.44.1** | Fixed auto ad-clean misidentifying video player state classes (d-showing, d-interrupting, ds-enabled, etc.) as ads on YouTube and other video sites; auto scan now protects video/audio containers, common web players, page main content and oversized layout wrappers. Genuine banner/ad-container rules and manual element picking remain unchanged. |
 | **1.44.0** | Selection toolbar (copy / read aloud / search / translate / highlight / Read Later / note); web-page read aloud bar with pause-resume-stop; Read Later panel and quick commands; optional AI sidebar (OpenAI-compatible endpoint, summarize page, translate body, Q&A); mouse gestures (right-drag L/R/U/D/UD/LR/RL/RD/LU) and super drag for links & selected text; tab hover previews with live thumbnails; web media sniffer with HLS (.m3u8) merger to .ts; screen recorder (screen/window → WebM); tracker blocking, HTTPS-Only and clear-on-exit switches; system/direct/manual proxy settings; secure password generator; Save page as PDF; up to 12 profiles with isolated data and one-click switch (relaunches). |
 | **1.43.1** | Main menu trimmed to 14 everyday entries; 22 secondary items — Split view, Draw, Reader view, Force dark mode, Install as app, Page translation language, Text recognition (OCR), QR scan from screenshot, etc. — moved into the More submenu, and the nested submenu hover-close bug is fixed. Added More → Interface language with 9 UI languages: Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian. Filled 323 missing UI strings and corrected key menu and zoom-control translations |
 | **1.43.0** | Incognito mode (isolated in-memory session, incognito bar, `Ctrl + Shift + N`, close all incognito tabs and clear session); force dark mode on web pages (moon button / `Ctrl + Alt + D`, remembered per site, restored across pages, images and videos unchanged); install a website as an app (dedicated window + desktop shortcut + Installed apps list); video picture-in-picture; tab search upgraded to a command palette (`Ctrl + Shift + A`, `>` commands, `@` workspaces) |
