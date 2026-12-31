@@ -20,8 +20,14 @@ win:
     - target: nsis
       arch:
         - x64
+    - target: portable
+      arch:
+        - x64
   requestedExecutionLevel: asInvoker
   legalTrademarks: Aurora
+
+portable:
+  artifactName: Aurora-Browser-Portable-${version}.exe
 
 nsis:
   oneClick: false

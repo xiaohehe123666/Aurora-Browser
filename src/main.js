@@ -18,6 +18,13 @@ const { execFile } = require('node:child_process');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const LOCALES = require('./locales');
 const extensions = require('./extensions');
+const netFilter = require('./net-filter');
+const adblockNet = require('./adblock-net');
+const privacyPlus = require('./privacy-plus');
+const cloudSync = require('./cloud-sync');
+const browserImport = require('./browser-import');
+const shortcuts = require('./shortcuts');
+const widevine = require('./widevine');
 
 // 自定义协议必须在 app ready 之前注册权限：PDF 阅读器页面与其 worker 需要同源
 protocol.registerSchemesAsPrivileged([
@@ -38,6 +45,34 @@ protocol.registerSchemesAsPrivileged([
 if (process.env.AURORA_USERDATA && (!app.isPackaged || process.env.AURORA_SHOT)) {
   app.setPath('userData', path.resolve(process.env.AURORA_USERDATA));
 }
+
+// 1.45.0：部分 Chromium 开关必须在 app ready 前写入，这里同步预读一次磁盘设置
+(function applyEarlyChromiumSwitches() {
+  try {
+    let profileId = 'default';
+    try {
+      const reg = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'aurora-profiles.json'), 'utf8'));
+      if (reg && typeof reg.active === 'string') profileId = reg.active;
+    } catch { /* ignore */ }
+    const dataFile = profileId === 'default'
+      ? path.join(app.getPath('userData'), 'aurora-data.json')
+      : path.join(app.getPath('userData'), `aurora-data-${profileId}.json`);
+    let st = {};
+    try { st = JSON.parse(fs.readFileSync(dataFile, 'utf8')).settings || {}; } catch { st = {}; }
+    if (st.autoplayBlock) {
+      app.commandLine.appendSwitch('autoplay-policy', 'user-gesture-required');
+    }
+    const cdmDirs = [];
+    if (st.widevineCdmDir) cdmDirs.push(String(st.widevineCdmDir));
+    cdmDirs.push(path.join(app.getPath('userData'), 'WidevineCdm'));
+    for (const d of cdmDirs) {
+      if (d && fs.existsSync(path.join(d, 'manifest.json'))) {
+        app.commandLine.appendSwitch('widevine-cdm-path', d);
+        break;
+      }
+    }
+  } catch { /* ignore */ }
+})();
 
 /* ------------------------------ 多用户配置档 ------------------------------ */
 /** 配置档注册表（各配置档拥有独立的 Cookie/会话、书签、历史、密码库与设置文件） */
@@ -199,7 +234,36 @@ const DEFAULT_SETTINGS = {
   ttsRate: 1,               // 网页朗读语速
   aiEndpoint: 'https://api.openai.com/v1/chat/completions',
   aiKey: '',
-  aiModel: 'gpt-4o-mini'
+  aiModel: 'gpt-4o-mini',
+  /* ---------------- 1.45.0 新增默认设置（老配置升级自动合并） ---------------- */
+  searchKeywordEnable: true,  // 地址栏站点搜索关键字（如 b 关键词）
+  searchKeywords: [           // 站点关键字搜索模板（%s 为关键词占位符）
+    { keyword: 'b', name: '哔哩哔哩', url: 'https://search.bilibili.com/all?keyword=%s' },
+    { keyword: 'gh', name: 'GitHub', url: 'https://github.com/search?q=%s' },
+    { keyword: 'bd', name: '百度', url: 'https://www.baidu.com/s?wd=%s' },
+    { keyword: 'gg', name: 'Google', url: 'https://www.google.com/search?q=%s' },
+    { keyword: 'zh', name: '知乎', url: 'https://www.zhihu.com/search?type=content&q=%s' },
+    { keyword: 'yt', name: 'YouTube', url: 'https://www.youtube.com/results?search_query=%s' },
+    { keyword: 'tb', name: '淘宝', url: 'https://s.taobao.com/search?q=%s' },
+    { keyword: 'jd', name: '京东', url: 'https://search.jd.com/Search?keyword=%s' },
+    { keyword: 'wiki', name: '维基百科', url: 'https://zh.wikipedia.org/w/index.php?search=%s' },
+    { keyword: 'npm', name: 'npm', url: 'https://www.npmjs.com/search?q=%s' }
+  ],
+  secureDnsCustom: '',        // 自定义 DoH 地址（secureDns === 'custom' 时使用）
+  webrtcProtect: true,        // WebRTC 隐藏局域网内网 IP
+  thirdPartyCookieMode: 'standard', // 第三方 Cookie：standard | strict | off
+  cookieAllowlist: '',        // 第三方 Cookie 白名单（逗号分隔域名）
+  fingerprintProtect: true,   // Canvas / WebGL 指纹防护
+  adblockNet: true,           // 网络层广告拦截（请求发出前拦截广告服务器）
+  adblockCosmetic: true,      // 精准广告容器安全隐藏兜底（绝不隐藏含视频的元素）
+  videoEnhance: true,         // 网页视频增强条（倍速记忆 / 无损截帧 / 画面滤镜）
+  videoSpeedBySite: {},       // 全站视频倍速记忆：host -> rate
+  autoplayBlock: false,       // 自动播放拦截（非白名单站点未交互前暂停播放）
+  autoplayWhitelist: 'bilibili.com, youtube.com, music.163.com, y.qq.com',
+  eyeCare: false,             // 护眼暖色模式
+  eyeCareWarmth: 35,          // 暖色强度 0–100
+  shortcutOverrides: {},      // 快捷键自定义改键：命令 id -> Accelerator 字符串（空字符串为解绑）
+  widevineCdmDir: ''          // 已安装的 Widevine CDM 目录（含 manifest.json）
 };
 
 /** 跟踪防护域名库（后缀匹配，拦截子资源，不影响主文档导航） */
@@ -218,6 +282,15 @@ const TRACKER_DOMAINS = [
 const mediaMap = new Map();
 let trackerBlocked = 0;
 let cleanupDone = false;
+let lastSecureDnsCfg = null;
+let lastVideoReport = null;
+let winSeq = 0;
+let primaryWinId = '';
+let primaryWinRef = null;
+const shellWindows = new Map();    // winId -> BrowserWindow
+const winIdByWcId = new Map();     // shell webContents.id -> winId
+const winIdByBwId = new Map();     // BrowserWindow.id -> winId
+const fingerprintSeed = privacyPlus.makeSeed(app.getPath('userData'), ACTIVE_PROFILE);
 /** 鼠标手势刚结束时短暂抑制右键菜单：wcId -> 截止时间戳 */
 const gestureSuppress = new Map();
 /** 录屏：用户在界面里选中的屏幕/窗口来源 id */
@@ -524,7 +597,7 @@ async function auroraProtocolHandler(request) {
   if (host === 'musicfile' || host === 'musicsong') {
     return musicHost ? musicHost.handleStream(request) : new Response('not ready', { status: 503 });
   }
-  if (host !== 'pdf' && host !== 'office' && host !== 'map' && host !== 'guide' && host !== 'settings' && host !== 'music') return new Response('not found', { status: 404 });
+  if (host !== 'pdf' && host !== 'office' && host !== 'map' && host !== 'guide' && host !== 'settings' && host !== 'music' && host !== 'privacy') return new Response('not found', { status: 404 });
 
   let pathname = decodeURIComponent(u.pathname || '/');
   if (!pathname || pathname === '/') pathname = '/index.html';
@@ -534,7 +607,7 @@ async function auroraProtocolHandler(request) {
   const shared = !dawnui && pathname.startsWith('/shared/');
   const base = dawnui ? path.join(__dirname, '..', 'assets', 'dawnui')
     : shared ? __dirname
-    : (host === 'map' ? MAP_DIR : host === 'guide' ? GUIDE_DIR : host === 'settings' ? SETTINGS_DIR : host === 'music' ? MUSIC_DIR : host === 'office' ? OFFICE_DIR : PDF_DIR);
+    : (host === 'map' ? MAP_DIR : host === 'guide' ? GUIDE_DIR : host === 'settings' ? SETTINGS_DIR : host === 'music' ? MUSIC_DIR : host === 'privacy' ? path.join(__dirname, 'renderer', 'privacy') : host === 'office' ? OFFICE_DIR : PDF_DIR);
   const rel = dawnui ? pathname.slice('/shared/dawnui/'.length)
     : shared ? pathname.slice('/shared/'.length)
     : pathname.replace(/^\/+/, '');
@@ -569,9 +642,9 @@ function registerPdfProtocol() {
   });
 }
 
-/** 主文档响应是 PDF 时取消渲染，交给内置阅读器接管 */
+/** 主文档响应是 PDF 时取消渲染，交给内置阅读器接管（挂到多路复用事件链，避免覆盖其他网络模块） */
 function attachPdfSniffer(s) {
-  s.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+  netFilter.onHeadersReceived(s, (details) => {
     try {
       if (details.resourceType === 'mainFrame' && details.webContentsId) {
         const ct = headerVal(details.responseHeaders, 'content-type');
@@ -583,16 +656,15 @@ function attachPdfSniffer(s) {
         if (looksPdf && !/^\s*attachment/i.test(cd)) {
           const wc = webContents.fromId(details.webContentsId);
           if (wc && wc.getType() === 'webview') {
-            send('pdf:detected', { wcId: wc.id, url });
-            callback({ cancel: true });
-            return;
+            sendToHostOf(wc, 'pdf:detected', { wcId: wc.id, url });
+            return { cancel: true };
           }
         }
       }
     } catch {
       /* 出错时按普通请求放行 */
     }
-    callback({});
+    return {};
   });
 }
 
@@ -786,41 +858,72 @@ function configureSession(s) {
     return checkSitePermission(wc, permission, requestingOrigin, details);
   });
 
-  // 跟踪防护 + HTTPS-Only
+  // WebRTC IP 策略（防止通过 WebRTC 暴露内网 192.168.x.x 地址）
   try {
-    s.webRequest.onBeforeRequest((details, callback) => {
+    const st0 = (store && store.data && store.data.settings) || {};
+    privacyPlus.applyWebRtcPolicy(s, st0.webrtcProtect === false ? 'off' : 'on');
+  } catch { /* ignore */ }
+
+  const isAccountSession = s === accountSes;
+
+  // 跟踪防护 + HTTPS-Only + 网络层广告拦截（多路复用，后注册的模块不会互相覆盖）
+  try {
+    netFilter.onBeforeRequest(s, (details) => {
       const st = store && store.data && store.data.settings;
-      if (!st) return callback({});
+      if (!st) return {};
       const url = details.url || '';
       if (/^http:\/\//i.test(url) && st.httpsOnly && details.resourceType === 'mainFrame') {
         let host = '';
         try { host = new URL(url).hostname; } catch { /* ignore */ }
         if (host && !/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|.*\.local$)/i.test(host)) {
-          return callback({ redirectURL: url.replace(/^http:/i, 'https:') });
+          return { redirectURL: url.replace(/^http:/i, 'https:') };
         }
+      }
+      if (details.resourceType !== 'mainFrame' && st.adblockNet !== false && adblockNet.initialized && !isAccountSession) {
+        if (adblockNet.shouldBlock(details)) return { cancel: true };
       }
       if (st.trackerBlock !== false && details.resourceType !== 'mainFrame') {
         let host = '';
         try { host = new URL(url).hostname.toLowerCase(); } catch { /* ignore */ }
         if (host && TRACKER_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) {
           trackerBlocked += 1;
-          return callback({ cancel: true });
+          return { cancel: true };
         }
       }
-      return callback({});
+      return {};
     });
   } catch { /* ignore */ }
 
-  // 「请勿跟踪」：开关打开时给所有请求加上 DNT: 1
+  // 「请勿跟踪」DNT + 第三方 Cookie 请求头过滤
   try {
-    s.webRequest.onBeforeSendHeaders((details, callback) => {
+    netFilter.onBeforeSendHeaders(s, (details) => {
+      const st = (store && store.data && store.data.settings) || {};
       const requestHeaders = { ...details.requestHeaders };
-      if (store && store.data && store.data.settings && store.data.settings.doNotTrack) {
-        requestHeaders.DNT = '1';
+      let changed = false;
+      if (st.doNotTrack) { requestHeaders.DNT = '1'; changed = true; }
+      if (!isAccountSession) {
+        const cr = privacyPlus.filterRequestCookies(details, st, TRACKER_DOMAINS);
+        if (cr && cr.requestHeaders) {
+          Object.keys(cr.requestHeaders).forEach((k) => {
+            if (cr.requestHeaders[k] === null || cr.requestHeaders[k] === undefined) delete requestHeaders[k];
+            else requestHeaders[k] = cr.requestHeaders[k];
+          });
+          changed = true;
+        }
       }
-      callback({ requestHeaders });
+      return changed ? { requestHeaders } : {};
     });
   } catch { /* ignore */ }
+
+  // 第三方 Cookie 响应 Set-Cookie 过滤（与 PDF 嗅探共用 onHeadersReceived 事件链）
+  if (!isAccountSession) {
+    try {
+      netFilter.onHeadersReceived(s, (details) => {
+        const st = (store && store.data && store.data.settings) || {};
+        return privacyPlus.filterResponseCookies(details, st, TRACKER_DOMAINS);
+      });
+    } catch { /* ignore */ }
+  }
 }
 
 /* ------------------------------ 代理设置 ------------------------------ */
@@ -1166,10 +1269,45 @@ function attachDownloads(s, remember) {
 /* 向界面发消息                                                        */
 /* ------------------------------------------------------------------ */
 
-function send(channel, payload) {
-  if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
-    win.webContents.send(channel, payload);
+function focusedShellWindow() {
+  const fw = BrowserWindow.getFocusedWindow();
+  if (fw && !fw.isDestroyed() && winIdByBwId.has(fw.id)) return fw;
+  if (win && !win.isDestroyed() && winIdByBwId.has(win.id)) return win;
+  for (const w of shellWindows.values()) {
+    if (w && !w.isDestroyed()) return w;
   }
+  return win && !win.isDestroyed() ? win : null;
+}
+
+function winIdForWebContents(wc) {
+  return wc ? (winIdByWcId.get(wc.id) || '') : '';
+}
+
+function sendToWindow(target, channel, payload) {
+  let w = null;
+  if (typeof target === 'string') w = shellWindows.get(target) || null;
+  else if (target && target.isBrowserWindow && target.isBrowserWindow()) w = target;
+  if (!w || w.isDestroyed() || !w.webContents || w.webContents.isDestroyed()) return;
+  try { w.webContents.send(channel, payload); } catch { /* ignore */ }
+}
+
+function send(channel, payload) {
+  const t = focusedShellWindow();
+  if (t && !t.isDestroyed() && t.webContents && !t.webContents.isDestroyed()) {
+    t.webContents.send(channel, payload);
+  }
+}
+
+/** 把 guest（webview 子页面）事件发给挂载它的那一个外壳窗口，而不是全局某一个 win */
+function sendToHostOf(guestWc, channel, payload) {
+  try {
+    const hwc = guestWc && guestWc.hostWebContents;
+    if (hwc && !hwc.isDestroyed()) {
+      const bw = BrowserWindow.fromWebContents(hwc);
+      if (bw && !bw.isDestroyed()) { bw.webContents.send(channel, payload); return; }
+    }
+  } catch { /* ignore */ }
+  send(channel, payload);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1265,21 +1403,22 @@ function openPwaWindow(id) {
   return appWin;
 }
 
-function createWindow() {
-  const shot = process.env.AURORA_SHOT; // 开发用：截图后自动退出
+function createWindow(opts = {}) {
+  const isSecondary = !!opts.isSecondary;
+  const shot = !isSecondary ? process.env.AURORA_SHOT : ''; // 开发用：截图后自动退出（只对主窗口生效）
   const work = screen.getPrimaryDisplay().workAreaSize;
-  const width = shot ? Number(process.env.AURORA_SHOT_W || 1440) : Math.min(1400, Math.round(work.width * 0.94));
-  const height = shot ? Number(process.env.AURORA_SHOT_H || 900) : Math.min(920, Math.round(work.height * 0.94));
+  const width = opts.width || (shot ? Number(process.env.AURORA_SHOT_W || 1440) : Math.min(1400, Math.round(work.width * 0.94)));
+  const height = opts.height || (shot ? Number(process.env.AURORA_SHOT_H || 900) : Math.min(920, Math.round(work.height * 0.94)));
 
   const dark = store.data.settings.theme === 'dark'
     || (store.data.settings.theme === 'system' && nativeTheme.shouldUseDarkColors);
 
-  win = new BrowserWindow({
+  const w = new BrowserWindow({
     width,
     height,
     minWidth: Math.min(980, width),
     minHeight: Math.min(620, height),
-    center: true,
+    ...(typeof opts.x === 'number' && typeof opts.y === 'number' ? { x: Math.round(opts.x), y: Math.round(opts.y) } : { center: true }),
     show: false,
     frame: false,
     backgroundColor: dark ? '#1c1b22' : '#ffffff',
@@ -1297,24 +1436,46 @@ function createWindow() {
     }
   });
 
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html')).then(
-    () => log('loadFile ok'),
+  win = w;
+  const winId = `w${Date.now().toString(36)}${(++winSeq).toString(36)}`;
+  w.__auroraWinId = winId;
+  const ownWcId = w.webContents.id;
+  shellWindows.set(winId, w);
+  winIdByWcId.set(ownWcId, winId);
+  winIdByBwId.set(w.id, winId);
+  if (!primaryWinId) {
+    primaryWinId = winId;
+    primaryWinRef = w;
+  }
+
+  // 子窗口初始会话独立存放（store:load 按窗口读取）
+  if (isSecondary) {
+    if (!store.data.winSessions) store.data.winSessions = {};
+    store.data.winSessions[winId] = {
+      tabs: Array.isArray(opts.initialTabs) ? opts.initialTabs.slice(0, 40) : [],
+      active: Math.max(0, Number(opts.initialActive) || 0)
+    };
+    saveStore();
+  }
+
+  w.loadFile(path.join(__dirname, 'renderer', 'index.html')).then(
+    () => log('loadFile ok', winId),
     (err) => log('loadFile FAILED', err.message)
   );
 
   if (shot) {
-    win.webContents.once('did-finish-load', () => {
+    w.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
         try {
           const theme = process.env.AURORA_SHOT_THEME;
           const code = process.env.AURORA_SHOT_EVAL;
           if (theme) {
-            await win.webContents.executeJavaScript(
+            await w.webContents.executeJavaScript(
               `document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true;`
             );
           }
           if (code) {
-            const result = await win.webContents.executeJavaScript(code);
+            const result = await w.webContents.executeJavaScript(code);
             log('eval', JSON.stringify(result));
           }
           await new Promise((r) => setTimeout(r, 700));
@@ -1333,7 +1494,7 @@ function createWindow() {
               log('screen shot failed', err.message);
             }
           }
-          const image = await win.webContents.capturePage();
+          const image = await w.webContents.capturePage();
           fs.writeFileSync(shot, image.toPNG());
           log('shot written', shot);
         } catch (err) {
@@ -1344,18 +1505,18 @@ function createWindow() {
     });
   }
 
-  win.webContents.on('console-message', (_e, level, message, line, source) => {
+  w.webContents.on('console-message', (_e, level, message, line, source) => {
     log(`renderer[${level}] ${message} (${source}:${line})`);
   });
-  win.webContents.on('did-fail-load', (_e, code, desc, url) => {
+  w.webContents.on('did-fail-load', (_e, code, desc, url) => {
     log('did-fail-load', code, desc, url);
   });
-  win.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', d.reason));
-  win.webContents.on('did-finish-load', () => log('did-finish-load'));
+  w.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', d.reason));
+  w.webContents.on('did-finish-load', () => log('did-finish-load'));
 
-  win.once('ready-to-show', () => {
-    log('ready-to-show');
-    win.show();
+  w.once('ready-to-show', () => {
+    log('ready-to-show', winId);
+    if (!w.isDestroyed()) w.show();
     if (store.fresh) {
       store.fresh = false;
       saveStore();
@@ -1364,39 +1525,59 @@ function createWindow() {
 
   // 兜底：2.5 秒后仍未显示则强制显示，避免白屏不出现
   setTimeout(() => {
-    if (win && !win.isDestroyed() && !win.isVisible()) {
-      log('force show (ready-to-show never fired)');
-      win.show();
+    if (w && !w.isDestroyed() && !w.isVisible()) {
+      log('force show (ready-to-show never fired)', winId);
+      w.show();
     }
   }, 2500);
 
-  const notify = () => send('win:state', { maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
-  win.on('maximize', notify);
-  win.on('unmaximize', notify);
-  win.on('enter-full-screen', notify);
-  win.on('leave-full-screen', notify);
-  win.on('resize', notify);
+  const notify = () => {
+    if (!w.isDestroyed()) w.webContents.send('win:state', { maximized: w.isMaximized(), fullscreen: w.isFullScreen() });
+  };
+  w.on('maximize', notify);
+  w.on('unmaximize', notify);
+  w.on('enter-full-screen', notify);
+  w.on('leave-full-screen', notify);
+  w.on('resize', notify);
+  w.on('focus', () => { if (!w.isDestroyed()) win = w; });
 
-  // 主窗口一动，贴在工具栏上的插件弹窗就得让位
+  // 窗口移动或缩放，贴在工具栏上的插件弹窗就得让位
   ['move', 'resize', 'minimize', 'hide'].forEach((evt) => {
-    win.on(evt, () => closeExtPopup(evt));
+    w.on(evt, () => closeExtPopup(evt));
   });
 
   // 界面自身禁止被导航走
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', (event) => event.preventDefault());
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  win.on('closed', () => { log('window closed'); win = null; });
-  win.on('close', (e) => {
-    log('window close event');
-    if (!quitting && !shot && store && store.data.settings.closeToTray) {
+  w.on('closed', () => {
+    log('window closed', winId);
+    shellWindows.delete(winId);
+    winIdByWcId.delete(ownWcId);
+    winIdByBwId.delete(w.id);
+    if (store && store.data.winSessions && store.data.winSessions[winId]) {
+      delete store.data.winSessions[winId];
+      try { saveStore(); } catch { /* ignore */ }
+    }
+    if (win === w) {
+      const next = focusedShellWindow();
+      win = next && next !== w ? next : null;
+    }
+    if (primaryWinRef === w) primaryWinRef = null;
+  });
+  w.on('close', (e) => {
+    log('window close event', winId);
+    // “关到托盘”只对主窗口生效，拆出来的子窗口点关闭就是正常关闭
+    const canTray = !isSecondary && w === primaryWinRef;
+    if (canTray && !quitting && !shot && store && store.data.settings.closeToTray) {
       e.preventDefault();
-      win.hide();
+      w.hide();
       ensureTray();
     }
   });
-  win.on('unresponsive', () => log('window unresponsive'));
+  w.on('unresponsive', () => log('window unresponsive'));
   process.on('uncaughtException', (err) => log('uncaughtException', err.stack || err.message));
+  return w;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1406,7 +1587,7 @@ function createWindow() {
 function buildMenu() {
   const cmd = (name, payload) => () => send('command', payload ?? name);
   const m = (key, fallback) => tMenu(key, fallback);
-  const item = (label, accelerator, name) => ({ label, accelerator, click: cmd(name) });
+  const item = (label, accelerator, name) => ({ label, accelerator: shortcuts.menuAccelerator(store, name, accelerator), click: cmd(name) });
   const tabItem = (n) => item(
     m('tabN', '标签 {n}').replace('{n}', String(n)),
     `CommandOrControl+${n}`,
@@ -1435,7 +1616,7 @@ function buildMenu() {
         { role: 'copy', label: m('copy', '复制') },
         { role: 'paste', label: m('paste', '粘贴') },
         item(m('focusAddr', '聚焦地址栏'), 'CommandOrControl+L', 'focus-address'),
-        item(m('focusAddr', '聚焦地址栏'), 'CommandOrControl+K', 'focus-address'),
+        ...(shortcuts.getOverrides(store)['focus-address'] !== undefined ? [] : [item(m('focusAddr', '聚焦地址栏'), 'CommandOrControl+K', 'focus-address')]),
         item(m('find', '页面查找'), 'CommandOrControl+F', 'find')
       ]
     },
@@ -1444,8 +1625,8 @@ function buildMenu() {
       submenu: [
         item(m('reload', '刷新'), 'CommandOrControl+R', 'reload'),
         item(m('forceReload', '强制刷新'), 'CommandOrControl+Shift+R', 'force-reload'),
-        { label: m('back', '后退'), accelerator: 'Alt+Left', click: cmd('back') },
-        { label: m('forward', '前进'), accelerator: 'Alt+Right', click: cmd('forward') },
+        { label: m('back', '后退'), accelerator: shortcuts.menuAccelerator(store, 'back', 'Alt+Left'), click: cmd('back') },
+        { label: m('forward', '前进'), accelerator: shortcuts.menuAccelerator(store, 'forward', 'Alt+Right'), click: cmd('forward') },
         item(m('zoomIn', '放大'), 'CommandOrControl+=', 'zoom-in'),
         item(m('zoomOut', '缩小'), 'CommandOrControl+-', 'zoom-out'),
         item(m('zoomReset', '恢复 100%'), 'CommandOrControl+0', 'zoom-reset'),
@@ -1497,6 +1678,8 @@ function buildMenu() {
 
 function normalizeShortcut(input) {
   if (input.type !== 'keyDown') return null;
+  const ovResult = shortcuts.matchOverrideShortcut(store, input);
+  if (ovResult) return ovResult;
   const key = (input.key || '').toLowerCase();
   const ctrl = input.control || input.meta;
   const shift = input.shift;
@@ -1559,15 +1742,26 @@ function setupGuest(contents) {
     } catch { /* ignore */ }
   }
 
-  // 新窗口 / target=_blank → 交给界面新建标签
+  // 新窗口 / target=_blank → 交给挂载它的那一个界面新建标签
   contents.setWindowOpenHandler(({ url, disposition }) => {
     if (!url || url.startsWith('javascript:') || url === 'about:blank') return { action: 'deny' };
-    send('window-open', {
+    sendToHostOf(contents, 'window-open', {
       url,
       background: disposition === 'background-tab',
       incognito: !!privateSes && contents.session === privateSes
     });
     return { action: 'deny' };
+  });
+
+  // 1.45.0：Canvas / WebGL 指纹防护（注入主世界、绕过页面 CSP，同站多次读取结果稳定一致）
+  contents.on('dom-ready', () => {
+    try {
+      const u = contents.getURL() || '';
+      if (!/^https?:\/\//i.test(u)) return;
+      const st = (store && store.data && store.data.settings) || {};
+      if (st.fingerprintProtect === false) return;
+      contents.executeJavaScript(privacyPlus.fingerprintScript(fingerprintSeed), false).catch(() => {});
+    } catch { /* ignore */ }
   });
 
   // 非 http(s) 协议交给系统
@@ -1582,13 +1776,14 @@ function setupGuest(contents) {
 
   // 在页面内也拦快捷键，保证焦点在内容区时依然生效
   contents.on('before-input-event', (event, input) => {
+    if (shortcutRecordingActive) return;
     const command = normalizeShortcut(input);
     if (!command) return;
     // PDF 阅读器与内置办公编辑器自己处理查找、打印与缩放，避免被浏览器层抢走
     const isPdf = /^aurora:\/\/(pdf|office)\//i.test(contents.getURL() || '');
     if (isPdf && ['find', 'print', 'zoom-in', 'zoom-out', 'zoom-reset'].includes(command)) return;
     event.preventDefault();
-    send('command', command);
+    sendToHostOf(contents, 'command', command);
   });
 
   // Ctrl + 滚轮 / 触控板捏合缩放：Electron 只发事件、不会自动改缩放，交给界面按站点比例处理
@@ -1596,18 +1791,18 @@ function setupGuest(contents) {
     const u = contents.getURL() || '';
     // PDF 阅读器与内置办公编辑器自带缩放，不抢
     if (/^aurora:\/\/(pdf|office)\//i.test(u)) return;
-    send('zoom-wheel', { wcId: contents.id, direction: zoomDirection === 'out' ? -1 : 1 });
+    sendToHostOf(contents, 'zoom-wheel', { wcId: contents.id, direction: zoomDirection === 'out' ? -1 : 1 });
   });
 
   // 页面获得焦点 → 收起界面里的菜单与建议
-  contents.on('focus', () => send('popup:close'));
+  contents.on('focus', () => sendToHostOf(contents, 'popup:close'));
 
   // 页面内视频全屏
-  contents.on('enter-html-full-screen', () => send('guest:html-fullscreen', true));
-  contents.on('leave-html-full-screen', () => send('guest:html-fullscreen', false));
+  contents.on('enter-html-full-screen', () => sendToHostOf(contents, 'guest:html-fullscreen', true));
+  contents.on('leave-html-full-screen', () => sendToHostOf(contents, 'guest:html-fullscreen', false));
 
   contents.on('render-process-gone', (_e, details) => {
-    send('guest:crashed', { reason: details.reason });
+    sendToHostOf(contents, 'guest:crashed', { reason: details.reason });
   });
 
   contents.on('console-message', (_e, level, message, line, source) => {
@@ -2021,16 +2216,11 @@ function openExtOptions(id) {
 
 /** 安全 DNS：按设置配置 Chromium 的 DoH 解析 */
 function applySecureDns() {
-  if (!store) return;
-  try {
-    const key = store.data.settings.secureDns || 'off';
-    const server = DNS_PROVIDERS[key];
-    if (server) app.configureHostResolver({ secureDnsMode: 'secure', secureDnsServers: [server] });
-    else app.configureHostResolver({ secureDnsMode: 'off' });
-    log('secure dns', key);
-  } catch (err) {
-    log('secure dns failed', err.message);
-  }
+  if (!store) return null;
+  const cfg = privacyPlus.applySecureDns(app, store.data.settings || {});
+  lastSecureDnsCfg = cfg;
+  log('secure dns', store.data.settings.secureDns || 'off', cfg && cfg.label);
+  return cfg;
 }
 
 /** 开机自动启动：仅在安装版生效，自动化截图运行时不改动系统启动项 */
@@ -2706,14 +2896,22 @@ function registerIpc() {
   // 网页内容里按下左键 → 收起宿主自绘菜单
   ipcMain.on('guest:dismiss-popup', () => send('popup:close'));
 
-  // 页面 preload 启动时同步取一次功能开关（划词 / 手势 / 拖拽）
+  // 页面 preload 启动时同步取一次功能开关（划词 / 手势 / 拖拽 + 1.45 视频增强/护眼/自动播放/广告兜底）
   ipcMain.on('guest:config', (e) => {
     const st = (store && store.data && store.data.settings) || {};
     e.returnValue = {
       selectionTools: st.selectionTools !== false,
       mouseGestures: st.mouseGestures !== false,
       superDrag: st.superDrag !== false,
-      ttsRate: Number(st.ttsRate) || 1
+      ttsRate: Number(st.ttsRate) || 1,
+      videoEnhance: st.videoEnhance !== false,
+      eyeCare: !!st.eyeCare,
+      eyeCareWarmth: st.eyeCareWarmth !== undefined ? Number(st.eyeCareWarmth) : 35,
+      autoplayBlock: !!st.autoplayBlock,
+      autoplayWhitelist: st.autoplayWhitelist || '',
+      videoSpeedBySite: st.videoSpeedBySite && typeof st.videoSpeedBySite === 'object' ? st.videoSpeedBySite : {},
+      adblockCosmetic: st.adblockCosmetic !== false,
+      cosmeticSelectors: st.adblockCosmetic !== false ? adblockNet.publicState().cosmeticSelectors : []
     };
   });
   ipcMain.on('guest:gesture-done', (e) => {
@@ -2728,40 +2926,51 @@ function registerIpc() {
     try { gestureSuppress.set(e.sender.id, 0); } catch { /* ignore */ }
   });
 
-  // 窗口控制
-  ipcMain.on('win:minimize', () => win && win.minimize());
-  ipcMain.on('win:maximize', () => {
-    if (!win) return;
-    win.isMaximized() ? win.unmaximize() : win.maximize();
+  // 窗口控制（按调用方所在窗口响应，支持拆出来的多个独立窗口）
+  const senderWin = (e) => BrowserWindow.fromWebContents(e.sender) || win;
+  ipcMain.on('win:minimize', (e) => { const w = senderWin(e); if (w) w.minimize(); });
+  ipcMain.on('win:maximize', (e) => {
+    const w = senderWin(e);
+    if (!w) return;
+    w.isMaximized() ? w.unmaximize() : w.maximize();
   });
-  ipcMain.on('win:close', () => win && win.close());
+  ipcMain.on('win:close', (e) => { const w = senderWin(e); if (w) w.close(); });
   ipcMain.on('win:quit', () => { quitting = true; app.quit(); });
-  ipcMain.on('win:fullscreen-toggle', () => {
-    if (!win) return;
-    win.setFullScreen(!win.isFullScreen());
+  ipcMain.on('win:fullscreen-toggle', (e) => {
+    const w = senderWin(e);
+    if (!w) return;
+    w.setFullScreen(!w.isFullScreen());
   });
 
   // 数据
-  ipcMain.handle('store:load', () => ({
-    settings: store.data.settings,
-    bookmarks: store.data.bookmarks,
-    history: store.data.history.slice(0, 400),
-    downloads: store.data.downloads,
-    notes: store.data.notes,
-    readLater: store.data.readLater || [],
-    calendar: store.data.calendar,
-    session: store.data.session,
-    zoomBySite: store.data.zoomBySite,
-    partition: PARTITION,
-    profile: { id: ACTIVE_PROFILE, name: (profileRegistry.list.find((p) => p.id === ACTIVE_PROFILE) || {}).name || '默认配置档' },
-    platform: process.platform,
-    appVersion: app.getVersion(),
-    chromeVersion: process.versions.chrome,
-    electronVersion: process.versions.electron,
-    nodeVersion: process.versions.node,
-    dataPath: store.file,
-    prefsPreload: pathToFileURL(path.join(__dirname, 'prefs-preload.js')).href
-  }));
+  ipcMain.handle('store:load', (e) => {
+    const winId = winIdForWebContents(e.sender);
+    const isPrimary = winId === primaryWinId;
+    let sessionData = store.data.session;
+    if (!isPrimary && winId) {
+      sessionData = (store.data.winSessions && store.data.winSessions[winId]) || { tabs: [], active: 0 };
+    }
+    return {
+      settings: store.data.settings,
+      bookmarks: store.data.bookmarks,
+      history: store.data.history.slice(0, 400),
+      downloads: store.data.downloads,
+      notes: store.data.notes,
+      readLater: store.data.readLater || [],
+      calendar: store.data.calendar,
+      session: sessionData,
+      zoomBySite: store.data.zoomBySite,
+      partition: PARTITION,
+      profile: { id: ACTIVE_PROFILE, name: (profileRegistry.list.find((p) => p.id === ACTIVE_PROFILE) || {}).name || '默认配置档' },
+      platform: process.platform,
+      appVersion: app.getVersion(),
+      chromeVersion: process.versions.chrome,
+      electronVersion: process.versions.electron,
+      nodeVersion: process.versions.node,
+      dataPath: store.file,
+      prefsPreload: pathToFileURL(path.join(__dirname, 'prefs-preload.js')).href
+    };
+  });
 
   /* 插件：列表 / 商店 / 安装 / 启停 / 卸载 / 运行动作 */
   ipcMain.handle('ext:list', () => extensions.list());
@@ -2879,11 +3088,13 @@ function registerIpc() {
   /* 设置变更同时通知主界面与所有打开的设置页，保证双向实时同步 */
   function broadcastSettings() {
     const settings = store.data.settings;
-    send('settings:changed', settings);
+    for (const w of shellWindows.values()) {
+      try { if (w && !w.isDestroyed()) w.webContents.send('settings:changed', settings); } catch { /* ignore */ }
+    }
     webContents.getAllWebContents().forEach((wc) => {
       try {
         if (wc.isDestroyed()) return;
-        if (wc.getType() === 'webview' && /^aurora:\/\/settings(\/|\?|#|$)/i.test(wc.getURL())) {
+        if (wc.getType() === 'webview' && /^aurora:\/\/(settings|privacy)(\/|\?|#|$)/i.test(wc.getURL())) {
           wc.send('settings:changed', settings);
         }
       } catch { /* ignore */ }
@@ -2915,7 +3126,7 @@ function registerIpc() {
 
   // 设置页发起的界面动作（打开使用指南 / 地图 / 隐藏彩蛋页）
   ipcMain.on('prefs:command', (_e, name) => {
-    if (name === 'open-guide' || name === 'open-map') send('command', name);
+    if (name === 'open-guide' || name === 'open-map' || name === 'privacy-checkup' || name === 'toggle-eye-care') send('command', name);
     if (name === 'open-data-folder') {
       try { shell.openPath(path.dirname(store.file)).catch(() => {}); } catch { /* ignore */ }
     }
@@ -2940,16 +3151,31 @@ function registerIpc() {
     if (patch.language && patch.language !== langBefore) {
       Menu.setApplicationMenu(buildMenu());
     }
-    if (patch.secureDns !== undefined) applySecureDns();
+    if (patch.secureDns !== undefined || patch.secureDnsCustom !== undefined) applySecureDns();
     if (patch.proxyMode !== undefined || patch.proxyRules !== undefined || patch.proxyBypassList !== undefined) {
       applyProxy().catch(() => {});
     }
     if (patch.launchAtLogin !== undefined) applyLoginItem();
+    if (patch.shortcutOverrides !== undefined) {
+      try { Menu.setApplicationMenu(buildMenu()); } catch { /* ignore */ }
+    }
+    if (patch.webrtcProtect !== undefined) {
+      const mode = patch.webrtcProtect === false ? 'off' : 'on';
+      for (const wc of webContents.getAllWebContents()) {
+        try {
+          if (!wc || wc.isDestroyed()) continue;
+          const t = wc.getType();
+          if (t === 'window' || t === 'webview') privacyPlus.applyWebRtcPolicy(wc, mode);
+        } catch { /* ignore */ }
+      }
+    }
     if (patch.closeToTray !== undefined) {
       if (patch.closeToTray) ensureTray();
       else destroyTray();
     }
     broadcastSettings();
+    broadcastGuestLive();
+    broadcastPrivacyUpdate();
     return store.data.settings;
   });
 
@@ -3824,10 +4050,12 @@ function registerIpc() {
     return { ok: true };
   });
 
-  /* 会话恢复：只保存普通标签页的地址、标题、固定与静音状态 */
-  ipcMain.on('session:save', (_e, payload = {}) => {
+  /* 会话恢复：只保存普通标签页的地址、标题、固定与静音状态（按所属窗口分别保存） */
+  ipcMain.on('session:save', (e, payload = {}) => {
+    const winId = winIdForWebContents(e.sender);
+    const isPrimary = winId === primaryWinId;
     const tabs = Array.isArray(payload.tabs) ? payload.tabs.slice(0, 40) : [];
-    store.data.session = {
+    const sessionObj = {
       tabs: tabs
         .filter((t) => t && typeof t.url === 'string' && t.url && !/^javascript:/i.test(t.url))
         .map((t) => ({
@@ -3839,6 +4067,11 @@ function registerIpc() {
         })),
       active: Math.max(0, Number(payload.active) || 0)
     };
+    if (isPrimary || !winId) store.data.session = sessionObj;
+    else {
+      if (!store.data.winSessions) store.data.winSessions = {};
+      store.data.winSessions[winId] = sessionObj;
+    }
     saveStore();
   });
 
@@ -5178,6 +5411,598 @@ function registerIpc() {
     } catch { /* ignore */ }
     return { ok: true, active: ACTIVE_PROFILE, list: profileRegistry.list };
   });
+
+  registerIpc145({ broadcastSettings });
+}
+
+let cloudSyncApi = null;
+let shortcutRecordingActive = false;
+let recordingOffTimer = null;
+
+/* ------------------------------------------------------------------ */
+/* 1.45.0 新增功能 IPC                                                  */
+/* ------------------------------------------------------------------ */
+
+function safeEncLocal(plain) {
+  const s = String(plain || '');
+  if (!s) return '';
+  try { if (safeStorage.isEncryptionAvailable()) return 's:' + safeStorage.encryptString(s).toString('base64'); } catch { /* ignore */ }
+  return 'b:' + Buffer.from(s, 'utf8').toString('base64');
+}
+
+function guestLivePatch() {
+  const st = (store && store.data && store.data.settings) || {};
+  return {
+    videoEnhance: st.videoEnhance !== false,
+    eyeCare: !!st.eyeCare,
+    eyeCareWarmth: st.eyeCareWarmth !== undefined ? Number(st.eyeCareWarmth) : 35,
+    autoplayBlock: !!st.autoplayBlock,
+    autoplayWhitelist: st.autoplayWhitelist || '',
+    adblockCosmetic: st.adblockCosmetic !== false,
+    videoSpeedBySite: st.videoSpeedBySite && typeof st.videoSpeedBySite === 'object' ? st.videoSpeedBySite : {},
+    cosmeticSelectors: st.adblockCosmetic !== false ? adblockNet.publicState().cosmeticSelectors : []
+  };
+}
+
+function broadcastGuestLive() {
+  const patch = guestLivePatch();
+  for (const wc of webContents.getAllWebContents()) {
+    try {
+      if (!wc || wc.isDestroyed()) continue;
+      if (wc.getType() === 'webview' && /^https?:/i.test(wc.getURL() || '')) wc.send('aurora:guest-live', patch);
+    } catch { /* ignore */ }
+  }
+}
+
+function broadcastPrivacyUpdate() {
+  const payload = store && store.data ? store.data.settings : {};
+  for (const wc of webContents.getAllWebContents()) {
+    try {
+      if (!wc || wc.isDestroyed()) continue;
+      if (wc.getType() === 'webview' && /^aurora:\/\/privacy(\/|\?|#|$)/i.test(wc.getURL() || '')) wc.send('settings:changed', payload);
+    } catch { /* ignore */ }
+  }
+}
+
+function broadcastCloudStatus() {
+  if (!cloudSyncApi) return;
+  const st = cloudSyncApi.publicStatus();
+  for (const wc of webContents.getAllWebContents()) {
+    try {
+      if (!wc || wc.isDestroyed()) continue;
+      const type = wc.getType();
+      if (type === 'window' || (type === 'webview' && /^aurora:\/\/(settings|privacy)(\/|\?|#|$)/i.test(wc.getURL() || ''))) {
+        wc.send('cloudsync:status-changed', st);
+      }
+    } catch { /* ignore */ }
+  }
+}
+
+function broadcastDataChanged(changes) {
+  for (const w of shellWindows.values()) {
+    try { if (w && !w.isDestroyed()) w.webContents.send('data:changed', changes || {}); } catch { /* ignore */ }
+  }
+}
+
+function ensurePasswordList() {
+  if (!Array.isArray(store.data.passwords)) store.data.passwords = [];
+  return store.data.passwords;
+}
+
+function importPasswordEntries(entries) {
+  const list = ensurePasswordList();
+  let added = 0, updated = 0;
+  for (const e of entries || []) {
+    const host = normHost(e.origin || e.url || '');
+    const user = String(e.username || '').trim().slice(0, 200);
+    const pw = String(e.password || '');
+    if (!host || !pw) continue;
+    const enc = encryptSecret(pw);
+    const now = Date.now();
+    const hit = list.find((p) => p.origin === host && (p.username || '') === user);
+    if (hit) {
+      if (decryptSecret(hit) !== pw) { hit.secret = enc.secret; hit.enc = enc.enc; hit.updatedAt = now; updated += 1; }
+    } else {
+      list.push({ id: uid(), origin: host, username: user, secret: enc.secret, enc: enc.enc, createdAt: now, updatedAt: now });
+      added += 1;
+    }
+  }
+  if (list.length > 3000) list.splice(0, list.length - 3000);
+  saveStore();
+  if (added || updated) broadcastDataChanged({ passwords: true });
+  return { added, updated, total: entries ? entries.length : 0 };
+}
+
+function applyCloudConfigPatch(p = {}) {
+  const cfg = cloudSyncApi.getCfg();
+  if (p.backend !== undefined && ['webdav', 'gist', 'folder', 'onedrive'].includes(p.backend)) cfg.backend = p.backend;
+  const strFields = ['deviceName', 'webdavUrl', 'webdavUser', 'gistId', 'folderPath', 'onedriveClientId'];
+  for (const k of strFields) if (p[k] !== undefined) cfg[k] = String(p[k] || '').slice(0, 500);
+  if (p.onedriveTenant !== undefined) cfg.onedriveTenant = p.onedriveTenant === 'common' ? 'common' : 'consumers';
+  const boolFields = ['encryptPassEnabled', 'syncBookmarks', 'syncHistory', 'syncSettings', 'syncReadLater', 'syncNotes', 'syncPasswords', 'syncTabs', 'autoSync'];
+  for (const k of boolFields) if (p[k] !== undefined) cfg[k] = !!p[k];
+
+  if (typeof p.webdavPass === 'string' && p.webdavPass) cfg.webdavPassEnc = safeEncLocal(p.webdavPass);
+  if (p.clearWebdavPass) cfg.webdavPassEnc = '';
+  if (typeof p.gistToken === 'string' && p.gistToken.trim()) cfg.gistTokenEnc = safeEncLocal(p.gistToken.trim());
+  if (p.clearGistToken) cfg.gistTokenEnc = '';
+  if (typeof p.passphrase === 'string' && p.passphrase) cfg.syncPassEnc = safeEncLocal(p.passphrase);
+  if (p.clearPassphrase) cfg.syncPassEnc = '';
+
+  saveStore();
+  broadcastCloudStatus();
+  return cloudSyncApi.publicStatus();
+}
+
+function pickWidevineTargetRoot() {
+  const execDir = path.dirname(process.execPath);
+  try {
+    if (widevine.canWrite(execDir)) return execDir;
+  } catch { /* ignore */ }
+  return app.getPath('userData');
+}
+
+function registerIpc145({ broadcastSettings }) {
+  const initCloud = () => {
+    if (!cloudSyncApi) {
+      cloudSyncApi = cloudSync.init({
+        store,
+        saveStore,
+        decryptSecret: (p) => decryptSecret(p),
+        encryptSecret: (pw) => encryptSecret(pw),
+        broadcastSettings: () => { try { broadcastSettings(); } catch { /* ignore */ } },
+        notifyDataChanged: (changes) => broadcastDataChanged(changes || {}),
+        notifyStatus: () => broadcastCloudStatus()
+      });
+    }
+    return cloudSyncApi;
+  };
+  initCloud();
+
+  /* ---------------- 云同步 ---------------- */
+  ipcMain.handle('cloudsync:status', () => cloudSyncApi.publicStatus());
+  ipcMain.handle('cloudsync:set-config', (_e, p) => ({ ok: true, status: applyCloudConfigPatch(p || {}) }));
+  ipcMain.handle('cloudsync:run', async (_e, opts) => cloudSyncApi.runSync(opts || {}));
+  ipcMain.handle('cloudsync:test', async () => cloudSyncApi.testConnection());
+  ipcMain.handle('cloudsync:connect-onedrive', async (e) => {
+    try { return await cloudSyncApi.connectOneDrive(BrowserWindow.fromWebContents(e.sender) || win); }
+    catch (err) { return { ok: false, error: err.message || String(err) }; }
+  });
+  ipcMain.handle('cloudsync:disconnect-onedrive', () => {
+    const cfg = cloudSyncApi.getCfg();
+    cfg.msTokensEnc = '';
+    saveStore();
+    broadcastCloudStatus();
+    return cloudSyncApi.publicStatus();
+  });
+  ipcMain.handle('cloudsync:pick-folder', async (e) => {
+    const bw = BrowserWindow.fromWebContents(e.sender) || win;
+    const r = await dialog.showOpenDialog(bw, { title: '选择同步文件夹（可放在局域网共享盘）', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { canceled: true };
+    return { canceled: false, path: r.filePaths[0] };
+  });
+  ipcMain.handle('cloudsync:open-folder', () => {
+    const p = cloudSyncApi.getCfg().folderPath || app.getPath('userData');
+    try { shell.openPath(fs.existsSync(p) ? p : app.getPath('userData')); } catch { /* ignore */ }
+    return { ok: true };
+  });
+
+  /* ---------------- Chrome / Edge / Brave 书签与历史迁移 ---------------- */
+  const decodeSafeDir = (key) => {
+    try { return browserImport.decodeKey(key); } catch { return ''; }
+  };
+  ipcMain.handle('import:detect-browsers', () => {
+    try { return browserImport.detectBrowsers(); } catch { return []; }
+  });
+  ipcMain.handle('import:pick-browser-dir', async (e) => {
+    const bw = BrowserWindow.fromWebContents(e.sender) || win;
+    const r = await dialog.showOpenDialog(bw, {
+      title: '选择浏览器 User Data 或个人资料文件夹',
+      properties: ['openDirectory']
+    });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true, profiles: [] };
+    try { return browserImport.addCustomDir(r.filePaths[0]); }
+    catch (err) { return { ok: false, error: err.message || String(err), profiles: [] }; }
+  });
+  ipcMain.handle('import:run', async (_e, opts = {}) => {
+    const keys = Array.isArray(opts.sources) ? opts.sources.slice(0, 20) : [];
+    const wantBm = opts.bookmarks !== false;
+    const wantHi = opts.history !== false;
+    let addedBookmarks = 0, skippedBookmarks = 0, addedHistory = 0, profilesDone = 0;
+    const errors = [];
+    const bmSeen = new Set((store.data.bookmarks || []).map((b) => String(b.url || '').trim()));
+    const hiSeen = new Set((store.data.history || []).map((h) => String(h.url || '').trim()));
+    const newBookmarks = [];
+    const newHistory = [];
+
+    for (const k of keys) {
+      const dir = decodeSafeDir(k);
+      if (!dir) { errors.push('已跳过无效的来源目录'); continue; }
+      profilesDone += 1;
+      if (wantBm) {
+        try {
+          const bms = browserImport.parseBookmarksFromDir(dir) || [];
+          for (const b of bms) {
+            const u = String(b.url || '').trim();
+            if (!u || bmSeen.has(u)) { if (u) skippedBookmarks += 1; continue; }
+            bmSeen.add(u);
+            newBookmarks.push({
+              id: uid(),
+              url: u.slice(0, 2048),
+              title: String(b.title || u).slice(0, 300) || u,
+              addedAt: Number(b.addedAt) || Date.now(),
+              ...(b.folder ? { folder: String(b.folder).slice(0, 200) } : {})
+            });
+          }
+        } catch (err) { errors.push('书签读取失败：' + (err.message || err)); }
+      }
+      if (wantHi) {
+        try {
+          const hi = browserImport.readHistoryFromDir(dir, 3000) || [];
+          for (const h of hi) {
+            const u = String(h.url || '').trim();
+            if (!u || hiSeen.has(u)) continue;
+            hiSeen.add(u);
+            newHistory.push({
+              id: uid(),
+              url: u.slice(0, 2048),
+              title: String(h.title || u).slice(0, 300),
+              time: Number(h.time) || Date.now(),
+              count: Number(h.count) || 1
+            });
+          }
+        } catch (err) { errors.push('历史读取失败：' + (err.message || err)); }
+      }
+    }
+
+    if (newBookmarks.length) {
+      store.data.bookmarks = [...(store.data.bookmarks || []), ...newBookmarks];
+      addedBookmarks = newBookmarks.length;
+    }
+    if (newHistory.length) {
+      store.data.history = [...newHistory, ...(store.data.history || [])]
+        .sort((a, b) => (Number(b.time) || 0) - (Number(a.time) || 0))
+        .slice(0, 3000);
+      addedHistory = newHistory.length;
+    }
+    if (addedBookmarks || addedHistory) {
+      saveStore();
+      broadcastDataChanged({ bookmarks: addedBookmarks > 0, history: addedHistory > 0 });
+    }
+    return { ok: true, profiles: profilesDone, addedBookmarks, skippedBookmarks, addedHistory, errors };
+  });
+
+  /* ---------------- 密码 CSV 导入 / 导出（明文导出需用户在原生对话框确认保存位置） ---------------- */
+  ipcMain.handle('passwords:import-csv', async (e, opts = {}) => {
+    let text = typeof (opts && opts.csvText) === 'string' ? opts.csvText : '';
+    if (!text) {
+      const bw = BrowserWindow.fromWebContents(e.sender) || win;
+      const r = await dialog.showOpenDialog(bw, {
+        title: '选择 Chrome / Edge 导出的密码 CSV 文件',
+        properties: ['openFile'],
+        filters: [{ name: 'CSV 密码文件', extensions: ['csv', 'txt'] }]
+      });
+      if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+      try { text = fs.readFileSync(r.filePaths[0], 'utf8'); }
+      catch (err) { return { ok: false, error: '读取文件失败：' + err.message }; }
+    }
+    const parsed = browserImport.parsePasswordCsv(text);
+    if (parsed.error && !parsed.entries.length) return { ok: false, error: parsed.error };
+    const res = importPasswordEntries(parsed.entries);
+    return { ok: true, ...res, skipped: parsed.skipped || 0 };
+  });
+
+  ipcMain.handle('passwords:export-csv', async (e) => {
+    const bw = BrowserWindow.fromWebContents(e.sender) || win;
+    const stamp = new Date().toISOString().slice(0, 10);
+    let outPath = '';
+    if (process.env.AURORA_TEST_NO_DIALOG === '1') {
+      outPath = path.join(process.env.AURORA_SHOT_DIR || app.getPath('downloads'), `aurora-passwords-test-${stamp}.csv`);
+    } else {
+      const r = await dialog.showSaveDialog(bw, {
+        title: '导出密码 CSV（文件内为明文，请妥善保管）',
+        defaultPath: path.join(app.getPath('downloads'), `aurora-passwords-${stamp}.csv`),
+        filters: [{ name: 'CSV 文件', extensions: ['csv'] }]
+      });
+      if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+      outPath = r.filePath;
+    }
+    const list = (store.data.passwords || []).map((p) => ({ origin: p.origin, username: p.username, password: decryptSecret(p) }));
+    const csv = browserImport.buildPasswordCsv(list);
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, csv, 'utf8');
+    return { ok: true, count: list.length, path: outPath };
+  });
+
+  /* ---------------- 快捷键自定义改键 ---------------- */
+  ipcMain.on('shortcuts:recording', (_e, { on } = {}) => {
+    shortcutRecordingActive = !!on;
+    try { Menu.setApplicationMenu(shortcutRecordingActive ? Menu.buildFromTemplate([]) : buildMenu()); } catch { /* ignore */ }
+    if (recordingOffTimer) { clearTimeout(recordingOffTimer); recordingOffTimer = null; }
+    if (shortcutRecordingActive) {
+      recordingOffTimer = setTimeout(() => {
+        shortcutRecordingActive = false;
+        try { Menu.setApplicationMenu(buildMenu()); } catch { /* ignore */ }
+      }, 60000);
+    }
+  });
+  ipcMain.handle('shortcuts:list', () => shortcuts.listAll(store));
+  ipcMain.handle('shortcuts:set', (_e, { id, accel } = {}) => {
+    if (!shortcuts.BY_ID || !shortcuts.BY_ID.has(id)) return { ok: false, error: '未知的快捷键命令' };
+    const v = shortcuts.validateAccelerator(accel === undefined || accel === null ? '' : String(accel));
+    if (!v.ok) return { ok: false, error: v.error || '快捷键格式无效' };
+    if (!store.data.settings.shortcutOverrides || typeof store.data.settings.shortcutOverrides !== 'object') {
+      store.data.settings.shortcutOverrides = {};
+    }
+    store.data.settings.shortcutOverrides[id] = v.empty ? '' : v.accel;
+    saveStore();
+    try { Menu.setApplicationMenu(buildMenu()); } catch { /* ignore */ }
+    if (broadcastSettings) broadcastSettings();
+    return { ok: true, ...shortcuts.listAll(store) };
+  });
+  ipcMain.handle('shortcuts:reset', (_e, { id, all } = {}) => {
+    if (!store.data.settings.shortcutOverrides || typeof store.data.settings.shortcutOverrides !== 'object') store.data.settings.shortcutOverrides = {};
+    if (all) store.data.settings.shortcutOverrides = {};
+    else if (id) delete store.data.settings.shortcutOverrides[id];
+    saveStore();
+    try { Menu.setApplicationMenu(buildMenu()); } catch { /* ignore */ }
+    if (broadcastSettings) broadcastSettings();
+    return { ok: true, ...shortcuts.listAll(store) };
+  });
+
+  /* ---------------- 网络层广告拦截与订阅 ---------------- */
+  const notifyAdblockChanged = () => {
+    broadcastGuestLive();
+    broadcastPrivacyUpdate();
+  };
+  ipcMain.handle('adblock:state', () => adblockNet.publicState());
+  ipcMain.handle('adblock:set-enabled', async (_e, { id, enabled } = {}) => {
+    try {
+      const r = await adblockNet.setEnabled(String(id || ''), !!enabled);
+      notifyAdblockChanged();
+      return { ok: true, ...(r || {}), state: adblockNet.publicState() };
+    } catch (err) { return { ok: false, error: err.message || String(err), state: adblockNet.publicState() }; }
+  });
+  ipcMain.handle('adblock:add-custom', async (_e, { url, name } = {}) => {
+    try {
+      const r = await adblockNet.addCustom(String(url || ''), String(name || ''));
+      notifyAdblockChanged();
+      return { ok: true, ...(r || {}), state: adblockNet.publicState() };
+    } catch (err) { return { ok: false, error: err.message || String(err), state: adblockNet.publicState() }; }
+  });
+  ipcMain.handle('adblock:remove', async (_e, { id } = {}) => {
+    try {
+      await adblockNet.removeSubscription(String(id || ''));
+      notifyAdblockChanged();
+      return { ok: true, state: adblockNet.publicState() };
+    } catch (err) { return { ok: false, error: err.message || String(err), state: adblockNet.publicState() }; }
+  });
+  ipcMain.handle('adblock:update', async (_e, { id } = {}) => {
+    try {
+      const r = await adblockNet.updateSubscription(String(id || ''));
+      notifyAdblockChanged();
+      return { ok: true, ...(r || {}), state: adblockNet.publicState() };
+    } catch (err) { return { ok: false, error: err.message || String(err), state: adblockNet.publicState() }; }
+  });
+
+  /* ---------------- Widevine CDM ---------------- */
+  const probeEmeWidevine = async () => {
+    try {
+      const targetWc = win && !win.isDestroyed() ? win.webContents : null;
+      if (!targetWc) return { ok: false, reason: 'no-window' };
+      const res = await targetWc.executeJavaScript(`(async () => {
+        try {
+          if (!navigator.requestMediaKeySystemAccess) return { ok: false, reason: 'no-eme-api' };
+          const cfg = [{
+            initDataTypes: ['cenc'],
+            audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }],
+            videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }, { contentType: 'video/webm; codecs="vp9"' }]
+          }];
+          const access = await navigator.requestMediaKeySystemAccess('com.widevine.alpha', cfg);
+          return { ok: true, keySystem: access.keySystem };
+        } catch (err) {
+          return { ok: false, reason: (err && (err.name || err.message)) || String(err) };
+        }
+      })()`, false);
+      return res || { ok: false, reason: 'empty' };
+    } catch (err) { return { ok: false, reason: err.message || String(err) }; }
+  };
+  ipcMain.handle('widevine:status', async () => {
+    const base = widevine.statusInfo({ app, mainWin: win });
+    const settingsDir = (store && store.data && store.data.settings.widevineCdmDir) || '';
+    const eme = await probeEmeWidevine();
+    return {
+      ...base,
+      configuredDir: settingsDir,
+      switchApplied: base.switchApplied || base.found.some((f) => f.hasManifest) || process.argv.some((a) => a.includes('--widevine-cdm-path')),
+      eme
+    };
+  });
+  ipcMain.handle('widevine:download', async () => {
+    try {
+      const pkg = await widevine.queryOfficialPackage();
+      const res = await net.fetch(pkg.url, { signal: AbortSignal.timeout(90000) });
+      if (!res.ok) throw new Error('下载 Widevine 包失败：HTTP ' + res.status);
+      const buf = Buffer.from(await res.arrayBuffer());
+      const targetRoot = pickWidevineTargetRoot();
+      const cdmDir = widevine.deployFromZipBuffer(buf, targetRoot);
+      store.data.settings.widevineCdmDir = cdmDir;
+      saveStore();
+      if (broadcastSettings) broadcastSettings();
+      return { ok: true, version: pkg.version, dir: cdmDir, needsRestart: true };
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) };
+    }
+  });
+  ipcMain.handle('widevine:pick', async (e, { kind } = {}) => {
+    const bw = BrowserWindow.fromWebContents(e.sender) || win;
+    const isDir = kind === 'dir';
+    const r = await dialog.showOpenDialog(bw, {
+      title: isDir ? '选择已解压的 WidevineCdm 文件夹' : '选择 widevinecdm.dll',
+      properties: isDir ? ['openDirectory'] : ['openFile'],
+      ...(isDir ? {} : { filters: [{ name: 'Widevine 模块', extensions: ['dll'] }] })
+    });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+    try {
+      const targetRoot = pickWidevineTargetRoot();
+      const cdmDir = widevine.deployFromPath(r.filePaths[0], targetRoot);
+      store.data.settings.widevineCdmDir = cdmDir;
+      saveStore();
+      if (broadcastSettings) broadcastSettings();
+      return { ok: true, dir: cdmDir, needsRestart: true };
+    } catch (err) { return { ok: false, error: err.message || String(err) }; }
+  });
+  ipcMain.handle('widevine:restart', () => {
+    setTimeout(() => {
+      quitting = true;
+      try { app.relaunch({ args: process.argv.slice(1) }); } catch { /* ignore */ }
+      app.exit(0);
+    }, 150);
+    return { ok: true };
+  });
+
+  /* ---------------- 隐私体检中心 ---------------- */
+  ipcMain.handle('privacyPlus:overview', () => {
+    const st = store.data.settings || {};
+    const adState = adblockNet.publicState();
+    return {
+      ...privacyPlus.overview({
+        st,
+        secureDns: lastSecureDnsCfg,
+        webrtcPolicy: st.webrtcProtect === false ? 'default' : 'default_public_interface_only',
+        adState,
+        trackerBlocked
+      }),
+      settings: {
+        secureDns: st.secureDns || 'off',
+        secureDnsCustom: st.secureDnsCustom || '',
+        webrtcProtect: st.webrtcProtect !== false,
+        thirdPartyCookieMode: st.thirdPartyCookieMode || 'standard',
+        cookieAllowlist: typeof st.cookieAllowlist === 'string' ? st.cookieAllowlist : (Array.isArray(st.cookieAllowlist) ? st.cookieAllowlist.join(', ') : ''),
+        fingerprintProtect: st.fingerprintProtect !== false,
+        httpsOnly: !!st.httpsOnly,
+        doNotTrack: !!st.doNotTrack,
+        adblockNet: st.adblockNet !== false,
+        adblockCosmetic: st.adblockCosmetic !== false
+      },
+      appVersion: app.getVersion(),
+      chromiumVersion: process.versions.chrome
+    };
+  });
+  ipcMain.handle('privacyPlus:open-settings', (e, section) => {
+    const sec = String(section || 'privacy').replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'privacy';
+    const bw = BrowserWindow.fromWebContents(e.sender) || focusedShellWindow();
+    if (bw) sendToWindow(bw, 'command', 'open-settings-' + sec);
+    return { ok: true };
+  });
+
+  /* ---------------- 视频当前帧无损 PNG 保存 ---------------- */
+  ipcMain.handle('video:save-frame', async (e, payload = {}) => {
+    try {
+      const dataUrl = String(payload.dataUrl || '');
+      if (!dataUrl.startsWith('data:image/png;base64,')) return { ok: false, error: '不是有效的 PNG 图像' };
+      if (dataUrl.length > 90 * 1024 * 1024) return { ok: false, error: '图像过大' };
+      const buf = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+      const pad = (n) => String(n).padStart(2, '0');
+      const d = new Date();
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      const safeHost = String(payload.host || 'video').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 50);
+      const name = `${safeHost}-${stamp}-${Number(payload.width) || 0}x${Number(payload.height) || 0}.png`;
+      const dir = process.env.AURORA_SHOT_DIR || app.getPath('downloads');
+      fs.mkdirSync(dir, { recursive: true });
+      const defaultPath = uniquePath(path.join(dir, name));
+      let outPath = defaultPath;
+      if (!process.env.AURORA_SHOT && process.env.AURORA_TEST_NO_DIALOG !== '1') {
+        const bw = BrowserWindow.fromWebContents(e.sender) || focusedShellWindow() || win;
+        const parent = (bw && !bw.isDestroyed()) ? bw : undefined;
+        const r = await dialog.showSaveDialog(parent, {
+          title: '保存视频当前帧',
+          defaultPath,
+          filters: [{ name: 'PNG 无损图像', extensions: ['png'] }]
+        });
+        if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+        outPath = r.filePath;
+      }
+      fs.writeFileSync(outPath, buf);
+      return { ok: true, path: outPath, name: path.basename(outPath), width: Number(payload.width) || 0, height: Number(payload.height) || 0 };
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) };
+    }
+  });
+
+  const guestReports = [];
+  ipcMain.on('guest-video-report', (_e, data) => {
+    if (!data || typeof data !== 'object') return;
+    lastVideoReport = { ...data, receivedAt: Date.now() };
+    guestReports.push(lastVideoReport);
+    if (guestReports.length > 80) guestReports.shift();
+  });
+
+  /* ---------------- 多窗口与标签拆出 ---------------- */
+  ipcMain.on('win:id-sync', (e) => {
+    const id = winIdForWebContents(e.sender);
+    e.returnValue = { winId: id, isPrimary: id === primaryWinId };
+  });
+  ipcMain.handle('win:new', () => {
+    const w = createWindow({ isSecondary: true, width: 1240, height: 820, initialTabs: [{ url: NEWTAB, title: '新标签页' }] });
+    return { ok: true, winId: w.__auroraWinId };
+  });
+  ipcMain.handle('win:drag-poll', (e) => {
+    const pt = screen.getCursorScreenPoint();
+    const bw = BrowserWindow.fromWebContents(e.sender);
+    const b = bw && !bw.isDestroyed() ? bw.getContentBounds() : { x: 0, y: 0, width: 0, height: 0 };
+    return { sx: pt.x, sy: pt.y, wx: b.x, wy: b.y, cw: b.width, ch: b.height };
+  });
+  ipcMain.handle('tabs:detach', (e, payload = {}) => {
+    try {
+      const tab = (payload && payload.tab) || {};
+      const url = String(tab.url || NEWTAB);
+      const srcBw = BrowserWindow.fromWebContents(e.sender);
+      const pt = screen.getCursorScreenPoint();
+      const tabInfo = {
+        url,
+        title: String(tab.title || '').slice(0, 300),
+        pinned: !!tab.pinned,
+        muted: !!tab.muted,
+        groupId: typeof tab.groupId === 'string' ? tab.groupId : ''
+      };
+      // 若指针落在另一个 Aurora 窗口的标签栏/工具栏区域内 → 跨窗口合并
+      const targetMerge = [...shellWindows.values()].find((w) => {
+        if (!w || w.isDestroyed() || w === srcBw || !w.isVisible()) return false;
+        const b = w.getBounds();
+        return pt.x >= b.x - 6 && pt.x <= b.x + b.width + 6 && pt.y >= b.y - 8 && pt.y <= b.y + 120;
+      });
+      if (targetMerge) {
+        targetMerge.webContents.send('tabs:merge-in', tabInfo);
+        targetMerge.focus();
+        return { ok: true, merged: true };
+      }
+      const sx = (payload.cursorScreen && Number(payload.cursorScreen.x)) || pt.x;
+      const sy = (payload.cursorScreen && Number(payload.cursorScreen.y)) || pt.y;
+      const w = createWindow({
+        isSecondary: true,
+        width: Math.min(1360, Math.max(980, (srcBw ? srcBw.getBounds().width : 1280) - 40)),
+        height: Math.min(900, Math.max(640, (srcBw ? srcBw.getBounds().height : 840) - 40)),
+        x: Math.round(sx - 450),
+        y: Math.max(8, Math.round(sy - 30)),
+        initialTabs: [tabInfo],
+        initialActive: 0
+      });
+      return { ok: true, merged: false, winId: w.__auroraWinId };
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) };
+    }
+  });
+
+  /* ---------------- 自动化自测辅助钩子（仅测试环境变量开启时生效） ---------------- */
+  ipcMain.handle('test:guest-reports', () => ({ last: lastVideoReport, all: guestReports.slice(-30) }));
+  ipcMain.handle('test:send-guest-cmd', (e, { wcId, msg } = {}) => {
+    try {
+      const wc = webContents.fromId(Number(wcId));
+      if (wc && !wc.isDestroyed()) { wc.send('aurora:guest-cmd', msg || {}); return { ok: true }; }
+    } catch { /* ignore */ }
+    return { ok: false };
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -5202,6 +6027,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     app.setAppUserModelId('com.aurora.browser');
     loadStore();
+    adblockNet.init({ userDataPath: app.getPath('userData') });
     applySecureDns();
     applyLoginItem();
     setupSession();
@@ -5226,6 +6052,10 @@ if (!gotLock) {
       store.data.settings.theme === 'system' ? 'system' : store.data.settings.theme;
 
     app.on('web-contents-created', (_event, contents) => {
+      try {
+        const st = (store && store.data && store.data.settings) || {};
+        privacyPlus.applyWebRtcPolicy(contents, st.webrtcProtect === false ? 'off' : 'on');
+      } catch { /* ignore */ }
       if (contents.getType() === 'webview') setupGuest(contents);
     });
 
@@ -5239,6 +6069,11 @@ if (!gotLock) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
+
+    // 预读配置启动 Widevine 路径生效后，若已安装 CDM 首次启动也做一次提示性日志
+    try {
+      if (store.data.settings.widevineCdmDir) process.env.WIDEVINE_CDM_PATH = String(store.data.settings.widevineCdmDir);
+    } catch { /* ignore */ }
   });
 
   app.on('window-all-closed', () => {

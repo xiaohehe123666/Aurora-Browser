@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>隐私体检 · Aurora</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233f3f46' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6L12 3z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="title-row">
+        <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6L12 3z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+        <div>
+          <h1>隐私体检</h1>
+          <p class="sub">所有检测均在本机完成 · 防护开关直接写入浏览器设置并实时生效</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-refresh" class="btn" type="button">重新检测</button>
+        <button id="btn-settings" class="btn" type="button">完整隐私设置</button>
+      </div>
+    </header>
+
+    <section class="stat-grid" aria-label="防护概览">
+      <div class="stat-card">
+        <div class="stat-label">综合防护状态</div>
+        <div class="stat-value"><span id="s-score">—</span><span class="unit"> / 100</span></div>
+        <div class="stat-note" id="s-score-note">正在读取本机配置…</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">本次会话拦截跟踪请求</div>
+        <div class="stat-value" id="s-trackers">0</div>
+        <div class="stat-note">常见统计 / 广告追踪域名后缀匹配</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">网络层广告拦截</div>
+        <div class="stat-value" id="s-ads">0</div>
+        <div class="stat-note" id="s-ads-note">内置精准广告服务器规则</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">第三方 Cookie 拦截</div>
+        <div class="stat-value" id="s-cookies">0</div>
+        <div class="stat-note" id="s-cookie-note">标准：仅拦截追踪 Cookie</div>
+      </div>
+    </section>
+
+    <div class="cols">
+      <section class="card">
+        <div class="card-head"><h2>网络与指纹防护</h2><span class="tag">实时生效</span></div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">安全 DNS（DNS over HTTPS）</div>
+            <div class="row-hint">通过加密 HTTPS 解析域名，避免运营商劫持与本地 DNS 明文窥探</div>
+          </div>
+          <div class="row-ctl col-ctl">
+            <select id="p-doh" class="select">
+              <option value="off">关闭（使用系统默认 DNS）</option>
+              <option value="automatic">自动（网络支持 DoH 时自动加密）</option>
+              <option value="cloudflare">Cloudflare（1.1.1.1）</option>
+              <option value="alidns">阿里 DNS（AliDNS）</option>
+              <option value="dnspod">腾讯 DNSPod（doh.pub）</option>
+              <option value="google">Google Public DNS</option>
+              <option value="quad9">Quad9（9.9.9.9）</option>
+              <option value="custom">自定义 DoH 地址…</option>
+            </select>
+            <input id="p-doh-custom" class="input hidden" type="text" placeholder="https://example.com/dns-query">
+            <div class="stat-note" id="s-dns-note">安全 DNS：系统默认 DNS</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">WebRTC 防内网 IP 泄漏</div>
+            <div class="row-hint">防止网页通过 WebRTC 读取本机 192.168.x.x 等局域网地址（不影响正常网页通话）</div>
+          </div>
+          <div class="row-ctl"><label class="switch"><input type="checkbox" id="p-webrtc"><span></span></label></div>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">第三方 Cookie 分级拦截</div>
+            <div class="row-hint">标准模式只拦已知广告追踪域名的第三方 Cookie；严格模式拦截所有跨站第三方 Cookie（登录回调已做保护）</div>
+          </div>
+          <div class="row-ctl col-ctl">
+            <select id="p-tpc" class="select">
+              <option value="standard">标准（推荐，兼容网站登录）</option>
+              <option value="strict">严格（拦截所有第三方 Cookie）</option>
+              <option value="off">关闭第三方 Cookie 拦截</option>
+            </select>
+            <input id="p-cookie-allow" class="input" type="text" title="多个白名单域名用逗号分隔" placeholder="白名单域名，如 example.com">
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">Canvas / WebGL 指纹防护</div>
+            <div class="row-hint">给画布像素读取叠加确定性的微弱噪点，让跨站脚本无法拼出同一台设备的固定画布指纹（刷新网页后生效）</div>
+          </div>
+          <div class="row-ctl"><label class="switch"><input type="checkbox" id="p-fp"><span></span></label></div>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">HTTPS-Only 优先</div>
+            <div class="row-hint">访问主页面时自动尝试把 http 升级为 https（局域网地址除外）</div>
+          </div>
+          <div class="row-ctl"><label class="switch"><input type="checkbox" id="p-https"><span></span></label></div>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">发送“请勿跟踪”（DNT: 1）</div>
+            <div class="row-hint">向网站声明不希望被跨站跟踪</div>
+          </div>
+          <div class="row-ctl"><label class="switch"><input type="checkbox" id="p-dnt"><span></span></label></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>网络层广告净化与规则订阅</h2><span class="tag">拦截请求，不靠猜 class</span></div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">网络层广告请求拦截</div>
+            <div class="row-hint">请求发出前直接拦截广告服务器域名与素材路径，主文档与视频流域名永不拦截</div>
+          </div>
+          <div class="row-ctl"><label class="switch"><input type="checkbox" id="p-adnet"><span></span></label></div>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-label">广告元素安全隐藏（兜底）</div>
+            <div class="row-hint">只隐藏明确的广告容器（Google 广告框、YouTube 广告槽等），任何包含视频播放器的元素永不隐藏</div>
+          </div>
+          <div class="row-ctl"><label class="switch"><input type="checkbox" id="p-adcos"><span></span></label></div>
+        </div>
+
+        <div class="sub-meta" id="ad-stats-line">规则引擎加载中…</div>
+        <div id="sub-list" class="sub-list"></div>
+
+        <div class="add-sub">
+          <input id="sub-name" class="input" type="text" placeholder="规则名称（可选）">
+          <input id="sub-url" class="input grow" type="text" placeholder="规则订阅 URL，例如 https://…/filter.txt">
+          <button id="btn-sub-add" class="btn btn-dark" type="button">添加并下载</button>
+        </div>
+        <div id="sub-msg" class="msg-line"></div>
+      </section>
+    </div>
+
+    <section class="card wide">
+      <div class="card-head">
+        <h2>本机环境指纹实测</h2>
+        <span class="tag">这是当前网站能读到的真实信息</span>
+      </div>
+      <div id="fp-grid" class="fp-grid"></div>
+      <div class="rtc-box">
+        <div class="rtc-head">
+          <div>
+            <div class="row-label">WebRTC 真实内网地址实测</div>
+            <div class="row-hint" id="rtc-note">通过创建本地 RTCPeerConnection 收集 ICE 候选地址，验证上面「WebRTC 防内网 IP 泄漏」是否真正生效</div>
+          </div>
+          <button id="btn-rtc" class="btn" type="button">重新实测</button>
+        </div>
+        <div id="rtc-result" class="rtc-result">正在检测…</div>
+      </div>
+    </section>
+
+    <footer class="foot">Aurora 极光浏览器 · 堇 · 隐私体检页不会上传任何本机数据</footer>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>

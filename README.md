@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 **Aurora** is a desktop-first browser built on Electron / Chromium: a quiet, solid-color interface with nothing unnecessary, yet with all the features you actually use every day — drag tabs to reorder them, drop in a Word / Excel / PPT / PDF file to edit it, and play music right beside the page.
 
-[![Version](https://img.shields.io/badge/version-1.44.1-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.45.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#download)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -51,6 +51,17 @@ English | [简体中文](README.zh-CN.md)
 - **Proxy settings & password generator**: follow system proxy, connect directly or set manual HTTP/HTTPS/SOCKS rules with a bypass list; generate strong random passwords (8–64 chars, per-class toggles) from the Passwords panel.
 - **Save page as PDF & multiple profiles**: export the current web page to a PDF file from the page menu; create up to 12 profiles with independent bookmarks, history, passwords, cookies and settings, and switch with one click (restarts Aurora).
 - **Multilingual interface**: switch instantly between 9 interface languages — Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian — from More → Interface language in the main menu; the language list in Settings stays in sync.
+- **Encrypted cloud sync (Desktop 1.45 / Android 1.15)**: sync bookmarks (with folder hierarchy), history, Read Later, settings, open-tab sessions and (optionally) your password vault across devices via **WebDAV** (Jianguoyun, Nextcloud, etc.), **GitHub private Gist**, **OneDrive** or a **local / shared folder**. Protected end-to-end with PBKDF2-SHA256 (120,000 iterations) + AES-256-GCM — the server only ever sees ciphertext, and wrong passwords are rejected cleanly. Open tabs on your other devices can be picked up and opened with one click. The Android 1.15 client reads and writes the exact same `aurora-sync-v1` format.
+- **Import from other browsers**: import bookmarks (preserving nested folders) and SQLite history from **Chrome, Edge and Brave**, plus password **CSV import and export**. Chrome's recent App-Bound local password encryption is respected — use the browser's official CSV password export, then import that CSV into Aurora.
+- **Network-level ad blocking with subscriptions**: block ad/tracker requests **before they leave the browser** using a built-in domain ruleset plus custom filter subscriptions (e.g. EasyList URLs) — no guessing at `class` names and no hiding video players. The legacy cosmetic class scanner stays off by default (`blockAds: false`), and media players are explicitly protected.
+- **Web video enhancer & autoplay guard**: remember playback speed per site with an on-video floating bar, capture the current frame as a lossless PNG, adjust brightness / contrast / saturation live; optional **autoplay blocking** pauses non-interactive videos behind a tappable play pill, with a customizable site allowlist.
+- **Tear-off tabs & multi-window**: drag a tab out to become its own browser window and merge windows; shortcuts and window IPC handle multiple shell windows cleanly.
+- **Widevine DRM support**: point Settings at a Widevine CDM folder (or let Aurora fetch it automatically) so DRM-protected video services can play in Aurora.
+- **Custom keyboard shortcuts**: rebind all 50 commands from Settings, with conflict checks and one-click restore to defaults.
+- **Address-bar site-search keywords**: type `b 关键词` for Bilibili, `gh` for GitHub, `zh` for Zhihu, `yt` for YouTube and more — 10 built-in keywords with `%s` query placeholders, fully editable in Settings.
+- **Secure DNS (DoH) & privacy toolkit**: choose Off / Automatic / Cloudflare / Google / Quad9 or a custom DoH URL; **WebRTC IP-leak protection**, **third-party cookie levels** (Standard / Strict wire-level header stripping / Off, with domain allowlist), **deterministic Canvas fingerprint noise**, and a grayscale privacy checkup page at `aurora://privacy` with a live score, fingerprint matrix and WebRTC leak test.
+- **Eye-care warm filter**: an adjustable warm overlay to reduce eye strain at night, toggled instantly without reloading pages.
+- **Android 1.15 catch-up**: native music player (search, LRC synced lyrics, favorites, queue, repeat/shuffle, background playback via a foreground media service with notification controls, mini player bar above the bottom bar), cross-device cloud sync, network-level ad blocking, Android system **Picture-in-Picture**, per-site video speed memory, eye-care warm filter, site-search keywords and Read Later.
 
 | Music player | Built-in document editor | Settings (DawnUI) |
 | --- | --- | --- |
@@ -64,9 +75,17 @@ Get the latest build from [Releases](https://github.com/xiaohehe123666/Aurora-Br
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.44.1.exe` | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.44.1.exe` | Portable build — just double-click to run |
-| Android | `Aurora-Browser-1.14.0-android.apk` | Android build (separate version number) |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Setup-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Setup-1.45.0.exe) | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Portable-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Portable-1.45.0.exe) | Portable build — just double-click to run |
+| Android | [`Aurora-Browser-1.15.0-android.apk`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-1.15.0-android.apk) | Android build 1.15.0 (separate version number) |
+
+### Known limits (please read)
+
+- **Widevine**: 4K / HDR playback depends on hardware VMP (Verified Media Path) certification — without VMP, services may cap resolution to HD/SD. Automatic CDM download requires access to `update.googleapis.com`.
+- **OneDrive sync**: no built-in Azure Client ID — register your own public client application in Microsoft Entra (Azure AD) and enter its Client ID in sync settings.
+- **Password CSV & Chrome App-Bound encryption**: Chrome protects its on-disk passwords with App-Bound encryption, so use the browser's official "Export passwords CSV" option and import that file. Exported CSV files contain plain-text passwords — keep them safe and delete them after importing.
+- **Canvas & privacy timing**: Canvas noise is injected into the top frame on `dom-ready`; reload open pages after changing privacy switches. Early inline scripts and nested iframes may not be covered.
+- **Android music & sync**: Android music uses public NetEase Cloud Music stream URLs — VIP-only or copyright-restricted tracks may refuse to play and show a clear notice. Android cloud sync supports WebDAV, GitHub Gist and local/SAF folders (use OneDrive on desktop).
 
 Website: <https://aurorab.cc.cd>
 
@@ -80,7 +99,7 @@ cd Aurora-Browser
 npm install
 npm start            # run in development mode
 npm run build        # create the portable folder: dist/Aurora Browser-win32-x64/Aurora Browser.exe
-npx electron-builder --win nsis   # build the installer: dist/installer/Aurora-Browser-Setup-<version>.exe
+npx electron-builder --win        # build NSIS + portable: dist/installer/Aurora-Browser-Setup-<version>.exe & Aurora-Browser-Portable-<version>.exe
 ```
 
 ## Project structure
@@ -91,6 +110,12 @@ src/
   preload.js         Web page preload script
   prefs-preload.js   Settings preload script
   music-main.js      Music main process (local library / NetEase Cloud Music / QQ Music)
+  cloud-sync.js      Encrypted WebDAV / Gist / OneDrive / folder cloud sync
+  adblock-net.js     Network-level ad blocking & subscriptions
+  privacy-plus.js    WebRTC, third-party cookies, DoH, Canvas fingerprint protection
+  widevine.js        Widevine CDM downloader and loader
+  shortcuts.js       Shortcut catalog & overrides
+  browser-import.js  Chrome/Edge/Brave bookmark & history import, password CSV
   extensions.js      Extension management
   ext-popup.js       Extension popup
   locales.js         Localized strings
@@ -118,7 +143,8 @@ docs/screenshots/    UI screenshots
 
 | Version | Highlights |
 | --- | --- |
-| **1.44.1** | Fixed auto ad-clean misidentifying video player state classes (d-showing, d-interrupting, ds-enabled, etc.) as ads on YouTube and other video sites; auto scan now protects video/audio containers, common web players, page main content and oversized layout wrappers. Genuine banner/ad-container rules and manual element picking remain unchanged. |
+| **1.45.0** | Encrypted cloud sync (WebDAV / Gist / OneDrive / folder, PBKDF2 + AES-256-GCM, cross-device tab handoff, interop with Android 1.15); Chrome/Edge/Brave bookmark (with folders) & history import + password CSV; MV3 extension compatibility layer & compatibility hints; network-level ad rules & subscriptions (no player hiding); web video speed memory / lossless PNG frame capture / color filters; autoplay guard with allowlist; tear-off tabs to separate windows; Widevine CDM support; custom keyboard shortcuts (fixed `tab-search` prefix collision); site-search keywords; DoH presets & custom DoH; WebRTC leak guard, third-party cookie levels, Canvas anti-fingerprinting and `aurora://privacy` privacy center; eye-care warm filter. Android **1.15.0**: native music player with synced lyrics, favorites, queue and background service + mini bar; matching encrypted cloud sync; network-level ad blocking; PiP; per-site video speed; eye-care filter; search keywords and Read Later |
+| **1.44.1** | Fixed auto ad-clean misidentifying video player state classes (`ad-showing`, `ad-interrupting`, `ads-enabled`, etc.) as ads on YouTube and other video sites; auto scan now protects video/audio containers, common web players, page main content and oversized layout wrappers. Genuine banner/ad-container rules and manual element picking remain unchanged. |
 | **1.44.0** | Selection toolbar (copy / read aloud / search / translate / highlight / Read Later / note); web-page read aloud bar with pause-resume-stop; Read Later panel and quick commands; optional AI sidebar (OpenAI-compatible endpoint, summarize page, translate body, Q&A); mouse gestures (right-drag L/R/U/D/UD/LR/RL/RD/LU) and super drag for links & selected text; tab hover previews with live thumbnails; web media sniffer with HLS (.m3u8) merger to .ts; screen recorder (screen/window → WebM); tracker blocking, HTTPS-Only and clear-on-exit switches; system/direct/manual proxy settings; secure password generator; Save page as PDF; up to 12 profiles with isolated data and one-click switch (relaunches). |
 | **1.43.1** | Main menu trimmed to 14 everyday entries; 22 secondary items — Split view, Draw, Reader view, Force dark mode, Install as app, Page translation language, Text recognition (OCR), QR scan from screenshot, etc. — moved into the More submenu, and the nested submenu hover-close bug is fixed. Added More → Interface language with 9 UI languages: Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, German, Spanish and Russian. Filled 323 missing UI strings and corrected key menu and zoom-control translations |
 | **1.43.0** | Incognito mode (isolated in-memory session, incognito bar, `Ctrl + Shift + N`, close all incognito tabs and clear session); force dark mode on web pages (moon button / `Ctrl + Alt + D`, remembered per site, restored across pages, images and videos unchanged); install a website as an app (dedicated window + desktop shortcut + Installed apps list); video picture-in-picture; tab search upgraded to a command palette (`Ctrl + Shift + A`, `>` commands, `@` workspaces) |

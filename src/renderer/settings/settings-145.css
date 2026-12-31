@@ -1,0 +1,91 @@
+/* 1.45.0 新增设置卡片样式：沿用 DawnUI 灰阶实色与发丝线，无渐变、无毛玻璃、无彩色阴影 */
+
+[hidden] { display: none !important; }
+
+.cs-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.pv-col-ctl {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 230px;
+}
+
+.cs-inline-ck {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text-2, #3f3f46);
+  cursor: pointer;
+  user-select: none;
+}
+.cs-inline-ck input { accent-color: #3f3f46; margin: 0; }
+
+.kw-list .row, .sc-list-145 .row, .bi-list-145 .row, .sub-list-145 .row {
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.kw-add-row {
+  width: 100%;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.kw-add-row .grow { flex: 1; min-width: 180px; width: auto; }
+.kw-row-inputs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.kw-row-inputs input { min-width: 0; }
+
+.sc-kbd-btn {
+  min-width: 128px;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+}
+.sc-kbd-btn.recording {
+  background: #18181b !important;
+  color: #ffffff !important;
+  border-color: #18181b !important;
+}
+:root[data-theme="dark"] .sc-kbd-btn.recording {
+  background: #f4f4f5 !important;
+  color: #18181b !important;
+  border-color: #f4f4f5 !important;
+}
+
+.sc-list-145 {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+#kw-list {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.bi-ck { accent-color: #3f3f46; }
+
+.bi-list-145, .sub-list-145 {
+  border-top: 1px solid var(--line-soft, rgba(128,128,128,0.12));
+}
+.bi-list-145:empty, .sub-list-145:empty { border-top: 0; }
+
+.sub-meta-line {
+  font-size: 11.5px;
+  color: var(--muted, #71717a);
+  margin-top: 3px;
+}
+
+.kw-head-row .row-hint b { font-weight: 500; }

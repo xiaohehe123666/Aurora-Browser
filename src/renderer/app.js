@@ -52,7 +52,15 @@
     { id: 'force-dark', label: '强制深色当前网页', keys: ['darkpage', 'force-dark', 'qiangzhi', '强制深色'], icon: 'moon', run: () => toggleForceDark(activeTab()) },
     { id: 'pip', label: '视频画中画', keys: ['pip', 'huazhonghua', '画中画'], icon: 'pip', run: () => togglePagePip(activeTab()) },
     { id: 'install-app', label: '把当前网页安装为应用', keys: ['install', 'pwa', 'app', '应用'], icon: 'app', run: () => installCurrentAsApp(activeTab()) },
-        { id: 'update', label: '检查更新', keys: ['update', 'gengxin', '更新'], icon: 'update', run: () => checkUpdateApp(true) }
+        { id: 'update', label: '检查更新', keys: ['update', 'gengxin', '更新'], icon: 'update', run: () => checkUpdateApp(true) },
+    { id: 'new-window', label: '新建浏览器窗口', keys: ['window', 'chuangkou', '窗口'], icon: 'app', run: () => api.win.create() },
+    { id: 'privacy-checkup', label: '打开隐私体检中心', keys: ['privacy', 'yinsi', 'tijian', '隐私', '体检', 'doh', 'cookie'], icon: 'shield', run: () => openPrivacyTab() },
+    { id: 'eye-care', label: '开关护眼暖色模式', keys: ['eyecare', 'huyan', '护眼', 'warm', '暖色'], icon: 'eye', run: () => toggleEyeCare() },
+    { id: 'video-speed-up', label: '当前网页视频加速 0.25x', keys: ['speed', 'jiasu', '加速', '倍速', 'vup'], icon: 'play', run: () => guestVideoCmd('speed-up') },
+    { id: 'video-speed-down', label: '当前网页视频减速 0.25x', keys: ['slow', 'jiansu', '减速', 'vdown'], icon: 'play', run: () => guestVideoCmd('speed-down') },
+    { id: 'video-speed-normal', label: '恢复当前网页视频 1.0 倍速', keys: ['normal', '1x', 'yuansu', '原速'], icon: 'play', run: () => guestVideoCmd('speed-normal') },
+    { id: 'video-shot', label: '无损截取当前视频帧（PNG）', keys: ['frame', 'shot', 'jiezhen', '截帧'], icon: 'app', run: () => guestVideoCmd('shot') },
+    { id: 'video-filter', label: '视频画面滤镜（亮度 / 对比度 / 饱和度）', keys: ['filter', 'lvjing', '滤镜', '亮度'], icon: 'eye', run: () => guestVideoCmd('toggle-filter') }
   ];
 
   function matchQuickCommands(query) {
@@ -408,6 +416,7 @@
     if (state.ext && state.ext.newTab && url === state.ext.newTab.url) return '';
     if (isMapUrl(url)) return t('地图');
         if (isGuideUrl(url)) return t('新功能新手指南');
+    if (/^aurora:\/\/privacy(\/|\?|#|$)/i.test(url)) return t('隐私体检');
     if (isSettingsUrl(url)) return t('设置');
     if (/^file:\/\//i.test(url)) return decodeURI(url.replace(/^file:\/\//, ''));
     if (/^about:/i.test(url)) return url;
@@ -425,9 +434,19 @@
     if (/^aurora:\/\/newtab$/i.test(raw)) return NEWTAB;
     if (/^aurora:\/\/map(\/|\?|$)/i.test(raw)) return MAP_URL;
     if (/^aurora:\/\/guide(\/|\?|$)/i.test(raw)) return raw;
+    if (/^aurora:\/\/privacy(\/|\?|#|$)/i.test(raw)) return raw;
     if (isSettingsUrl(raw)) return raw;
     if (isMusicUrl(raw)) return raw;
-        if (/^(https?|file|about|data|chrome|chrome-extension|view-source):/i.test(raw)) return raw;
+    if (state.settings && state.settings.searchKeywordEnable !== false) {
+      const kwMatch = raw.match(/^([a-zA-Z0-9]{1,16})\s+([\s\S]+)$/);
+      if (kwMatch) {
+        const list = Array.isArray(state.settings.searchKeywords) ? state.settings.searchKeywords : [];
+        const kw = kwMatch[1].toLowerCase();
+        const hit = list.find((k) => k && String(k.keyword || '').toLowerCase() === kw && String(k.url || '').includes('%s'));
+        if (hit) return String(hit.url).replace(/%s/g, encodeURIComponent(kwMatch[2].trim()));
+      }
+    }
+    if (/^(https?|file|about|data|chrome|chrome-extension|view-source):/i.test(raw)) return raw;
     if (/^localhost(:\d+)?(\/|$)/i.test(raw) ||
         /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$)/.test(raw)) return 'http://' + raw;
     const looksHost = /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(raw);
@@ -1555,7 +1574,7 @@
       state.split = null;
     }
 
-    if (tab.url && tab.url !== NEWTAB && !tab.incognito) {
+    if (tab.url && tab.url !== NEWTAB && !tab.incognito && !tab.__detaching) {
       state.closed.push(tab.url);
       if (state.closed.length > 15) state.closed.shift();
     }
@@ -2705,11 +2724,38 @@
         else if (pointer.x > hr.right - EDGE) host.scrollLeft += 10;
       }
       placeGhost(scale);
-      applyShifts(computeTarget());
+      if (!outsideTear) applyShifts(computeTarget());
+      else applyShifts(origIdx.get(tab));
       raf = requestAnimationFrame(tick);
     };
 
+    let outsideTear = false;
+    let tearActive = false;
+    let pollTimer = 0;
+    let pollBusy = false;
+    let dragEnded = false;
+
+    const updateOutsideState = () => {
+      if (!moved) { outsideTear = false; return; }
+      const hr = host.getBoundingClientRect();
+      outsideTear = vertical
+        ? (pointer.x < hr.left - 60 || pointer.x > hr.right + 60 || pointer.y < hr.top - 48 || pointer.y > hr.bottom + 54)
+        : (pointer.y < hr.top - 48 || pointer.y > hr.bottom + 58 || pointer.x < -44 || pointer.x > window.innerWidth + 44);
+      if (outsideTear !== tearActive) {
+        tearActive = outsideTear;
+        origin.classList.toggle('drag-tearoff', tearActive);
+        document.body.classList.toggle('tab-tearoff', tearActive);
+        if (tearActive) {
+          applyShifts(origIdx.get(tab));
+          if (ghost) { ghost.style.transition = 'opacity .12s ease'; ghost.style.opacity = '0.72'; }
+        } else if (ghost) {
+          ghost.style.opacity = '1';
+        }
+      }
+    };
+
     const onMove = (ev) => {
+      if (dragEnded) return;
       pointer = { x: ev.clientX, y: ev.clientY };
       if (!moved) {
         const dist = vertical ? Math.abs(ev.clientY - startY) : Math.abs(ev.clientX - startX);
@@ -2721,31 +2767,51 @@
         host.classList.add('tabs-dragging');
         makeGhost();
         placeGhost(1);
+        try { origin.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         raf = requestAnimationFrame(tick);
+        if (!pollTimer) {
+          pollTimer = setInterval(() => {
+            if (!moved || dragEnded || pollBusy) return;
+            pollBusy = true;
+            Promise.resolve(api.win.dragPoll()).then((p) => {
+              pollBusy = false;
+              if (!moved || dragEnded || !p) return;
+              pointer = { x: p.sx - p.wx, y: p.sy - p.wy };
+              updateOutsideState();
+            }).catch(() => { pollBusy = false; });
+          }, 70);
+        }
       }
+      updateOutsideState();
+    };
+
+    const cleanupDrag = () => {
+      dragEnded = true;
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('blur', onBlur);
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (ghost) { ghost.remove(); ghost = null; }
+      others.forEach((o) => { o.el.style.transition = ''; o.el.style.transform = ''; });
+      origin.classList.remove('drag-origin', 'drag-tearoff');
+      document.body.classList.remove('tab-dragging', 'tab-tearoff');
+      host.classList.remove('tabs-dragging');
     };
 
     const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      window.removeEventListener('blur', onUp);
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-      if (!moved) return;
-      if (!ghost) return;
-      ghost.remove();
-      ghost = null;
-
+      if (dragEnded) return;
+      const detachNow = moved && outsideTear && !tab.incognito;
+      if (!moved || detachNow) {
+        cleanupDrag();
+        if (detachNow) detachTabToWindow(tab);
+        return;
+      }
       /* 记下所有标签此刻的视觉位置（相邻标签可能还在让位动画中途） */
       const before = new Map();
       state.tabs.forEach((t) => { if (t.el) before.set(t, t.el.getBoundingClientRect()); });
       before.set(tab, { left: ghostX - (rect0.width * (ghostScale - 1)) / 2, top: ghostY - (rect0.height * (ghostScale - 1)) / 2, width: rect0.width, height: rect0.height });
-
-      /* 清掉让位样式与隐身的原标签，恢复正常布局 */
-      others.forEach((o) => { o.el.style.transition = ''; o.el.style.transform = ''; });
-      origin.classList.remove('drag-origin');
-      document.body.classList.remove('tab-dragging');
-      host.classList.remove('tabs-dragging');
+      cleanupDrag();
 
       /* 落位：更新 state 与 DOM 顺序 */
       const from = state.tabs.indexOf(tab);
@@ -2783,9 +2849,16 @@
       scheduleSessionSave();
     };
 
+    // 窗口失焦（Alt-Tab 等）只结束本次拖动，绝不把标签拆出去
+    const onBlur = () => {
+      if (dragEnded) return;
+      cleanupDrag();
+      scheduleSessionSave();
+    };
+
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-    window.addEventListener('blur', onUp);
+    window.addEventListener('blur', onBlur);
     e.preventDefault();
   }
 
@@ -2940,6 +3013,12 @@
         const msg = (e.args && e.args[0]) || {};
         if (msg.type === 'selection') onPageSelection(tab, msg);
         else if (msg.type === 'selection-clear') hideSelBar();
+        else if (msg.type === 'video-speed' && msg.host) {
+          const rate = Math.max(0.25, Math.min(16, Number(msg.rate) || 1));
+          const next = { ...((state.settings && state.settings.videoSpeedBySite) || {}), [String(msg.host)]: Math.round(rate * 100) / 100 };
+          state.settings = { ...(state.settings || {}), videoSpeedBySite: next };
+          try { api.store.setSettings({ videoSpeedBySite: next }); } catch { /* ignore */ }
+        }
       } else if (ch === 'aurora-gesture') {
         const msg = (e.args && e.args[0]) || {};
         onMouseGesture(tab, msg);
@@ -3537,6 +3616,61 @@
       return exists;
     }
     return createTab({ url: target });
+  }
+
+  /* ---------------- 1.45.0 隐私体检页 / 护眼 / 视频增强控制 ---------------- */
+  function isPrivacyUrl(url) {
+    return /^aurora:\/\/privacy(\/|\?|#|$)/i.test(String(url || ''));
+  }
+  function privacyUrl() {
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    return `aurora://privacy/?theme=${theme}`;
+  }
+  function openPrivacyTab() {
+    const exists = state.tabs.find((t) => isPrivacyUrl(t.url));
+    if (exists) {
+      activateTab(exists.id);
+      return exists;
+    }
+    const tab = createTab({ url: privacyUrl() });
+    tab.title = t('隐私体检');
+    paintTab(tab);
+    return tab;
+  }
+  function toggleEyeCare() {
+    const next = !state.settings.eyeCare;
+    saveSettings({ eyeCare: next });
+    showToast(next ? '护眼暖色模式已开启' : '护眼暖色模式已关闭');
+  }
+  function guestVideoCmd(action, extra) {
+    const tab = activeTab();
+    if (!tab || !tab.view) { showToast('请先切到普通网页标签'); return; }
+    try { tab.view.send('aurora:guest-cmd', Object.assign({ type: 'video', action }, extra || {})); } catch { /* ignore */ }
+  }
+
+  /* 标签拆成独立窗口 / 合并到指针所在窗口 */
+  async function detachTabToWindow(tab) {
+    if (!tab) return { ok: false, error: 'no-tab' };
+    const info = {
+      tab: {
+        url: tab.url || NEWTAB,
+        title: tab.title || '',
+        pinned: !!tab.pinned,
+        muted: !!tab.muted,
+        groupId: tab.groupId || ''
+      }
+    };
+    try {
+      const r = await api.win.detachTab(info);
+      if (r && r.ok) {
+        tab.__detaching = true;
+        closeTab(tab.id);
+        scheduleSessionSave();
+      }
+      return r || { ok: false };
+    } catch (err) {
+      return { ok: false, error: String(err && err.message || err) };
+    }
   }
 
   function isSettingsUrl(url) {
@@ -4605,13 +4739,14 @@
             <span class="ext-badges"></span>
           </div>
           <div class="ext-desc">${escapeHtml(extText(item, meta).desc || t('没有填写说明'))}</div>
-          ${item.legacy ? `<div class="ext-hint">${t('旧版格式的插件在当前内核里后台无法运行，建议换用新版')}</div>` : ''}
+          ${item.legacy ? `<div class="ext-hint">${t('旧版格式的插件在当前内核里后台无法运行，建议换用新版')}</div>` : (item.compat && item.compat.notes && item.compat.notes.length ? `<div class="ext-hint">${item.compat.notes.map((n) => escapeHtml(n)).join('；')}</div>` : '')}
           <div class="ext-actions"></div>
         </div>`;
 
       const badges = row.querySelector('.ext-badges');
       if (badges && window.DawnUI) {
         if (item.builtin) badges.appendChild(window.DawnUI.badge(t('内置')));
+        if (!item.legacy && item.mv === 3) badges.appendChild(window.DawnUI.badge(item.compat && item.compat.dnr ? 'MV3 · DNR' : 'MV3'));
         if (item.legacy) badges.appendChild(window.DawnUI.badge('MV2', 'warn'));
         if (item.error) badges.appendChild(window.DawnUI.badge(t('加载失败')));
       }
@@ -6904,6 +7039,7 @@
     showMenu([
       { label: '重新加载', icon: SVG.reload, action: () => viewCall(tab, 'reload'), disabled: !tab.view },
       { label: '复制标签页', icon: SVG.copy, action: () => duplicateTab(tab) },
+      { label: '移动到新窗口', action: () => detachTabToWindow(tab) },
       { label: '复制页面地址', action: () => copyText(tab.url) },
       { label: tab.pinned ? '取消固定标签页' : '固定标签页', disabled: tab.incognito, action: () => togglePin(tab) },
       { label: tab.muted ? '取消静音' : '静音标签页', action: () => toggleMute(tab) },
@@ -9838,14 +9974,26 @@
       switchTranslateTarget(name.slice('translate-to:'.length));
       return;
     }
-    if (name.startsWith('tab-')) {
+    if (/^tab-\d+$/.test(name)) {
       const idx = parseInt(name.slice(4), 10) - 1;
       if (state.tabs[idx]) activateTab(state.tabs[idx].id);
       return;
     }
 
+    if (typeof name === 'string' && name.startsWith('open-settings-')) {
+      openSettingsTab(name.slice('open-settings-'.length));
+      return;
+    }
+
     switch (name) {
       case 'new-tab': createTab({}); break;
+      case 'new-window': api.win.create(); break;
+      case 'privacy-checkup': openPrivacyTab(); break;
+      case 'eye-care': toggleEyeCare(); break;
+      case 'video-speed-up': guestVideoCmd('speed-up'); break;
+      case 'video-speed-down': guestVideoCmd('speed-down'); break;
+      case 'video-speed-normal': guestVideoCmd('speed-normal'); break;
+      case 'video-shot': guestVideoCmd('shot'); break;
       case 'new-private-tab': createTab({ incognito: true }); break;
       case 'close-tab': if (tab) closeTab(tab.id); break;
       case 'reopen-tab': reopenTab(); break;
@@ -10458,6 +10606,27 @@
     api.on('popup:close', () => { closeMenus(); closeSuggest(); });
     api.on('settings:changed', (s) => applyExternalSettings(s));
     api.on('data:cleared', () => { state.history = []; renderRecent(); });
+    api.on('tabs:merge-in', (info) => {
+      if (!info || !info.url) return;
+      createTab({ url: info.url, pinned: !!info.pinned, muted: !!info.muted, groupId: info.groupId || '' });
+      showToast('已从其他窗口并入标签页');
+    });
+    api.on('data:changed', async (changes) => {
+      try {
+        const fresh = await api.store.load();
+        if (!changes || changes.bookmarks !== false && (changes.bookmarks || !changes.history && !changes.passwords)) {
+          state.bookmarks = fresh.bookmarks || [];
+          try { renderBookmarksBar(); } catch { /* ignore */ }
+        }
+        if (!changes || changes.history || (!changes.bookmarks && !changes.passwords)) {
+          state.history = fresh.history || [];
+          try { renderRecent(); } catch { /* ignore */ }
+        }
+        if (els.panel && els.panel.classList.contains('open') && ['bookmarks', 'history', 'passwords'].includes(state.panel)) {
+          openPanel(state.panel);
+        }
+      } catch { /* ignore */ }
+    });
   }
 
   /* ------------------------------ 启动 ------------------------------ */
@@ -10555,6 +10724,14 @@
     // 调试入口（自动化截图与手测用）
     window.__aurora = {
       open: (url) => { navigateTab(activeTab(), url); return true; },
+      toUrl: (s) => toUrl(s),
+      openPrivacy: () => { const tb = openPrivacyTab(); return tb ? tb.id : ''; },
+      command: (name) => { handleCommand(name); return true; },
+      tabsInfo: () => state.tabs.map((t) => ({ id: t.id, url: t.url, title: t.title, pinned: !!t.pinned })),
+      activeTabId: () => state.activeId,
+      newTab: (opts) => { const tb = createTab(opts || {}); return tb ? tb.id : ''; },
+      closeTab: (id) => { closeTab(id); return true; },
+      detachTab: (id) => { const t = state.tabs.find((x) => x.id === id); return t ? detachTabToWindow(t) : Promise.resolve({ ok: false }); },
       openPath: (p) => { createTab({ url: toFileUrl(p) }); return true; },
       pdfState: () => {
         const tab = activeTab();

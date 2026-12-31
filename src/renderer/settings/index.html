@@ -8,6 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8f' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3Ccircle cx='9' cy='7' r='2.2' fill='%238a8a8f' stroke='none'/%3E%3Ccircle cx='15' cy='12' r='2.2' fill='%238a8a8f' stroke='none'/%3E%3Ccircle cx='7.5' cy='17' r='2.2' fill='%238a8a8f' stroke='none'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="shared/dawnui/dawn.css" />
 <link rel="stylesheet" href="settings.css" />
+<link rel="stylesheet" href="settings-145.css" />
 </head>
 <body>
 <header class="top">
@@ -98,6 +99,146 @@
       <!-- 账户与同步 -->
       <section class="sec" id="sec-account" data-sec="account">
         <h2 data-t="账户与同步">账户与同步</h2>
+        <div class="card" id="cs-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">云同步（多设备真实上传到云端）</span>
+              <span class="row-hint" id="cs-status-text">书签、历史、设置、稍后读、标签页与密码库可同步到云端；同步密码库时强制端到端加密</span>
+            </div>
+            <div class="row-ctl cs-btns">
+              <button class="btn primary" type="button" id="cs-run">立即同步</button>
+              <button class="btn" type="button" id="cs-test">测试连接</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">同步存储后端</span>
+              <span class="row-hint">数据存放在你自己的网盘 / Gist / 文件夹中，不经过任何第三方中转服务器</span>
+            </div>
+            <div class="row-ctl">
+              <select class="select" id="cs-backend">
+                <option value="webdav">WebDAV（坚果云 / Nextcloud / NAS）</option>
+                <option value="gist">GitHub Gist（私有 Gist）</option>
+                <option value="folder">本地 / 局域网共享文件夹</option>
+                <option value="onedrive">OneDrive（微软账户 AppFolder）</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">本设备名称</span>
+              <span class="row-hint">用于区分不同电脑同步上来的标签页现场</span>
+            </div>
+            <div class="row-ctl"><input class="set-input" id="cs-device" type="text" maxlength="40" placeholder="例如：书房电脑" /></div>
+          </div>
+
+          <div data-cs-pane="webdav">
+            <div class="row">
+              <div class="row-text"><span class="row-label">WebDAV 服务器地址</span><span class="row-hint">例如坚果云：https://dav.jianguoyun.com/dav/Aurora</span></div>
+              <div class="row-ctl"><input class="set-input" id="cs-wd-url" type="text" spellcheck="false" placeholder="https://dav.example.com/dav/" /></div>
+            </div>
+            <div class="row">
+              <div class="row-text"><span class="row-label">WebDAV 用户名</span><span class="row-hint">一般为账号邮箱</span></div>
+              <div class="row-ctl"><input class="set-input" id="cs-wd-user" type="text" spellcheck="false" autocomplete="off" placeholder="name@example.com" /></div>
+            </div>
+            <div class="row">
+              <div class="row-text"><span class="row-label">WebDAV 应用密码</span><span class="row-hint" id="cs-wd-pass-hint">密码经系统 safeStorage 加密保存在本机，不会明文写入配置</span></div>
+              <div class="row-ctl"><input class="set-input" id="cs-wd-pass" type="password" autocomplete="new-password" placeholder="输入第三方应用专用密码" /></div>
+            </div>
+          </div>
+
+          <div data-cs-pane="gist" hidden>
+            <div class="row">
+              <div class="row-text"><span class="row-label">GitHub Token</span><span class="row-hint">只需勾选 gist 权限的 Personal Access Token；用于读写你的私有 Gist</span></div>
+              <div class="row-ctl"><input class="set-input" id="cs-gist-token" type="password" autocomplete="new-password" placeholder="ghp_…（已保存则留空不改）" /></div>
+            </div>
+            <div class="row">
+              <div class="row-text"><span class="row-label">Gist ID</span><span class="row-hint">留空则首次同步时自动在你的 GitHub 创建一个私有 Gist</span></div>
+              <div class="row-ctl"><input class="set-input" id="cs-gist-id" type="text" spellcheck="false" placeholder="自动创建或填写已有 Gist ID" /></div>
+            </div>
+          </div>
+
+          <div data-cs-pane="folder" hidden>
+            <div class="row">
+              <div class="row-text"><span class="row-label">同步目录</span><span class="row-hint" id="cs-folder-path">尚未选择文件夹（多台电脑指向同一个局域网共享目录即可互通）</span></div>
+              <div class="row-ctl cs-btns">
+                <button class="btn" type="button" id="cs-pick-folder">选择文件夹</button>
+                <button class="btn ghost" type="button" id="cs-open-folder">打开</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-cs-pane="onedrive" hidden>
+            <div class="row">
+              <div class="row-text"><span class="row-label">Azure 应用 Client ID</span><span class="row-hint">需在微软 Azure 门户注册公共客户端应用（启用 Files.ReadWrite.AppFolder 权限）后填入应用程序(客户端) ID</span></div>
+              <div class="row-ctl"><input class="set-input" id="cs-od-client" type="text" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /></div>
+            </div>
+            <div class="row">
+              <div class="row-text"><span class="row-label">账户类型</span><span class="row-hint">个人账户选 consumers；工作学校账户或全部选 common</span></div>
+              <div class="row-ctl">
+                <select class="select" id="cs-od-tenant">
+                  <option value="consumers">个人 Microsoft 账户（consumers）</option>
+                  <option value="common">所有账户（common）</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-text"><span class="row-label">OneDrive 授权</span><span class="row-hint" id="cs-od-state">尚未连接 OneDrive</span></div>
+              <div class="row-ctl cs-btns">
+                <button class="btn" type="button" id="cs-od-connect">登录并授权</button>
+                <button class="btn ghost" type="button" id="cs-od-disconnect">断开</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">端到端加密口令</span>
+              <span class="row-hint">口令用于在本地加密数据（PBKDF2 + AES-256-GCM）后才上传，绝不上传口令本身；<b>同步密码库时必须设置</b></span>
+            </div>
+            <div class="row-ctl">
+              <input class="set-input" id="cs-passphrase" type="password" autocomplete="new-password" placeholder="设置同步加密口令（所有设备填同一个）" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">同步书签</span><span class="row-hint">合并去重，保留来源文件夹路径</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-sync-bookmarks" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">同步历史记录</span><span class="row-hint">按访问时间合并去重</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-sync-history" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">同步外观与通用设置</span><span class="row-hint">主题、缩放、搜索引擎、手势等白名单设置项</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-sync-settings" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">同步稍后读</span><span class="row-hint">阅读清单跨设备共享</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-sync-readlater" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">同步笔记</span><span class="row-hint">内置笔记内容同步</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-sync-notes" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">同步密码库（端到端加密）</span><span class="row-hint">强烈建议同时开启端到端加密口令；远端文件里密码永远是密文</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-sync-passwords" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">同步打开的标签页</span><span class="row-hint">其他设备可在同步后恢复本设备打开的标签页</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-sync-tabs" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text"><span class="row-label">自动定时同步</span><span class="row-hint">开启后在后台按周期自动同步（需要已配置好后端凭据与口令）</span></div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="cs-auto-sync" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">多设备密码与自动填充</span>
+              <span class="row-hint">同步完成后密码写入系统加密密码库，新设备上登录过的网站可直接自动填充；安卓 1.15.0 与桌面 1.45.0 使用同一套加密格式互通</span>
+            </div>
+          </div>
+        </div>
         <div class="card">
           <div class="acct" id="acct-box">
             <button class="acct-avatar" id="acct-avatar" type="button" data-tt="更换头像" aria-label="更换头像">
@@ -124,6 +265,12 @@
           <div class="acct-foot acct-foot-avatar" data-t="点击头像或「更换头像」可选择本地图片（PNG / JPG / WebP），也可以把图片直接拖到头像上，仅保存在本机">点击头像或「更换头像」可选择本地图片（PNG / JPG / WebP），也可以把图片直接拖到头像上，仅保存在本机</div>
         </div>
         <div class="card sync-card" id="sync-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">本地档案同步（旧版）</span>
+              <span class="row-hint">下方旧版同步仅在电脑本机记录同步快照，不上传云端，也不含密码；跨设备同步请使用上方「云同步（多设备真实上传到云端）」</span>
+            </div>
+          </div>
           <div class="row">
             <div class="row-text">
               <span class="row-label" data-t="同步书签">同步书签</span>
@@ -184,6 +331,67 @@
       <!-- 常规 -->
       <section class="sec" id="sec-general" data-sec="general">
         <h2 data-t="常规">常规</h2>
+        <div class="card" id="ve-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">网页视频增强工具条</span>
+              <span class="row-hint">鼠标移到视频上显示倍速加减、无损截帧（PNG）与亮度/对比度/饱和度面板；手动调节的倍速按网站自动记忆</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="ve-enable" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">自动播放拦截</span>
+              <span class="row-hint">非白名单网站在发生鼠标/键盘交互前若尝试自动播放音视频，会被自动暂停并弹出「已拦截自动播放 · 点击播放」按钮</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="ap-block" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">自动播放白名单</span>
+              <span class="row-hint">这些网站允许自动播放（逗号分隔域名，包含其子域名）</span>
+            </div>
+            <div class="row-ctl"><input class="set-input" id="ap-whitelist" type="text" placeholder="bilibili.com, youtube.com" /></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">视频快捷键</span>
+              <span class="row-hint">默认未绑定按键以免与网站冲突，可在下方「键盘快捷键」为加速、减速、恢复 1 倍速与无损截帧设置专属快捷键（如 Alt + 方向键）</span>
+            </div>
+            <div class="row-ctl"><button class="btn" type="button" id="ve-open-sc">前往设置快捷键</button></div>
+          </div>
+        </div>
+        <div class="card" id="wv-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">Widevine DRM 解密模块支持</span>
+              <span class="row-hint" id="wv-status-text">正在检测本机 Widevine 运行状态…</span>
+            </div>
+            <div class="row-ctl cs-btns">
+              <button class="btn primary" type="button" id="wv-download">自动下载安装</button>
+              <button class="btn" type="button" id="wv-pick-dll">选 DLL…</button>
+              <button class="btn" type="button" id="wv-pick-dir">选目录…</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">安装后重启生效</span>
+              <span class="row-hint">Widevine 组件由 Chromium 在启动时加载，部署完成后重启浏览器即可在支持 DRM 的站点启用播放</span>
+            </div>
+            <div class="row-ctl cs-btns">
+              <button class="btn" type="button" id="wv-recheck">重新检测</button>
+              <button class="btn" type="button" id="wv-restart">立即重启浏览器</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-hint">说明：Widevine 可提升腾讯视频、爱奇艺、优酷及部分海外平台的加密视频播放兼容性。Netflix 等平台的 4K / HDR 还受 Google VMP 硬件级认证限制，非官方认证的第三方浏览器通常只能达到平台允许的最高非 4K 档位，并非装上组件即可解锁 4K。</span>
+            </div>
+          </div>
+          <div class="row" id="wv-msg-row" hidden>
+            <div class="row-text"><span class="row-hint" id="wv-msg"></span></div>
+          </div>
+        </div>
         <div class="card">
           <div class="row">
             <div class="row-text">
@@ -294,6 +502,25 @@
         <div class="card">
           <div class="row">
             <div class="row-text">
+              <span class="row-label">护眼暖色模式</span>
+              <span class="row-hint">为所有网页叠加一层柔和暖色滤镜（可实时开关，也可在地址栏输入 &gt; 后输入“护眼”切换）</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="ec-enable" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">暖色浓度</span>
+              <span class="row-hint">数值越大色温越暖、越适合夜间阅读</span>
+            </div>
+            <div class="row-ctl pv-col-ctl">
+              <input type="range" id="ec-warmth" min="10" max="90" step="5" value="35" style="width:100%;accent-color:#52525b" />
+              <span class="row-hint" id="ec-warmth-val">35%</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
               <span class="row-label" data-t="主题">主题</span>
               <span class="row-hint" data-t="选择界面配色">选择界面配色</span>
             </div>
@@ -400,6 +627,30 @@
       <!-- 搜索与导航 -->
       <section class="sec" id="sec-nav" data-sec="nav">
         <h2 data-t="搜索与导航">搜索与导航</h2>
+        <div class="card" id="kw-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">地址栏站点搜索关键字</span>
+              <span class="row-hint">输入「关键字 + 空格 + 关键词」回车直达对应网站搜索，例如 b 你的名字、gh electron</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="kw-enable" /><span></span></label></div>
+          </div>
+          <div class="row kw-head-row">
+            <div class="row-text">
+              <span class="row-label">已配置的关键字模板</span>
+              <span class="row-hint">URL 中用 %s 代表搜索词（修改后点击该行任意空白处或离开输入框自动保存）</span>
+            </div>
+          </div>
+          <div id="kw-list" class="kw-list"></div>
+          <div class="row">
+            <div class="row-ctl kw-add-row">
+              <input class="set-input" id="kw-add-key" type="text" maxlength="12" placeholder="关键字，如 md" />
+              <input class="set-input" id="kw-add-name" type="text" maxlength="30" placeholder="名称，如 豆瓣" />
+              <input class="set-input grow" id="kw-add-url" type="text" spellcheck="false" placeholder="https://www.douban.com/search?cat=1002&q=%s" />
+              <button class="btn" type="button" id="kw-add-btn">添加</button>
+            </div>
+          </div>
+        </div>
         <div class="card">
           <div class="row">
             <div class="row-text">
@@ -547,6 +798,76 @@
         <div class="card">
           <div class="row">
             <div class="row-text">
+              <span class="row-label">隐私体检中心</span>
+              <span class="row-hint">可视化查看所有防护开关状态，并真实测量 WebRTC 内网 IP 泄漏、Canvas 指纹哈希、WebGL 显卡指纹等信息</span>
+            </div>
+            <div class="row-ctl"><button class="btn primary" type="button" id="pv-open-center">打开隐私体检页</button></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">WebRTC 防内网 IP 泄漏</span>
+              <span class="row-hint">阻止网页通过 WebRTC 读取 192.168.x.x 等局域网地址，可在「隐私体检中心」一键实测验证</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="pv-webrtc" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">第三方 Cookie 分级拦截</span>
+              <span class="row-hint">标准模式只拦截已知追踪域名的跨站 Cookie；严格模式拦截所有第三方 Cookie（保留常见登录跳转白名单）</span>
+            </div>
+            <div class="row-ctl pv-col-ctl">
+              <select class="select" id="pv-tpc">
+                <option value="standard">标准（推荐）</option>
+                <option value="strict">严格</option>
+                <option value="off">关闭</option>
+              </select>
+              <input class="set-input" id="pv-cookie-allow" type="text" placeholder="Cookie 白名单域名，逗号分隔" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">Canvas / WebGL 指纹防护</span>
+              <span class="row-hint">对画布像素读取加入按网站固定种子的微小确定性扰动，破坏跨站指纹追踪（同一网站多次读取保持一致）</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="pv-fp" /><span></span></label></div>
+          </div>
+        </div>
+        <div class="card" id="ad-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">网络层广告拦截</span>
+              <span class="row-hint">在请求发出前直接拦截广告服务器请求（主文档和视频流域名永不拦截），不再依赖猜测网页 class</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="ad-net-enable" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">精准广告槽安全隐藏（兜底）</span>
+              <span class="row-hint">仅隐藏明确的广告容器，任何包含视频、播放器或位于播放器内部的元素一律跳过保护</span>
+            </div>
+            <div class="row-ctl"><label class="switch"><input type="checkbox" id="ad-cos-enable" /><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">广告拦截规则统计</span>
+              <span class="row-hint" id="ad-stat-line">正在加载规则引擎…</span>
+            </div>
+          </div>
+          <div id="ad-sub-list" class="sub-list-145"></div>
+          <div class="row">
+            <div class="row-ctl kw-add-row">
+              <input class="set-input" id="ad-sub-name" type="text" style="width:110px;flex:none" placeholder="规则名称（可选）" />
+              <input class="set-input grow" id="ad-sub-url" type="text" spellcheck="false" placeholder="自定义 EasyList 规则订阅 URL（https://…）" />
+              <button class="btn" type="button" id="ad-sub-add">添加并下载</button>
+            </div>
+          </div>
+          <div class="row" id="ad-sub-msg-row" hidden>
+            <div class="row-text"><span class="row-hint" id="ad-sub-msg"></span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
               <span class="row-label" data-t="发送「请勿跟踪」请求">发送「请勿跟踪」请求</span>
               <span class="row-hint" data-t="向网站发送 DNT 信号，表达不愿被跟踪">向网站发送 DNT 信号，表达不愿被跟踪</span>
             </div>
@@ -562,11 +883,22 @@
             <div class="row-ctl">
               <select class="select" id="p-dns">
                 <option value="off" data-t="关闭（使用系统设置）">关闭（使用系统设置）</option>
+                <option value="automatic">自动（支持的网络自动启用 DoH）</option>
                 <option value="cloudflare">Cloudflare</option>
                 <option value="alidns" data-t="阿里 DNS">阿里 DNS</option>
                 <option value="dnspod" data-t="DNSPod">DNSPod</option>
+                <option value="google">Google Public DNS</option>
+                <option value="quad9">Quad9</option>
+                <option value="custom">自定义 DoH 地址…</option>
               </select>
             </div>
+          </div>
+          <div class="row" id="p-dns-custom-row" hidden>
+            <div class="row-text">
+              <span class="row-label">自定义 DoH 地址</span>
+              <span class="row-hint">必须是以 https:// 开头的 DNS over HTTPS 接口地址（带 /dns-query 或服务商指定路径）</span>
+            </div>
+            <div class="row-ctl"><input class="set-input" id="p-dns-custom" type="text" spellcheck="false" placeholder="https://example.com/dns-query" /></div>
           </div>
           <div class="row">
             <div class="row-text">
@@ -683,7 +1015,23 @@
       <!-- 键盘快捷键 -->
       <section class="sec" id="sec-shortcuts" data-sec="shortcuts">
         <h2 data-t="键盘快捷键">键盘快捷键</h2>
-        <div class="card">
+        <div class="card" id="sc-custom-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">自定义快捷键（点击右侧键位直接改键）</span>
+              <span class="row-hint">点击后按下新组合键即可保存；按 Esc 取消，按 Backspace / Delete 解绑；改动立即生效</span>
+            </div>
+            <div class="row-ctl cs-btns">
+              <input class="set-input" id="sc-filter" type="text" placeholder="搜索功能 / 按键" style="width:160px" />
+              <button class="btn" type="button" id="sc-reset-all">全部恢复默认</button>
+            </div>
+          </div>
+          <div class="row" id="sc-msg-row" hidden>
+            <div class="row-text"><span class="row-hint" id="sc-msg"></span></div>
+          </div>
+          <div id="sc-list" class="sc-list-145"></div>
+        </div>
+        <div class="card" id="sc-legacy-card" hidden>
           <div class="row">
             <div class="row-text">
               <span class="row-label" data-t="新建标签页">新建标签页</span>
@@ -786,6 +1134,52 @@
       <!-- 备份与重置 -->
       <section class="sec" id="sec-backup" data-sec="backup">
         <h2 data-t="备份与重置">备份与重置</h2>
+        <div class="card" id="bi-card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">从 Chrome / Edge / Brave 一键导入</span>
+              <span class="row-hint">自动扫描本机已安装的浏览器配置档，导入书签（保留文件夹字段）与历史记录，自动按网址去重</span>
+            </div>
+            <div class="row-ctl cs-btns">
+              <button class="btn" type="button" id="bi-scan">重新扫描</button>
+              <button class="btn" type="button" id="bi-pick">选择其他目录…</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">导入选项</span>
+              <span class="row-hint">书签保留原始目录路径；历史读取浏览器数据库的只读临时副本，不会修改原浏览器数据</span>
+            </div>
+            <div class="row-ctl cs-btns">
+              <label class="cs-inline-ck"><input type="checkbox" id="bi-bm" checked /> 书签</label>
+              <label class="cs-inline-ck"><input type="checkbox" id="bi-hi" checked /> 历史记录</label>
+              <button class="btn primary" type="button" id="bi-run">开始导入</button>
+            </div>
+          </div>
+          <div id="bi-list" class="bi-list-145"></div>
+          <div class="row">
+            <div class="row-text"><span class="row-hint" id="bi-msg">提示：新版 Chrome / Edge 的密码受系统“应用绑定加密（App-Bound）”保护，无法直接读取本地库；请用浏览器自带的“导出密码 CSV”通过下方按钮安全导入。</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">从密码 CSV 导入（Chrome / Edge / Brave 官方导出格式）</span>
+              <span class="row-hint">支持带引号、逗号与换行的标准 CSV；导入后立即写入系统 safeStorage 加密密码库，可用于网页自动填充</span>
+            </div>
+            <div class="row-ctl"><button class="btn primary" type="button" id="pw-csv-import">选择 CSV 导入…</button></div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <span class="row-label">导出密码库为 CSV</span>
+              <span class="row-hint">导出文件内密码为<b>明文</b>（标准 CSV 格式限制），方便迁移到其它浏览器或密码管理器，导出后请妥善保管</span>
+            </div>
+            <div class="row-ctl"><button class="btn" type="button" id="pw-csv-export">导出 CSV…</button></div>
+          </div>
+          <div class="row" id="pw-csv-msg-row" hidden>
+            <div class="row-text"><span class="row-hint" id="pw-csv-msg"></span></div>
+          </div>
+        </div>
         <div class="card">
           <div class="row">
             <div class="row-text">
@@ -895,5 +1289,6 @@
 <script src="shared/dawnui/dawn.js"></script>
 <script src="legal.js"></script>
 <script src="settings.js"></script>
+<script src="settings-145.js"></script>
 </body>
 </html>

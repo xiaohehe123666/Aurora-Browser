@@ -6,7 +6,7 @@
 
 **Aurora** 是一款为桌面而生的浏览器：Electron / Chromium 内核，界面纯色、安静、没有任何多余的东西，但真正每天会用的功能一个不少——标签随手拖着排、 Word / Excel / PPT / PDF 拖进来就能改、音乐就在旁边放。
 
-[![Version](https://img.shields.io/badge/version-1.44.1-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.45.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#下载安装)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -51,6 +51,17 @@
 - **DawnUI 设置中心**：发丝线分隔、纯色色块、头像可以自己换、浅色 / 深色一键切换。
 - **更多**：多引擎搜索、常用网站、历史记录、书签、扩展管理与扩展弹窗、多语言、隐私与安全、键盘快捷键、备份与重置。
 - **界面多语言**：主菜单「更多 → 界面语言」可在 简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 9 种界面语言之间即时切换，设置页语言列表同步更新。
+- **端到端加密云同步（桌面 1.45 / 安卓 1.15）**：通过 **WebDAV**（坚果云、Nextcloud 等）、**GitHub 私有 Gist**、**OneDrive** 或**本地 / 共享文件夹**同步书签（含文件夹层级）、历史、稍后读、设置、打开的标签现场以及可选的**密码库**。全程 PBKDF2-SHA256（120,000 次迭代）+ AES-256-GCM 端到端加密，云端只存密文，口令错误直接拒绝；其他设备正在看的网页可一键接力打开。安卓 1.15 与电脑版使用完全相同的 `aurora-sync-v1` 加密档案格式。
+- **从其他浏览器导入**：一键导入 **Chrome / Edge / Brave** 的书签（保留多层文件夹）与 SQLite 历史记录，支持密码 **CSV 导入与导出**。Chrome 新版本地密码受 App-Bound 加密保护，请先使用浏览器自带的「导出密码 CSV」，再导入 Aurora。
+- **网络层广告拦截与订阅**：在请求发出前按规则拦截广告 / 追踪域名（内置 142 条规则 + 自定义订阅链接），不再靠猜 `class`，也不碰播放器。旧的页面类名扫描（`blockAds`）保持默认关闭，YouTube 等播放器不再被误隐藏。
+- **网页视频增强与自动播放拦截**：按站点记忆播放倍速并带视频悬浮条、当前帧无损 PNG 截图、亮度/对比度/饱和度实时调节；可选自动播放拦截把未交互就自动播放的视频暂停并显示可点击的播放胶囊，支持自定义白名单。
+- **标签拖出独立窗口与多窗口**：把标签拖到窗口外即可拆成独立窗口，支持多窗口与合并。
+- **Widevine DRM 支持**：在设置中指定（或自动下载）Widevine CDM 目录，让受 DRM 保护的视频站可以正常播放。
+- **快捷键自定义**：50 项命令全部支持在设置里改键、冲突提示与恢复默认（并修复了 `Ctrl + Shift + A` 搜索标签快捷键此前被 `tab-` 前缀误吞失效的问题）。
+- **地址栏站点搜索关键字**：输入 `b 关键词` 直达哔哩哔哩，`gh`、`bd`、`gg`、`zh`、`yt`、`tb`、`jd`、`wiki`、`npm` 共 10 个内置关键字，`%s` 占位符自由编辑。
+- **安全 DNS（DoH）与隐私三件套**：支持关闭 / 自动 / Cloudflare / Google / Quad9 及自定义 DoH 地址；**WebRTC 私网 IP 防泄漏**、**第三方 Cookie 分级拦截**（标准 / 严格网线级剥离 / 关闭，支持白名单）、**Canvas 确定性反指纹噪点**，以及灰阶隐私体检中心 `aurora://privacy`（实时评分、指纹矩阵、WebRTC 泄漏实测）。
+- **护眼暖色模式**：可调强度的暖色滤镜，开关即时生效、无需刷新页面。
+- **安卓 1.15 追赶桌面**：原生音乐播放器（搜索、LRC 滚动歌词、收藏、播放队列、列表/单曲/随机循环、前台服务后台播放与通知栏控制、底部悬浮迷你播放条）、与电脑版互通的加密云同步、网络层广告拦截、系统级**画中画**（含全屏视频按 Home 自动进画中画）、按站点记忆的视频倍速、护眼暖色、地址栏关键字管理与稍后读。
 
 | 音乐播放器 | 内置文档编辑 | 设置（DawnUI） |
 | --- | --- | --- |
@@ -64,9 +75,17 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | `Aurora-Browser-Setup-1.44.1.exe` | NSIS 安装包，简体中文安装向导，可自选安装目录 |
-| Windows 10 / 11 x64 | `Aurora-Browser-Portable-1.44.1.exe` | 免安装便携版，双击即可运行 |
-| Android | `Aurora-Browser-1.14.0-android.apk` | Android 版安装包（独立版本号） |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Setup-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Setup-1.45.0.exe) | NSIS 安装包，简体中文安装向导，可自选安装目录 |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Portable-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Portable-1.45.0.exe) | 免安装便携版，双击即可运行 |
+| Android | [`Aurora-Browser-1.15.0-android.apk`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-1.15.0-android.apk) | Android 1.15.0 安装包（独立版本号） |
+
+### 已知限制说明（如实告知）
+
+- **Widevine**：4K / HDR 受硬件 VMP（Verified Media Path）认证限制，无 VMP 环境可能被平台限制为高清 / 标清；自动下载 CDM 需要能访问 `update.googleapis.com`。
+- **OneDrive 云同步**：不内置第三方 Azure Client ID，需在 Microsoft Entra（Azure AD）自行注册一个公共客户端应用并填入 Client ID。
+- **密码 CSV 与 Chrome App-Bound 加密**：Chrome 对本地密码启用了 App-Bound 加密，请使用浏览器官方「导出密码 CSV」后导入；导出的 CSV 是明文文件，导入完成后请妥善删除。
+- **Canvas 与隐私开关生效时机**：Canvas 噪点在顶层文档 `dom-ready` 时注入，修改开关后需刷新已打开的网页才完全生效；极早期内联脚本与嵌套 iframe 不保证全覆盖。
+- **安卓音乐与云同步范围**：安卓在线音乐使用公开外链音源，会员专享（VIP）或版权受限曲目可能无法播放（界面会明确提示，不会假装播放）；安卓云同步支持 WebDAV、GitHub Gist、文件夹（含 SAF）三种方式，OneDrive 请使用桌面端。
 
 官网：<https://aurorab.cc.cd>
 
@@ -80,7 +99,7 @@ cd Aurora-Browser
 npm install
 npm start            # 开发模式运行
 npm run build        # 生成免安装版：dist/Aurora Browser-win32-x64/Aurora Browser.exe
-npx electron-builder --win nsis   # 生成安装包：dist/installer/Aurora-Browser-Setup-<version>.exe
+npx electron-builder --win        # 同时生成 NSIS 与便携版：dist/installer/Aurora-Browser-Setup-<version>.exe 与 Aurora-Browser-Portable-<version>.exe
 ```
 
 ## 项目结构
@@ -91,6 +110,12 @@ src/
   preload.js         网页预加载脚本
   prefs-preload.js   设置页预加载脚本
   music-main.js      音乐模块主进程（本地曲库 / 网易云 / QQ 音乐）
+  cloud-sync.js      加密云同步（WebDAV / Gist / OneDrive / 文件夹）
+  adblock-net.js     网络层广告规则拦截与订阅
+  privacy-plus.js    WebRTC、第三方 Cookie、DoH、Canvas 指纹防护
+  widevine.js        Widevine CDM 下载与加载
+  shortcuts.js       快捷键目录与自定义改键
+  browser-import.js  Chrome/Edge/Brave 书签历史导入与密码 CSV
   extensions.js      扩展管理
   ext-popup.js       扩展弹窗
   locales.js         多语言文案
@@ -118,7 +143,8 @@ docs/screenshots/    界面截图
 
 | 版本 | 内容 |
 | --- | --- |
-| **1.44.1** | 修复自动广告净化把视频播放器状态类名（d-showing、d-interrupting、ds-enabled 等）误判为广告、导致 YouTube 等视频站播放器和标题评论区被隐藏的问题；自动扫描跳过包含视频/音频的容器、常见播放器、页面主体和过大的布局容器，真实广告位与手动点选移除保持不变 |
+| **1.45.0** | 端到端加密云同步（WebDAV / Gist / OneDrive / 文件夹，跨设备标签接力，与安卓 1.15 互通）；Chrome/Edge/Brave 书签（含文件夹）与历史导入、密码 CSV；MV3 插件兼容层与兼容度提示；网络层广告规则与订阅（不误伤播放器）；网页视频倍速记忆 / 无损截帧 / 色彩滤镜；自动播放拦截与白名单；标签拖出独立窗口；Widevine CDM；自定义快捷键（修复 `tab-search` 前缀误吞）；站点搜索关键字；DoH 扩充；WebRTC 防泄漏、第三方 Cookie 分级、Canvas 反指纹与 `aurora://privacy` 隐私体检页；护眼暖色。安卓 **1.15.0**：原生音乐播放器（歌词、收藏、队列、后台服务与迷你条）；同款加密云同步；网络层广告拦截；画中画；视频倍速；护眼暖色；搜索关键字与稍后读 |
+| **1.44.1** | 修复自动广告净化把视频播放器状态类名（`ad-showing`、`ad-interrupting`、`ads-enabled` 等）误判为广告、导致 YouTube 等视频站播放器和标题评论区被隐藏的问题；自动扫描跳过包含视频/音频的容器、常见播放器、页面主体和过大的布局容器，真实广告位与手动点选移除保持不变 |
 | **1.44.0** | 划词工具条（复制 / 朗读 / 搜索 / 翻译 / 高亮 / 稍后读 / 笔记）；网页朗读（可暂停、继续、停止）；稍后读面板与快捷指令；可选 AI 侧栏（OpenAI 兼容接口：总结当前页面、翻译正文、自由提问）；鼠标手势（右键拖动 L/R/U/D/UD/LR/RL/RD/LU）与超级拖拽（链接、选中文字）；标签悬停预览（实时缩略图）；网页媒体嗅探与 HLS（.m3u8）自动合并下载为 .ts；录屏（屏幕/窗口 → WebM，带计时控制条）；跟踪防护、HTTPS-Only 与退出自动清理；系统/直连/手动代理设置；随机密码生成器；网页另存为 PDF；最多 12 个多用户配置档（独立数据与 Cookie，一键切换并重启） |
 | **1.43.1** | 主菜单精简为 14 项常用入口，分屏、批画、阅读模式、强制深色网页、安装为应用、网页翻译语言、截图识字、截图识别二维码等 22 项收进「更多」子菜单，并修复多级子菜单悬停误关；新增「更多 → 界面语言」，支持 简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Español、Русский 共 9 种界面语言；补齐 323 条缺失界面文案，人工修正菜单与缩放控件关键译文 |
 | **1.43.0** | 无痕模式（独立内存会话、无痕提示条、`Ctrl + Shift + N`、关闭全部无痕标签并清理会话）；网页强制深色（月亮按钮 / `Ctrl + Alt + D`，按站点记住，跨页恢复，图片视频不变色）；网页安装为应用（独立窗口 + 桌面快捷方式 + 已安装应用列表）；视频画中画；标签搜索升级为命令面板（`Ctrl + Shift + A`，`>` 命令、`@` 工作区） |

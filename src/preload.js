@@ -29,7 +29,9 @@ const INBOUND = [
   'permissions:changed',
   'media:found',
   'media:progress',
-  'readlater:changed'
+  'readlater:changed',
+  'data:changed',
+  'tabs:merge-in'
 ];
 
 contextBridge.exposeInMainWorld('aurora', {
@@ -40,7 +42,11 @@ contextBridge.exposeInMainWorld('aurora', {
     close: () => ipcRenderer.send('win:close'),
     quit: () => ipcRenderer.send('win:quit'),
     toggleFullscreen: () => ipcRenderer.send('win:fullscreen-toggle'),
-    zoomWindow: (delta) => ipcRenderer.invoke('app:zoom-window', { delta })
+    zoomWindow: (delta) => ipcRenderer.invoke('app:zoom-window', { delta }),
+    create: () => ipcRenderer.invoke('win:new'),
+    context: () => { try { return ipcRenderer.sendSync('win:id-sync'); } catch { return { winId: '', isPrimary: true }; } },
+    dragPoll: () => ipcRenderer.invoke('win:drag-poll'),
+    detachTab: (payload) => ipcRenderer.invoke('tabs:detach', payload || {})
   },
 
   /* 数据 */

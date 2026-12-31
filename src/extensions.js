@@ -205,6 +205,15 @@ async function loadOne(id) {
   if (loaded.has(id)) return true;
   const dir = dirOf(id);
   if (!fs.existsSync(path.join(dir, 'manifest.json'))) return false;
+  // 每次加载前刷新 aurora-compat.js 副本，确保已安装插件用上最新兼容层（旧逻辑只在首次包装时写入）
+  try {
+    const src = compatSource();
+    if (src) {
+      const dst = path.join(dir, COMPAT_FILE);
+      if (!fs.existsSync(dst) || fs.readFileSync(dst, 'utf8') !== src) fs.writeFileSync(dst, src, 'utf8');
+      applyBackgroundCompat(dir);
+    }
+  } catch { /* ignore */ }
   try {
     const ext = await load(dir, { allowFileAccess: true });
     loaded.set(id, ext);
@@ -227,6 +236,47 @@ function unloadOne(id) {
 /* ------------------------------------------------------------------ */
 /* 对外：列表                                                          */
 /* ------------------------------------------------------------------ */
+
+/** 根据 manifest 声明的权限/能力评估在 Aurora 下的真实兼容情况 */
+function compatReport(manifest) {
+  const perms = []
+    .concat(Array.isArray(manifest.permissions) ? manifest.permissions : [])
+    .concat(Array.isArray(manifest.host_permissions) ? manifest.host_permissions : []);
+  const permSet = new Set(perms.map((p) => String(p)));
+  const mv = manifest.manifest_version || 2;
+  const notes = [];
+  let score = 95;
+
+  if (mv === 2) {
+    score = 45;
+    notes.push('MV2 旧版后台在内核中受限，建议换用 MV3 版本');
+  }
+  // MV3 核心接口（内核原生支持）：DNR、scripting、storage、tabs、alarms、offscreen
+  if (permSet.has('declarativeNetRequest') || permSet.has('declarativeNetRequestWithHostAccess')) {
+    notes.push('网络拦截规则（DNR）由浏览器内核原生执行');
+  }
+  const partialPerms = [
+    ['cookies', 'Cookie 读取接口为兼容模式，部分依赖 Cookie 同步的功能受限', 12],
+    ['webRequestBlocking', '阻塞型 webRequest 受内核限制，请改用带 DNR 规则的版本', 15],
+    ['nativeMessaging', '不支持与本地桌面程序的 Native Messaging 通信', 20],
+    ['sidePanel', '浏览器没有 Chrome 侧边栏容器，扩展界面请通过工具栏按钮打开', 8],
+    ['identity', '第三方 OAuth 登录接口为兼容实现，部分登录流程可能无法完成', 12],
+    ['webNavigation', 'webNavigation 事件支持有限', 6]
+  ];
+  for (const [p, msg, penalty] of partialPerms) {
+    const hasIt = permSet.has(p) || (p === 'sidePanel' && !!manifest.side_panel);
+    if (hasIt) {
+      score -= penalty;
+      if (notes.length < 2) notes.push(msg);
+    }
+  }
+  if (manifest.side_panel && notes.length < 2 && !permSet.has('sidePanel')) {
+    notes.push('插件声明了侧边栏面板，可通过工具栏弹窗使用主要功能');
+  }
+  score = Math.max(20, Math.min(100, score));
+  const level = score >= 85 ? 'good' : (score >= 60 ? 'fair' : 'low');
+  return { score, level, notes: notes.slice(0, 2), dnr: permSet.has('declarativeNetRequest') || permSet.has('declarativeNetRequestWithHostAccess') };
+}
 
 function list() {
   const out = [];
@@ -255,6 +305,7 @@ function list() {
       builtin,
       dir,
       icon: manifest ? iconData(dir, manifest) : null,
+      compat: manifest ? compatReport(manifest) : null,
       installedAt: (state.extensions[id] && state.extensions[id].installedAt) || 0,
       size: folderSize(dir)
     });

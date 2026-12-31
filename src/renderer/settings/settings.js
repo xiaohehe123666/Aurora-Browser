@@ -388,6 +388,9 @@
     rec.knob.disabled = !!input.disabled;
   }
 
+  // 暴露给扩展设置卡片（settings-145.js 等）：批量 setCk 后统一刷新 DawnUI 旋钮外观
+  window.__auroraSyncDawnControls = syncDawnControls;
+
   function refreshDawnSegs() {
     dawnSegs.forEach((root) => { if (typeof root.refresh === 'function') root.refresh(); });
   }
@@ -509,7 +512,7 @@
     if ($('p-map-provider')) $('p-map-provider').value = s.mapProvider || 'amap';
 
     if ($('p-dnt')) $('p-dnt').checked = !!s.doNotTrack;
-    if ($('p-dns')) $('p-dns').value = ['cloudflare', 'alidns', 'dnspod'].includes(s.secureDns) ? s.secureDns : 'off';
+    if ($('p-dns')) $('p-dns').value = ['automatic', 'cloudflare', 'alidns', 'dnspod', 'google', 'quad9', 'custom'].includes(s.secureDns) ? s.secureDns : 'off';
 
     syncAccountUI();
     syncLegalUI();
@@ -1292,7 +1295,11 @@
 
     // 隐私：请勿跟踪与安全 DNS
     $('p-dnt').addEventListener('change', (e) => set({ doNotTrack: e.target.checked }));
-    $('p-dns').addEventListener('change', (e) => set({ secureDns: e.target.value }));
+    $('p-dns').addEventListener('change', (e) => {
+      const row = $('p-dns-custom-row');
+      if (row) row.hidden = e.target.value !== 'custom';
+      set({ secureDns: e.target.value });
+    });
 
     // 账户与同步
     $('acct-bind').addEventListener('click', () => { startSignIn({ fresh: false }); });
