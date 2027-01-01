@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#FBF2DC"/>
+  <!-- 热气 -->
+  <path d="M50 28 C47 23 53 19 50 14 M68 28 C65 23 71 19 68 14" fill="none" stroke="#E4A44E" stroke-width="4.2" stroke-linecap="round"/>
+  <!-- 弹出的吐司片 -->
+  <path d="M38 62 L38 46 C31 44 31 34 39 33 C47 28 81 28 89 33 C97 34 97 44 90 46 L90 62 Z"
+        fill="#F6D596" stroke="#3A2D22" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M44 58 L44 46 C40 44 40 38 45 38 L83 38 C88 38 88 44 84 46 L84 58 Z" fill="#FBE7BD"/>
+  <!-- 小面包机身 -->
+  <rect x="100" y="69" width="10" height="14" rx="3" fill="#F4B8AC" stroke="#3A2D22" stroke-width="4"/>
+  <rect x="25" y="56" width="78" height="48" rx="13" fill="#EB6B56" stroke="#3A2D22" stroke-width="4.5"/>
+  <rect x="36" y="56" width="56" height="8" rx="3" fill="#C94E3B"/>
+  <!-- 可爱笑脸 -->
+  <circle cx="52" cy="78" r="3.8" fill="#3A2D22"/>
+  <circle cx="76" cy="78" r="3.8" fill="#3A2D22"/>
+  <path d="M59 86 Q64 91 69 86" fill="none" stroke="#3A2D22" stroke-width="3.4" stroke-linecap="round"/>
+  <ellipse cx="44" cy="85" rx="5" ry="3" fill="#FF9F90"/>
+  <ellipse cx="84" cy="85" rx="5" ry="3" fill="#FF9F90"/>
+  <!-- 底座与小脚 -->
+  <rect x="29" y="99" width="70" height="7" rx="3.5" fill="#3A2D22"/>
+  <path d="M38 106 L37 111 M87 106 L88 111" stroke="#3A2D22" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

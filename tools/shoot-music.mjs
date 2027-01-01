@@ -150,7 +150,7 @@ if (want('dark')) {
   })()`, { label: 'music-dark', shot: 'music-dark', timeout: 180000 });
   const d = r || {};
   console.log('--- dark ---');
-  check('深色主题：data-theme=dark、深色背景、强调色与设置页一致 #0060df', d.theme === 'dark' && /28, 27, 34|1c1b22/i.test(d.bg || '') && /#0060df/i.test(d.accent || ''), { theme: d.theme, bg: d.bg, accent: d.accent });
+  check('深色主题：data-theme=dark、录音室深灰背景、主题色跟随设置（极光蓝深色 #0a84ff）', d.theme === 'dark' && /21,\s*21,\s*27|15151b/i.test(d.bg || '') && /#0a84ff/i.test(d.accent || ''), { theme: d.theme, bg: d.bg, accent: d.accent });
   check('深色下播放正常', d.snap && d.snap.playing === true, d.snap && { playing: d.snap.playing, src: d.snap.src });
 }
 

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#FDEFE0"/>
+  <!-- 松针呆毛（松） -->
+  <g fill="none" stroke="#2F2723" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M50 33 C50 24 48 18 44 14" fill="#5B9B57"/>
+    <path d="M50 32 C52 23 56 18 61 15" fill="#5B9B57"/>
+    <path d="M50 31 L50 17"/>
+  </g>
+  <!-- 松针上色覆盖 -->
+  <path d="M47 30 C44 21 41 18 37 16 C42 14 49 20 50 30 Z" fill="#5B9B57"/>
+  <path d="M51 30 C54 20 58 15 63 13 C61 21 57 27 51 30 Z" fill="#5B9B57"/>
+  <path d="M49 32 C48 23 50 17 52 12 C55 19 54 26 51 32 Z" fill="#6CAE68"/>
+  <!-- 小啾鸟身体（啾） -->
+  <path d="M27 69 C25 48 37 32 56 32 C76 32 88 47 86 68 C85 88 72 98 54 97 C36 96 28 85 27 69 Z"
+        fill="#FFFDF8" stroke="#2F2723" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- 尾羽 -->
+  <path d="M28 73 L15 79 L25 84" fill="#F3C6A0" stroke="#2F2723" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 翅膀 -->
+  <path d="M34 72 C42 66 52 68 54 77 C52 85 40 86 33 80 Z" fill="#F8E3CC" stroke="#2F2723" stroke-width="4" stroke-linejoin="round"/>
+  <!-- 眼睛与腮红 -->
+  <circle cx="48" cy="56" r="4.6" fill="#2F2723"/>
+  <circle cx="49.6" cy="54.3" r="1.5" fill="#FFFFFF"/>
+  <circle cx="71" cy="57" r="4.2" fill="#2F2723"/>
+  <ellipse cx="41" cy="66" rx="6" ry="3.6" fill="#F7A9A0"/>
+  <ellipse cx="78" cy="66" rx="5.5" ry="3.4" fill="#F7A9A0"/>
+  <!-- 啾啾叫的小嘴 -->
+  <path d="M57 61 L64 64 L58 69 Z" fill="#F7943B" stroke="#2F2723" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M94 41 C98 39 101 40 103 43 M96 49 L103 49" fill="none" stroke="#D96B2B" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- 小橘子（橘） -->
+  <circle cx="91" cy="91" r="19" fill="#F7943B" stroke="#2F2723" stroke-width="4.5"/>
+  <path d="M91 71 C90 66 92 63 95 61" fill="none" stroke="#2F2723" stroke-width="4" stroke-linecap="round"/>
+  <path d="M91 71 C84 63 76 64 75 68 C80 73 87 73 91 71 Z" fill="#5B9B57" stroke="#2F2723" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M99 71 C103 66 109 67 111 71 C107 75 102 74 99 71 Z" fill="#6CAE68" stroke="#2F2723" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="84" cy="85" rx="4" ry="2.6" transform="rotate(-35 84 85)" fill="#FFD8A8"/>
+</svg>

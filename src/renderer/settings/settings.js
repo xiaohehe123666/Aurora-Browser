@@ -63,14 +63,14 @@
   const PERM_ORDER = ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard', 'fullscreen', 'pointerLock'];
 
   const ACCENTS = [
-    { id: 'aurora', hex: '#0060df', dark: '#0a84ff' },
-    { id: 'indigo', hex: '#4338ca', dark: '#8b8bff' },
-    { id: 'violet', hex: '#7c3aed', dark: '#b18cff' },
-    { id: 'rose', hex: '#be123c', dark: '#ff7a9c' },
-    { id: 'amber', hex: '#b45309', dark: '#f2a33c' },
-    { id: 'forest', hex: '#15803d', dark: '#4ec97f' },
-    { id: 'teal', hex: '#0e7490', dark: '#3fc0d8' },
-    { id: 'graphite', hex: '#4b5563', dark: '#9aa3b2' }
+    { id: 'aurora', label: '极光蓝', hex: '#0060df', dark: '#0a84ff' },
+    { id: 'indigo', label: '靛青', hex: '#4338ca', dark: '#8b8bff' },
+    { id: 'violet', label: '紫罗兰', hex: '#7c3aed', dark: '#b18cff' },
+    { id: 'rose', label: '玫红', hex: '#be123c', dark: '#ff7a9c' },
+    { id: 'amber', label: '琥珀橙', hex: '#b45309', dark: '#f2a33c' },
+    { id: 'forest', label: '森林绿', hex: '#15803d', dark: '#4ec97f' },
+    { id: 'teal', label: '青蓝', hex: '#0e7490', dark: '#3fc0d8' },
+    { id: 'graphite', label: '石墨灰', hex: '#4b5563', dark: '#9aa3b2' }
   ];
 
   const NT_COLORS = ['#dfe7f7', '#e3e0f7', '#f7e0e8', '#f7ecd9', '#dff0e4', '#d9eef5', '#ececf1', '#2b2a33'];
@@ -226,7 +226,7 @@
       b.type = 'button';
       b.className = 'swatch' + (cur.id === a.id ? ' active' : '');
       b.style.background = a.hex;
-      b.title = a.id;
+      b.title = a.label || a.id;
       b.setAttribute('aria-label', a.id);
       b.addEventListener('click', () => set({ accent: a.id }));
       host.appendChild(b);
@@ -986,17 +986,45 @@
 
   /* ------------------------------ 查找设置 ------------------------------ */
 
-  // 搜索结果计数用 DawnUI 角标（Badge），每次更新都重新弹出一下
+  // 搜索结果计数恢复使用 DawnUI 主题色角标，同时保持 #search-count 的 id 与 textContent 兼容
   function setSearchCount(text) {
     const old = $('search-count');
     if (!old) return;
-    if (window.DawnUI) {
-      const b = window.DawnUI.badge(text);
-      b.id = 'search-count';
-      old.replaceWith(b);
-    } else {
-      old.textContent = text;
-    }
+    const s = window.DawnUI ? DawnUI.badge(text) : document.createElement('span');
+    s.id = 'search-count';
+    s.textContent = text;
+    old.replaceWith(s);
+  }
+
+  // 仅在标题文字层做轻量中性高亮（纯 DOM 节点拼接，不注入 HTML）
+  function highlightSearchLabels(raw) {
+    const q = String(raw || '').toLowerCase();
+    document.querySelectorAll('.row-label').forEach((el) => {
+      const base = el.dataset.origLabel != null ? el.dataset.origLabel : el.textContent;
+      if (el.dataset.origLabel == null) el.dataset.origLabel = base;
+      const cleanBase = el.dataset.t ? (t(el.dataset.t) || base) : base;
+      el.dataset.origLabel = cleanBase;
+      if (!q || cleanBase.toLowerCase().indexOf(q) < 0) {
+        if (el.querySelector('mark')) el.textContent = cleanBase;
+        return;
+      }
+      const lower = cleanBase.toLowerCase();
+      el.textContent = '';
+      let i = 0;
+      while (i < cleanBase.length) {
+        const hit = lower.indexOf(q, i);
+        if (hit < 0) {
+          el.appendChild(document.createTextNode(cleanBase.slice(i)));
+          break;
+        }
+        if (hit > i) el.appendChild(document.createTextNode(cleanBase.slice(i, hit)));
+        const m = document.createElement('mark');
+        m.className = 'q-hit';
+        m.textContent = cleanBase.slice(hit, hit + q.length);
+        el.appendChild(m);
+        i = hit + q.length;
+      }
+    });
   }
 
   function applySearch() {
@@ -1006,6 +1034,7 @@
     if ($('q-clear')) $('q-clear').hidden = !raw;
     const searching = !!raw;
     document.body.classList.toggle('searching', searching);
+    if ($('find')) $('find').classList.toggle('has-val', searching);
 
     let total = 0;
     document.querySelectorAll('.sec').forEach((sec) => {
@@ -1017,10 +1046,31 @@
         row.classList.toggle('filtered', !ok);
         if (ok) hits += 1;
       });
+      sec.querySelectorAll('[data-searchable]').forEach((item) => {
+        const text = `${item.dataset.search || ''} ${item.textContent || ''}`.toLowerCase();
+        const ok = !searching || text.includes(raw) || secName.includes(raw);
+        item.classList.toggle('filtered', !ok);
+        if (ok) hits += 1;
+      });
+      // 团队和特别感谢：搜索时隐藏空网格及其小标题
+      if (sec.dataset.sec === 'team') {
+        sec.querySelectorAll('.team-grid, .thanks-grid').forEach((grid) => {
+          const vis = [...grid.children].some((c) => !c.classList.contains('filtered'));
+          grid.hidden = !vis;
+          const h = grid.previousElementSibling;
+          if (h && h.classList.contains('team-h')) h.hidden = !vis;
+        });
+        const ossCard = sec.querySelector('.team-oss-card');
+        const ossH = sec.querySelector('.team-h-oss');
+        const ossVis = !ossCard || !ossCard.querySelector('.row') || !!ossCard.querySelector('.row:not(.filtered)');
+        if (ossCard) ossCard.hidden = !ossVis;
+        if (ossH) ossH.hidden = !ossVis;
+      }
       sec.classList.toggle('filtered', searching && hits === 0);
       total += hits;
     });
 
+    highlightSearchLabels(searching ? raw : '');
     if ($('search-note')) $('search-note').hidden = !searching;
     setSearchCount(t('找到 {n} 项设置', { n: total }));
     if ($('empty')) $('empty').hidden = !searching || total > 0;
@@ -1069,6 +1119,9 @@
     placeNavGlider();
   }
 
+  let navLockKey = '';
+  let navLockTimer = null;
+
   function goSec(id) {
     const key = String(id || '').replace(/^#/, '').replace(/^sec-/, '');
     const el = $('sec-' + key);
@@ -1077,6 +1130,10 @@
     const delta = el.getBoundingClientRect().top - main.getBoundingClientRect().top;
     main.scrollTo({ top: Math.max(0, main.scrollTop + delta - 16), behavior: 'smooth' });
     setActive(key);
+    // 跳转途中锁定高亮在目标分区，避免平滑滚动路过中间分区时侧栏高亮连跳
+    navLockKey = key;
+    clearTimeout(navLockTimer);
+    navLockTimer = setTimeout(() => { navLockKey = ''; onScroll(); }, 1300);
     return true;
   }
 
@@ -1086,6 +1143,7 @@
     scrollTick = true;
     requestAnimationFrame(() => {
       scrollTick = false;
+      if (navLockKey) { setActive(navLockKey); return; }
       const q = $('q');
       if (q && q.value.trim()) return;
       const main = $('main');
@@ -1367,6 +1425,17 @@
       q.focus();
     });
 
+    // 按 / 快速唤起查找框（正在输入框编辑或录制快捷键时不拦截）
+    window.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const a = document.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return;
+      if (document.querySelector('.sc-kbd-btn.recording')) return;
+      e.preventDefault();
+      q.focus();
+      if (q.value) q.select();
+    });
+
     // 左侧分类
     document.querySelectorAll('.nav-item').forEach((a) => {
       a.addEventListener('click', (e) => {
@@ -1426,6 +1495,32 @@
 
   /* ------------------------------ 启动 ------------------------------ */
 
+  // 侧栏分组小标题（不影响 .nav-item 顺序、滑动指示块 offsetTop 与既有测试选择器）
+  function buildSideGroups() {
+    const side = $('side');
+    if (!side || side.dataset.grouped) return;
+    side.dataset.grouped = '1';
+    const groups = [
+      ['general', '界面与通用'],
+      ['weather', '内置小组件'],
+      ['privacy', '安全与隐私'],
+      ['shortcuts', '系统与维护'],
+      ['legal', '关于与支持']
+    ];
+    groups.forEach(([key, label]) => {
+      const anchor = side.querySelector('.nav-item[data-sec="' + key + '"]');
+      if (!anchor) return;
+      const g = document.createElement('div');
+      g.className = 'side-group';
+      const s = document.createElement('span');
+      s.setAttribute('data-t', label);
+      s.textContent = label;
+      g.appendChild(s);
+      side.insertBefore(g, anchor);
+    });
+  }
+
+  buildSideGroups();
   initDawnUI();
   applyTheme();
   applyI18n();

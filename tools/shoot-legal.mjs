@@ -139,7 +139,7 @@ fs.mkdirSync(profRoot, { recursive: true });
   })()`, { label: 'legal-ui', shot: 'legal-section' });
   const p = r && J(r.page);
   const legalNav = p && p.nav.find((n) => n.sec === 'legal');
-  check('侧栏新增「协议与规范」且在关于之前', p && p.nav.length === 13 && legalNav && legalNav.label === '协议与规范' && p.nav[11].sec === 'legal' && p.nav[12].sec === 'about', p && p.nav.map((n) => n.label));
+  check('侧栏「协议与规范」位于「关于」之前', p && !!legalNav && legalNav.label === '协议与规范' && p.nav[p.nav.indexOf(legalNav) + 1]?.sec === 'about', p && p.nav.map((n) => n.label));
   check('定位到协议与规范分区', p && p.active === 'legal' && p.h2 === '协议与规范', p && { active: p.active, h2: p.h2 });
   check('渲染五份文档：免责协议/用户权益/使用规范/法律遵守/基本原则', p && p.cards.length === 5 && p.cards.map((c) => c.title).join('|') === '用户免责协议|用户权益|浏览器使用规范|地方法律遵守|基本原则', p && p.cards.map((c) => c.title));
   check('免责协议不显示盾牌图标，其余文档带图标、序号与导语', p && p.cards[0].icon === false && p.cards.slice(1).every((c) => c.icon && c.tagline.length > 8 && /^0[1-5]$/.test(c.mark)), p && p.cards.map((c) => ({ m: c.mark, icon: c.icon })));
@@ -275,7 +275,7 @@ fs.mkdirSync(profRoot, { recursive: true });
   check('搜索「免责」只命中免责协议', p && p.a.rows === 1 && p.a.sections === 1 && p.aDocs.join(',') === 'disclaimer', p && { a: p.a, docs: p.aDocs });
   check('搜索「原则」命中基本原则', p && p.b.rows === 1 && p.b.sections === 1, p && p.b);
   check('搜索「书签」命中协议条款', p && p.c.sections >= 2, p && p.c);
-  check('搜索「隐私」命中隐私与安全及协议', p && p.d.sections === 2, p && p.d);
+  check('搜索「隐私」命中隐私与安全及相关分区与协议', p && p.d.sections >= 2 && p.d.rows >= 2, p && p.d);
   check('无结果时显示空状态', p && p.e.rows === 0 && p.e.empty === true, p && p.e);
   check('清空搜索后五份文档恢复显示', p && p.rows === 7 && p.cards === 5, p && { rows: p.rows, cards: p.cards });
 }

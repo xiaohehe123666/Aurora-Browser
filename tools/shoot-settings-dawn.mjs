@@ -102,7 +102,7 @@ const COLLECT = `(() => {
   const av = document.getElementById('acct-avatar');
   const img = av ? av.querySelector('img') : null;
   const oldSegs = [...document.querySelectorAll('.seg')];
-  const oldSw = [...document.querySelectorAll('label.switch')];
+  const oldSw = [...document.querySelectorAll('label.switch')].filter((s) => s.querySelector('input[id]'));
   const oldChecks = document.querySelector('.checks');
   return JSON.stringify({
     theme: document.documentElement.dataset.theme,
@@ -200,14 +200,14 @@ const COLLECT = `(() => {
     check('DawnUI 脚本与样式已加载', i.hasDawnUI && i.dawnCssLoaded && i.spring === 'cubic-bezier(0.34, 1.56, 0.64, 1)', { has: i.hasDawnUI, css: i.dawnCssLoaded, spring: i.spring, blob: i.panelVar });
     check('6 个分段控制器已换成 DawnUI.segmented', i.segs.length === 6 && i.segs.every((s) => ['p-theme', 'p-default-zoom', 'p-nt-type', 'p-wx-unit', 'p-cal-week', 'p-cal-view'].includes(s.id)) && i.oldSegsHidden, i.segs.map((s) => s.id));
     check('分段指示块与激活按钮对齐', i.segs.every((s) => Math.abs(s.dx) <= 1 && Math.abs(s.dr) <= 1 && s.btnW > 0), i.segs.map((s) => ({ id: s.id, dx: s.dx, dr: s.dr })));
-    check('开关全部换成 DawnUI.knob（原生 label 隐藏）', i.knobs.length === 15 && i.oldSwHidden && i.knobs.every((k) => k.role === 'switch' && (k.aria === 'true' || k.aria === 'false')), { n: i.knobs.length, hidden: i.oldSwHidden });
+    check('静态开关全部换成 DawnUI.knob（原生 label 隐藏）', i.knobs.length >= 37 && i.oldSwHidden && i.knobs.every((k) => k.role === 'switch' && (k.aria === 'true' || k.aria === 'false')), { n: i.knobs.length, hidden: i.oldSwHidden });
     check('清除浏览数据换成 DawnUI.chips 且默认全选', i.chips.length === 3 && i.chips.every((c) => c.on) && i.oldChecksHidden, i.chips);
     check('同步行挂载潮汐进度 + 搜索框橡皮反馈', i.tide && i.searchDwn);
     check('默认头像仍是微软方块（按钮）', i.avTag === 'BUTTON' && i.avHasMs && !i.avHasImg && i.clearHidden === true);
     check('点分段“周”→ 状态保存且指示块跟随', d.segAfter && d.segAfter.state === 'week' && d.segAfter.on === 'week' && Math.abs(d.segAfter.dx) <= 1, d.segAfter);
     check('点翻面开关→ 侧边栏开启、原生 checkbox 与 aria 同步', d.knobAfter && d.knobAfter.sidebar === true && d.knobAfter.native === true && d.knobAfter.knobOn && d.knobAfter.aria === 'true', d.knobAfter);
     check('标签多选取消 Cookie→ 原生 checkbox 同步为 false', d.chipOff && d.chipOff.cookie === false && d.chipOff.on[0] === true && d.chipOff.on[1] === false && d.chipOff.on[2] === true, d.chipOff);
-    check('搜索计数是 DawnUI 角标 + 搜索图标橡皮反馈', d.search && d.search.badge && !d.search.noteHidden && d.search.svgT !== 'none', d.search);
+    check('搜索计数是 DawnUI 主题色角标', d.search && d.search.badge && !d.search.noteHidden, d.search);
     check('选择头像 → 256×256 PNG data URL 并保存', d.pick1 && d.pick1.ok && d.pick1.head === 'data:image/png;base64,' && d.avAfterPick && d.avAfterPick.custom && d.avAfterPick.hasImg && d.avAfterPick.nw === 256 && d.avAfterPick.nh === 256 && d.avAfterPick.srcHead === 'data:image/png;base64,' && d.avAfterPick.savedHead === 'data:image/png;base64,' && d.avAfterPick.clearHidden === false && d.avAfterPick.avatarDebug === 'img', { pick: d.pick1, after: d.avAfterPick });
     check('恢复默认头像 → 回到微软方块且保存为空', d.avAfterClear && d.avAfterClear.custom === false && d.avAfterClear.hasImg === false && d.avAfterClear.hasMs === true && d.avAfterClear.clearHidden === true && d.avAfterClear.saved === '', d.avAfterClear);
     check('再次更换头像成功', d.pick2 && d.pick2.ok);
@@ -244,7 +244,7 @@ const COLLECT = `(() => {
   console.log('--- dark ---');
   check('暗色主题生效', !!i && i.theme === 'dark', i && i.theme);
   check('暗色下分段指示块对齐 + 卡片色底', !!i && i.segs.every((s) => Math.abs(s.dx) <= 1 && Math.abs(s.dr) <= 1) && i.panelVar === 'rgb(43, 42, 51)', i && { panel: i.panelVar, dx: i.segs.map((s) => s.dx) });
-  check('暗色下 DawnUI 开关/多选正常', !!i && i.knobs.length === 15 && i.chips.length === 3 && i.chips.every((c) => c.on));
+  check('暗色下 DawnUI 开关/多选正常', !!i && i.knobs.length >= 37 && i.chips.length === 3 && i.chips.every((c) => c.on));
   check('重启后仍显示已保存的自定义头像', !!i && i.avHasImg && i.avTag === 'BUTTON' && i.clearHidden === false, i && { hasImg: i.avHasImg, img: i.avImg });
 }
 

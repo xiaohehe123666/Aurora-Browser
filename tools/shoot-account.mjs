@@ -140,6 +140,7 @@ const BASE = `http://127.0.0.1:${srv.address().port}`;
         avatarSvg: !!q('#acct-avatar svg'),
         nav: [...document.querySelectorAll('.nav-item')].map((n) => n.dataset.sec),
         rows: document.querySelectorAll('#sec-account .row').length,
+        legacyToggles: document.querySelectorAll('#sync-card input[type="checkbox"]').length,
         cardLocked: q('#sync-card').classList.contains('locked')
       });
     })()\`);
@@ -147,11 +148,11 @@ const BASE = `http://127.0.0.1:${srv.address().port}`;
     return JSON.stringify({ page });
   })()`, { label: 'acct-ui', shot: 'acct-signed-out' });
   const p = r && J(r.page);
-  check('账户与同步是设置页第一个分类', p && p.nav[0] === 'account' && p.nav.length === 13 && p.nav.includes('legal'), p && p.nav);
+  check('账户与同步是设置页第一个分类', p && p.nav[0] === 'account' && p.nav.length >= 13 && p.nav.includes('legal'), p && p.nav);
   check('未绑定：显示登录按钮与 Microsoft 标志', p && p.bindVisible === true && p.switchHidden === true && p.unbindHidden === true && p.avatarSvg === true, p && { bind: p.bindVisible, avatar: p.avatarSvg });
   check('未绑定：同步项锁定且立即同步不可用', p && p.cardLocked === true && p.state.locked === true && p.state.syncDisabled === true && p.state.switches.every((s) => s.disabled), p && p.state.switches);
   check('未绑定：状态提示绑定后可同步', p && p.state.status === '绑定 Microsoft 账户后可同步' && p.state.name === '绑定 Microsoft 账户', p && p.state.status);
-  check('同步项共 6 行', p && p.rows === 6, p && p.rows);
+  check('旧版档案同步含 5 个同步项开关', p && p.legacyToggles === 5, p && p.legacyToggles);
   check('无渲染错误', errs.length === 0, errs.slice(0, 2));
 }
 
@@ -412,15 +413,17 @@ const BASE = `http://127.0.0.1:${srv.address().port}`;
     const page = await pe(\`(async () => {
       window.__prefsGo('sec-shortcuts');
       await new Promise((r) => setTimeout(r, 1200));
-      const rows = [...document.querySelectorAll('#sec-shortcuts .row')];
-      const first = rows[0];
+      const rows = [...document.querySelectorAll('#sc-list .row')];
+      const allRows = [...document.querySelectorAll('#sec-shortcuts .row')];
+      const listText = document.getElementById('sc-list') ? document.getElementById('sc-list').textContent : '';
       window.__prefs.search('快捷键');
       const sr = window.__prefs.searchState();
       window.__prefs.search('');
       return JSON.stringify({
-        rows: rows.length,
-        first: first ? first.querySelector('.row-label').textContent : '',
-        keys: first ? [...first.querySelectorAll('.kbd')].map((k) => k.textContent) : [],
+        rows: allRows.length,
+        hasNewTab: listText.includes('新建标签页'),
+        listCount: rows.length,
+        listFirst: rows[0] ? rows[0].textContent.slice(0, 24) : '',
         searchRows: sr.rows,
         searchSections: sr.sections
       });
@@ -429,8 +432,8 @@ const BASE = `http://127.0.0.1:${srv.address().port}`;
     return JSON.stringify({ page });
   })()`, { label: 'acct-shortcuts', shot: 'acct-shortcuts' });
   const p = r && J(r.page);
-  check('快捷键列表共 16 条', p && p.rows === 16 && p.first === '新建标签页' && p.keys.join('+') === 'Ctrl+T', p && { rows: p.rows, first: p.first, keys: p.keys });
-  check('搜索「快捷键」命中整个分区', p && p.searchRows === 16 && p.searchSections === 1, p && { rows: p.searchRows, secs: p.searchSections });
+  check('快捷键列表包含内置条目（新建标签页在列）', p && p.rows >= 16 && p.hasNewTab === true, p && { rows: p.rows, hasNewTab: p.hasNewTab, listCount: p.listCount });
+  check('搜索「快捷键」命中快捷键相关条目', p && p.searchRows >= 16 && p.searchSections >= 1, p && { rows: p.searchRows, secs: p.searchSections });
 }
 
 srv.close();

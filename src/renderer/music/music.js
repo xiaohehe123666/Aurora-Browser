@@ -14,9 +14,9 @@
   const NOTE_SVG = '<svg viewBox="0 0 24 24" fill="none"><path d="M9 18V6l10-2v12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="18" r="2.2" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="16" r="2.2" stroke="currentColor" stroke-width="1.6"/></svg>';
   const BARS_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10" width="2.4" height="8" rx="1.2"/><rect x="9.8" y="6" width="2.4" height="12" rx="1.2"/><rect x="14.6" y="12" width="2.4" height="6" rx="1.2"/><rect x="19.4" y="8" width="2.4" height="10" rx="1.2"/></svg>';
   const MODE_SVG = {
-    order: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 7h11a4 4 0 0 1 0 8H8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m10 12-3 3 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/></svg>',
-    one: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 7h12a4 4 0 0 1 0 8H8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m11 12-3 3 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 5v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".6"/></svg>',
-    shuffle: '<svg viewBox="0 0 24 24" fill="none"><path d="M3 7h3.5c4 0 6 10 10 10H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 17h3.5c1.4 0 2.6-1.2 3.7-2.8M13 9.3c1-1.3 2.1-2.3 3.5-2.3H21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m18 4 3 3-3 3M18 14l3 3-3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg>'
+    order: '<svg viewBox="0 0 24 24" fill="none"><path d="m17 2 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 11V9a3 3 0 0 1 3-3h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m7 22-4-4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 13v2a3 3 0 0 1-3 3H3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    one: '<svg viewBox="0 0 24 24" fill="none"><path d="m17 2 4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 11V9a3 3 0 0 1 3-3h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m7 22-4-4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 13v2a3 3 0 0 1-3 3H3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m10.6 10.4 1.4-1.2v5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    shuffle: '<svg viewBox="0 0 24 24" fill="none"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
   const MODE_TEXT = { order: '顺序播放', one: '单曲循环', shuffle: '随机播放' };
 
@@ -56,11 +56,38 @@
   let toastTimer = 0;
 
   /* ------------------------------ 主题 ------------------------------ */
+  const THEME_ACCENTS = [
+    { id: 'aurora', hex: '#0060df', dark: '#0a84ff' },
+    { id: 'indigo', hex: '#4338ca', dark: '#8b8bff' },
+    { id: 'violet', hex: '#7c3aed', dark: '#b18cff' },
+    { id: 'rose', hex: '#be123c', dark: '#ff7a9c' },
+    { id: 'amber', hex: '#b45309', dark: '#f2a33c' },
+    { id: 'forest', hex: '#15803d', dark: '#4ec97f' },
+    { id: 'teal', hex: '#0e7490', dark: '#3fc0d8' },
+    { id: 'graphite', hex: '#4b5563', dark: '#9aa3b2' }
+  ];
+  function hexRgb(hex) {
+    const m = String(hex || '').replace('#', '').trim();
+    const s = m.length === 3 ? m.split('').map((c) => c + c).join('') : m;
+    const n = parseInt(s, 16);
+    if (s.length !== 6 || Number.isNaN(n)) return { r: 0, g: 96, b: 223 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
   function applyTheme() {
     const s = (prefs && prefs.initial && prefs.initial.settings) || {};
     const setting = s.theme || 'system';
     const dark = setting === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : setting === 'dark';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const raw = String(s.accent || '');
+    const found = THEME_ACCENTS.find((a) => a.id === raw || a.hex === raw);
+    const accent = found ? (dark ? found.dark : found.hex) : (/^#[0-9a-f]{6}$/i.test(raw) ? raw : (dark ? '#0a84ff' : '#0060df'));
+    const { r, g, b } = hexRgb(accent);
+    const root = document.documentElement.style;
+    root.setProperty('--accent', accent);
+    root.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${dark ? 0.17 : 0.11})`);
+    root.setProperty('--ring', `rgba(${r}, ${g}, ${b}, 0.38)`);
+    const k = dark ? 1.12 : 0.84;
+    root.setProperty('--accent-hover', `rgb(${Math.min(255, Math.round(r * k))}, ${Math.min(255, Math.round(g * k))}, ${Math.min(255, Math.round(b * k))})`);
   }
   applyTheme();
   if (prefs && prefs.onChanged) prefs.onChanged(applyTheme);
@@ -121,6 +148,32 @@
 
   const current = () => state.queue[state.index] || null;
 
+  /* 列表行封面：优先曲目自带 URL / 本地缓存，缺封面时按需异步读取内嵌封面（不触发全量重绘） */
+  const rowCoverPending = new Map();
+  function peekRowCover(item) {
+    if (!item) return '';
+    if (item.cover && /^(https?:|data:)/.test(item.cover)) return item.cover;
+    if (coverCache.has(item.id)) return coverCache.get(item.id) || '';
+    return '';
+  }
+  function requestRowCover(item, cb) {
+    if (!item || item.kind !== 'local' || typeof window.AuroraTags?.readTags !== 'function') return;
+    if (coverCache.has(item.id)) { if (coverCache.get(item.id)) cb(coverCache.get(item.id)); return; }
+    if (rowCoverPending.has(item.id)) { rowCoverPending.get(item.id).push(cb); return; }
+    rowCoverPending.set(item.id, [cb]);
+    const ext = ((item.path || '').toLowerCase().match(/\.[a-z0-9]+$/) || [''])[0];
+    Promise.resolve(window.AuroraTags.readTags(item.src, item.size || 0, ext)).then((tags) => {
+      const pic = (tags && tags.picture) || '';
+      coverCache.set(item.id, pic);
+      const fns = rowCoverPending.get(item.id) || [];
+      rowCoverPending.delete(item.id);
+      fns.forEach((fn) => { try { fn(pic); } catch { /* ignore */ } });
+    }).catch(() => {
+      coverCache.set(item.id, '');
+      rowCoverPending.delete(item.id);
+    });
+  }
+
   /* ------------------------------ 列表渲染 ------------------------------ */
   function rowEl(item, opts) {
     const li = document.createElement('li');
@@ -133,8 +186,43 @@
     if (opts.selected) li.classList.add('sel');
     if (opts.missing) li.classList.add('missing');
     const idx = document.createElement('div');
-    idx.className = 'idx';
-    idx.innerHTML = playing && !audio.paused ? BARS_SVG : `<span>${opts.index + 1}</span>`;
+    idx.className = 'idx art';
+    idx.dataset.artFor = item.id;
+    const paintArt = (pic) => {
+      if (idx.dataset.artFor !== item.id) return;
+      const num = document.createElement('span');
+      num.className = 'art-num';
+      num.textContent = String(opts.index + 1);
+      const eq = document.createElement('i');
+      eq.className = 'art-eq';
+      eq.innerHTML = BARS_SVG;
+      if (pic) {
+        idx.textContent = '';
+        const img = document.createElement('img');
+        img.alt = '';
+        img.draggable = false;
+        img.src = pic;
+        idx.appendChild(img);
+        const veil = document.createElement('i');
+        veil.className = 'art-veil';
+        idx.appendChild(veil);
+        idx.appendChild(eq);
+        if (!playing) { idx.classList.remove('has-eq'); } else { idx.classList.add('has-eq'); }
+      } else {
+        idx.textContent = '';
+        idx.classList.toggle('no-art', true);
+        idx.appendChild(num);
+        idx.appendChild(eq);
+      }
+    };
+    const firstPic = peekRowCover(item);
+    idx.classList.toggle('has-pic', !!firstPic);
+    paintArt(firstPic);
+    if (!firstPic && item.kind === 'local' && !coverCache.has(item.id)) {
+      requestRowCover(item, (pic) => {
+        if (idx.isConnected && idx.dataset.artFor === item.id) { idx.classList.toggle('has-pic', !!pic); paintArt(pic); }
+      });
+    }
     const t = document.createElement('div');
     t.className = 't';
     t.innerHTML = `<b title="${esc(item.title)}">${esc(item.title)}</b><span title="${esc(item.artist)}">${esc(item.artist || (item.kind === 'online' ? (SOURCE_LABEL[item.source] || '网易云音乐') : '本地音乐'))}</span>`;
@@ -218,12 +306,35 @@
     if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
   }
 
+  let ambToken = 0;
+  function setAmbient(url) {
+    const amb = $('now-amb-img');
+    const now = $('now');
+    if (!amb || !now) return;
+    now.classList.toggle('has-amb', !!url);
+    if (amb.dataset.src !== url) {
+      amb.dataset.src = url || '';
+      amb.style.backgroundImage = url ? `url("${url.replace(/["\\]/g, '\\$&')}")` : '';
+    }
+  }
+  function updateAmbient(item) {
+    const token = ++ambToken;
+    const url = peekRowCover(item);
+    if (url) { setAmbient(url); return; }
+    setAmbient('');
+    if (item && item.kind === 'local' && !coverCache.has(item.id)) {
+      requestRowCover(item, (pic) => { if (token === ambToken) setAmbient(pic); });
+    }
+  }
+
   function paintHero() {
     const item = current();
     $('empty').hidden = !!item;
     $('hero').hidden = !item;
     $('lyrics').hidden = !item;
-    if (!item) { paintImmHero(); return; }
+    $('now').classList.toggle('has-item', !!item);
+    if (!item) { setAmbient(''); paintImmHero(); return; }
+    updateAmbient(item);
     $('hero-title').textContent = item.title || '—';
     $('hero-artist').textContent = item.artist || '未知歌手';
     $('hero-album').textContent = item.album ? `《${item.album}》` : '';
@@ -264,6 +375,10 @@
     document.body.classList.toggle('muted-vol', audio.muted || audio.volume === 0);
     $('mode-btn').innerHTML = MODE_SVG[state.mode];
     $('mode-btn').title = `播放模式：${MODE_TEXT[state.mode]}`;
+    $('mode-btn').classList.toggle('on', state.mode !== 'order');
+    const volInput = $('vol');
+    if (volInput && document.activeElement !== volInput) volInput.value = String(Math.round(audio.volume * 100));
+    if (volInput) volInput.style.setProperty('--p', Math.round((audio.muted ? 0 : audio.volume) * 100) + '%');
     $('lyrics-toggle').classList.toggle('on', state.showLyrics);
     $('lyrics').classList.toggle('hide', !state.showLyrics);
     paintImmControls();

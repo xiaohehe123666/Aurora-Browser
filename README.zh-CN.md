@@ -6,7 +6,7 @@
 
 **Aurora** 是一款为桌面而生的浏览器：Electron / Chromium 内核，界面纯色、安静、没有任何多余的东西，但真正每天会用的功能一个不少——标签随手拖着排、 Word / Excel / PPT / PDF 拖进来就能改、音乐就在旁边放。
 
-[![Version](https://img.shields.io/badge/version-1.45.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.46.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#下载安装)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -75,8 +75,8 @@
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | [`Aurora-Browser-Setup-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Setup-1.45.0.exe) | NSIS 安装包，简体中文安装向导，可自选安装目录 |
-| Windows 10 / 11 x64 | [`Aurora-Browser-Portable-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Portable-1.45.0.exe) | 免安装便携版，双击即可运行 |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Setup-1.46.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.46.0/Aurora-Browser-Setup-1.46.0.exe) | NSIS 安装包，简体中文安装向导，可自选安装目录 |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Portable-1.46.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.46.0/Aurora-Browser-Portable-1.46.0.exe) | 免安装便携版，双击即可运行 |
 | Android | [`Aurora-Browser-1.15.0-android.apk`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-1.15.0-android.apk) | Android 1.15.0 安装包（独立版本号） |
 
 ### 已知限制说明（如实告知）
@@ -143,6 +143,7 @@ docs/screenshots/    界面截图
 
 | 版本 | 内容 |
 | --- | --- |
+| **1.46.0** | 原生音乐播放器 UI 焕新（纯白 / 深灰原生质感、大封面与歌词双栏、列表内嵌封面缩略图、沉浸模式金属唱臂、跟随主题强调色）；设置界面优化（控件跟随主题色、微软登录卡置顶、侧栏分组与高亮滑块、`/` 快捷搜索与关键词高亮）；新增「团队和特别感谢」分区（成员介绍与定制头像、汉化翻译组与广告制作组特别鸣谢、开源组件致谢）。 |
 | **1.45.0** | 端到端加密云同步（WebDAV / Gist / OneDrive / 文件夹，跨设备标签接力，与安卓 1.15 互通）；Chrome/Edge/Brave 书签（含文件夹）与历史导入、密码 CSV；MV3 插件兼容层与兼容度提示；网络层广告规则与订阅（不误伤播放器）；网页视频倍速记忆 / 无损截帧 / 色彩滤镜；自动播放拦截与白名单；标签拖出独立窗口；Widevine CDM；自定义快捷键（修复 `tab-search` 前缀误吞）；站点搜索关键字；DoH 扩充；WebRTC 防泄漏、第三方 Cookie 分级、Canvas 反指纹与 `aurora://privacy` 隐私体检页；护眼暖色。安卓 **1.15.0**：原生音乐播放器（歌词、收藏、队列、后台服务与迷你条）；同款加密云同步；网络层广告拦截；画中画；视频倍速；护眼暖色；搜索关键字与稍后读 |
 | **1.44.1** | 修复自动广告净化把视频播放器状态类名（`ad-showing`、`ad-interrupting`、`ads-enabled` 等）误判为广告、导致 YouTube 等视频站播放器和标题评论区被隐藏的问题；自动扫描跳过包含视频/音频的容器、常见播放器、页面主体和过大的布局容器，真实广告位与手动点选移除保持不变 |
 | **1.44.0** | 划词工具条（复制 / 朗读 / 搜索 / 翻译 / 高亮 / 稍后读 / 笔记）；网页朗读（可暂停、继续、停止）；稍后读面板与快捷指令；可选 AI 侧栏（OpenAI 兼容接口：总结当前页面、翻译正文、自由提问）；鼠标手势（右键拖动 L/R/U/D/UD/LR/RL/RD/LU）与超级拖拽（链接、选中文字）；标签悬停预览（实时缩略图）；网页媒体嗅探与 HLS（.m3u8）自动合并下载为 .ts；录屏（屏幕/窗口 → WebM，带计时控制条）；跟踪防护、HTTPS-Only 与退出自动清理；系统/直连/手动代理设置；随机密码生成器；网页另存为 PDF；最多 12 个多用户配置档（独立数据与 Cookie，一键切换并重启） |

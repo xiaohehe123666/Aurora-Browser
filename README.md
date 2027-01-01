@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 **Aurora** is a desktop-first browser built on Electron / Chromium: a quiet, solid-color interface with nothing unnecessary, yet with all the features you actually use every day — drag tabs to reorder them, drop in a Word / Excel / PPT / PDF file to edit it, and play music right beside the page.
 
-[![Version](https://img.shields.io/badge/version-1.45.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
+[![Version](https://img.shields.io/badge/version-1.46.0-0060df?style=flat-square)](https://github.com/xiaohehe123666/Aurora-Browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-169c54?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Android-0b0b0f?style=flat-square)](#download)
 [![Website](https://img.shields.io/badge/website-aurorab.cc.cd-4b4b56?style=flat-square)](https://aurorab.cc.cd)
@@ -75,8 +75,8 @@ Get the latest build from [Releases](https://github.com/xiaohehe123666/Aurora-Br
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | [`Aurora-Browser-Setup-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Setup-1.45.0.exe) | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
-| Windows 10 / 11 x64 | [`Aurora-Browser-Portable-1.45.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-Portable-1.45.0.exe) | Portable build — just double-click to run |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Setup-1.46.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.46.0/Aurora-Browser-Setup-1.46.0.exe) | NSIS installer with a Simplified Chinese setup wizard and selectable install folder |
+| Windows 10 / 11 x64 | [`Aurora-Browser-Portable-1.46.0.exe`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.46.0/Aurora-Browser-Portable-1.46.0.exe) | Portable build — just double-click to run |
 | Android | [`Aurora-Browser-1.15.0-android.apk`](https://github.com/xiaohehe123666/Aurora-Browser/releases/download/v1.45.0/Aurora-Browser-1.15.0-android.apk) | Android build 1.15.0 (separate version number) |
 
 ### Known limits (please read)
@@ -143,6 +143,7 @@ docs/screenshots/    UI screenshots
 
 | Version | Highlights |
 | --- | --- |
+| **1.46.0** | Native music player UI overhaul (clean white / studio dark, large cover + synced lyrics layout, per-track list thumbnails, studio tonearm in immersive mode, theme-accent sync); Settings UI polish (theme-accent controls, Microsoft sign-in card pinned to top, grouped sidebar with smooth glider, `/` search shortcut with keyword highlights); new **Team & Special Thanks** section with member profiles, custom avatars, localization & promo teams credits and open-source acknowledgements. |
 | **1.45.0** | Encrypted cloud sync (WebDAV / Gist / OneDrive / folder, PBKDF2 + AES-256-GCM, cross-device tab handoff, interop with Android 1.15); Chrome/Edge/Brave bookmark (with folders) & history import + password CSV; MV3 extension compatibility layer & compatibility hints; network-level ad rules & subscriptions (no player hiding); web video speed memory / lossless PNG frame capture / color filters; autoplay guard with allowlist; tear-off tabs to separate windows; Widevine CDM support; custom keyboard shortcuts (fixed `tab-search` prefix collision); site-search keywords; DoH presets & custom DoH; WebRTC leak guard, third-party cookie levels, Canvas anti-fingerprinting and `aurora://privacy` privacy center; eye-care warm filter. Android **1.15.0**: native music player with synced lyrics, favorites, queue and background service + mini bar; matching encrypted cloud sync; network-level ad blocking; PiP; per-site video speed; eye-care filter; search keywords and Read Later |
 | **1.44.1** | Fixed auto ad-clean misidentifying video player state classes (`ad-showing`, `ad-interrupting`, `ads-enabled`, etc.) as ads on YouTube and other video sites; auto scan now protects video/audio containers, common web players, page main content and oversized layout wrappers. Genuine banner/ad-container rules and manual element picking remain unchanged. |
 | **1.44.0** | Selection toolbar (copy / read aloud / search / translate / highlight / Read Later / note); web-page read aloud bar with pause-resume-stop; Read Later panel and quick commands; optional AI sidebar (OpenAI-compatible endpoint, summarize page, translate body, Q&A); mouse gestures (right-drag L/R/U/D/UD/LR/RL/RD/LU) and super drag for links & selected text; tab hover previews with live thumbnails; web media sniffer with HLS (.m3u8) merger to .ts; screen recorder (screen/window → WebM); tracker blocking, HTTPS-Only and clear-on-exit switches; system/direct/manual proxy settings; secure password generator; Save page as PDF; up to 12 profiles with isolated data and one-click switch (relaunches). |

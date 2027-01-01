@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#E6F0F5"/>
+  <!-- 仙人光环 -->
+  <ellipse cx="64" cy="26" rx="24" ry="7.5" fill="#F7C948" stroke="#2A2D35" stroke-width="4.2"/>
+  <ellipse cx="64" cy="25" rx="15" ry="3.2" fill="#E6F0F5"/>
+  <!-- 祥云底座 -->
+  <path d="M25 104 C18 104 16 96 23 93 C23 86 33 84 38 89 C43 84 54 86 56 93 C64 91 70 96 68 102 C74 104 70 110 62 109 L28 109 Z"
+        fill="#FFFFFF" stroke="#2A2D35" stroke-width="3.8" stroke-linejoin="round"/>
+  <path d="M74 103 C74 97 81 94 85 98 C90 92 101 95 100 102 C106 102 107 109 98 109 L76 109"
+        fill="#FFFFFF" stroke="#2A2D35" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 猫耳与脑袋 -->
+  <path d="M31 58 L28 35 L49 46 Z" fill="#FFFFFF" stroke="#2A2D35" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M97 58 L100 35 L79 46 Z" fill="#FFFFFF" stroke="#2A2D35" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M34 52 L32 40 L44 47 Z" fill="#F4B6C0"/>
+  <path d="M94 52 L96 40 L84 47 Z" fill="#F4B6C0"/>
+  <path d="M30 68 C30 50 45 44 64 44 C83 44 98 50 98 68 C98 87 84 98 64 98 C44 98 30 87 30 68 Z"
+        fill="#FFFFFF" stroke="#2A2D35" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- 酷墨镜 -->
+  <path d="M33 60 L95 60" stroke="#252830" stroke-width="5" stroke-linecap="round"/>
+  <rect x="36" y="56" width="25" height="17" rx="6" fill="#252830"/>
+  <rect x="67" y="56" width="25" height="17" rx="6" fill="#252830"/>
+  <path d="M42 61 L48 67 M47 61 L51 65" stroke="#8EA4B8" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M73 61 L79 67 M78 61 L82 65" stroke="#8EA4B8" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- 得瑟猫嘴与腮红 -->
+  <path d="M57 81 Q61 86 64 82 Q67 86 71 81" fill="none" stroke="#2A2D35" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="44" cy="79" rx="5.5" ry="3" fill="#F7B2BD"/>
+  <ellipse cx="84" cy="79" rx="5.5" ry="3" fill="#F7B2BD"/>
+</svg>
